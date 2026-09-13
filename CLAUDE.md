@@ -13,7 +13,7 @@ looking alike is something a person keeps true by following that file.
 ## What this is
 
 One repo for every site Isaac Bythewood runs, plus the shared Cloudflare Tunnel
-and Caddy that front them. Eleven sites, all Go, all served from a desktop behind a
+and Caddy that front them. Twelve sites, all Go, all served from a desktop behind a
 tunnel rather than a rented server.
 
 | Directory | What it serves |
@@ -36,7 +36,7 @@ tunnel rather than a rented server.
 **Every site is its own Go module and owns its own copy of `web/`.**
 
 There is no module at the repo root. `go.work` exists so repo wide `make`
-targets and an editor can see all eleven at once, and nothing depends on it. Each
+targets and an editor can see all twelve at once, and nothing depends on it. Each
 site builds standalone:
 
 ```sh
@@ -52,9 +52,9 @@ policies, graceful shutdown, `shipper.go`, the tee handler that copies every log
 record to logging.bythewood.me, and `session.go`, which asks auth.bythewood.me
 whether the cookie on a request is a live session.
 
-**A fix in `web/` has to be made eleven times.** Do not add a shared parent module
+**A fix in `web/` has to be made twelve times.** Do not add a shared parent module
 to avoid it, and keep `shipper.go` and `session.go` byte identical across the
-eleven, since both are wire formats as much as files.
+twelve, since both are wire formats as much as files.
 
 ## Commands
 
@@ -92,8 +92,8 @@ reachable on the bridge and nowhere else.
 
 **Everything is named `orchard-<first label>`.** `orchard-caddy` and
 `orchard-cloudflared` for the edge, then `orchard-blog`, `orchard-analytics`,
-`orchard-status`, `orchard-isaacbythewood`, `orchard-logging`, `orchard-repos`
-and `orchard-dash`, plus an `orchard-<label>-data` volume for each of the four
+`orchard-status`, `orchard-isaacbythewood`, `orchard-logging`, `orchard-repos`,
+`orchard-house` and `orchard-dash`, plus an `orchard-<label>-data` volume for each of the four
 sites with SQLite. One prefix, so `docker ps --filter name=orchard` is the whole
 system and the Makefile derives a container name from a site directory without a
 lookup table.
@@ -523,7 +523,7 @@ are no linter configs, and `make check` is gofmt, vet and build. The portfolio
 has no Go tests of its own, being templates and handlers over static data, and
 is covered by its `web/` package plus browser checks.
 
-`web/shipper_test.go` is one of the eleven identical copies and covers the parts
+`web/shipper_test.go` is one of the twelve identical copies and covers the parts
 easy to get quietly wrong: that a record reaches both the original handler and
 the queue, that `WithAttrs` and `WithGroup` still tee, that a full queue drops
 instead of blocking, and that logging after `Close` does not panic.
