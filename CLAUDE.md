@@ -13,7 +13,7 @@ alike is something a person keeps true by following that file.
 ## What this is
 
 One repo for every site Isaac Bythewood runs, plus the shared Cloudflare Tunnel
-and Caddy that front them. Twelve sites, all Go, all served from a desktop behind a
+and Caddy that front them. Eleven sites, all Go, all served from a desktop behind a
 tunnel rather than a rented server.
 
 | Directory | What it serves |
@@ -35,7 +35,7 @@ tunnel rather than a rented server.
 **Every site is its own Go module and owns its own copy of `web/`.**
 
 There is no module at the repo root. `go.work` exists so repo wide `make`
-targets and an editor can see all twelve at once, and nothing depends on it. Each
+targets and an editor can see all eleven at once, and nothing depends on it. Each
 site builds standalone:
 
 ```sh
@@ -51,9 +51,9 @@ policies, graceful shutdown, `shipper.go`, the tee handler that copies every log
 record to logging.bythewood.me, and `session.go`, which asks auth.bythewood.me
 whether the cookie on a request is a live session.
 
-**A fix in `web/` has to be made twelve times.** Do not add a shared parent module
+**A fix in `web/` has to be made eleven times.** Do not add a shared parent module
 to avoid it, and keep `shipper.go` and `session.go` byte identical across the
-twelve, since both are wire formats as much as files.
+eleven, since both are wire formats as much as files.
 
 ## Commands
 
@@ -92,7 +92,7 @@ reachable on the bridge and nowhere else.
 **Everything is named `orchard-<first label>`.** `orchard-caddy` and
 `orchard-cloudflared` for the edge, then `orchard-blog`, `orchard-analytics`,
 `orchard-status`, `orchard-isaacbythewood`, `orchard-logging`, `orchard-repos`,
-`orchard-auth`, `orchard-house`, `orchard-search`, `orchard-chat`, `orchard-llm`
+`orchard-auth`, `orchard-search`, `orchard-chat`, `orchard-llm`
 and `orchard-dash`, plus an `orchard-<label>-data` volume for each site with
 SQLite. One prefix, so `docker ps --filter name=orchard` is the whole system
 and the Makefile derives a container name from a site directory without a
@@ -117,8 +117,7 @@ which falls back to that name, so it is the only one of these a dev run can
 point somewhere else without a rebuild.
 
 **Alerts leave through ntfy in the edge, and reading them is authenticated.**
-status publishes to the `status` topic, logging to `logging`, house to `house` and
-auth to `auth`,
+status publishes to the `status` topic, logging to `logging` and auth to `auth`,
 all to `http://orchard-ntfy:8000` on the bridge with a write-only token from
 each site's `.env`, and reading is over the tunnel at `ntfy.bythewood.me` with a
 read-only account. There are three accounts, not two: `orchard-auth` writes the
@@ -159,7 +158,7 @@ to watch.
 because that directory is the project directory, so nothing is exported in a
 shell and nothing is forwarded through the Makefile. `.env` is gitignored by
 bare name and this repo is public, so check it with `git check-ignore -v`
-instead of assuming. Seven of the twelve commit a `.env.example`, and
+instead of assuming. Six of the eleven commit a `.env.example`, and
 `make env` turns each example into a `.env`, filling in a generated value for any
 empty `*_PASSWORD` and printing it once. It skips a site that already has one,
 because rewriting one loses the ntfy token or the api key that was written into it.
