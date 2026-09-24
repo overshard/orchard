@@ -14,7 +14,7 @@ inbound port.
 | `sites/repos.bythewood.me/` | Git remote you push to over HTTPS. Also mirrors GitHub |
 | `sites/dash.bythewood.me/` | Dashboard. Markets, news, weather and the health of the rest, live over SSE |
 | `sites/auth.bythewood.me/` | The front door. One account, a code pushed to a phone, one session for every site |
-| `sites/llm.bythewood.me/` | The model gateway. One set of weights on one card, behind an API key |
+| `sites/llm.bythewood.me/` | The model gateway. One card behind an API key, with a chat model and a picture model taking turns on it |
 | `edge/` | The shared cloudflared tunnel, the Caddy behind it, and ntfy for alerts |
 
 ## Requirements
