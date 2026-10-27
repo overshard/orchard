@@ -81,7 +81,7 @@ make down                            stop everything
 
 make run SITE=blog.bythewood.me      vite watch + go run
 make build SITE=blog.bythewood.me
-make check                           gofmt, shared copy drift, the template, vet, govulncheck and build
+make check                           gofmt, shared copy drift, the template, voice, vet, govulncheck and build
 make test                            every site's tests, including its own web/ copy
 make deps                            update every site's direct Go modules together
 make new SITE=notes.bythewood.me     a new site from template/, ready to run
@@ -213,9 +213,9 @@ and `kiwix-serve`), where the base is theirs to pick. Reach for a new base image
 and the answer is no: add the package to `edge/util` or to the runtime stage.
 
 **Containers run as UID 65532, and runtime base images are pinned by digest.** The
-five Debian sites create a real user at that UID with `groupadd`/`useradd` and the
-seven scratch ones use the bare number, since there is no `/etc/passwd` to name
-one in. A `/data` volume created root-owned stays root-owned, so a new one has to
+Debian sites create a real user at that UID with `groupadd`/`useradd` and the
+scratch ones use the bare number, since there is no `/etc/passwd` to name one
+in. A `/data` volume created root-owned stays root-owned, so a new one has to
 be chown'd once.
 
 **The binary is its own health check.** `-healthcheck` does a loopback GET
@@ -439,11 +439,12 @@ does nothing.
 
 `make test` runs every site's suite plus its `web/` copy. There
 are no linter configs, and `make check` is gofmt, the drift check on `web/`,
-`guard/` and `ntfy/`, vet, govulncheck and build.
+`guard/` and `ntfy/`, the template scaffold, `make voice`, vet, govulncheck and
+build.
 govulncheck also checks the local Go, so it fails when webdev's Go is behind
 the `golang:1.27-trixie` the images build with. The portfolio
-has no Go tests of its own, being templates and handlers over static data, and
-is covered by its `web/` package plus browser checks.
+is templates and handlers over static data, so its own tests cover the template
+list and the image lookup and browser checks cover the rest.
 
 `web/shipper_test.go` is identical in every site and covers the parts
 easy to get quietly wrong: that a record reaches both the original handler and
