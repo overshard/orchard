@@ -138,6 +138,7 @@ func realMain() error {
 		mux.HandleFunc("GET "+page+"/{$}", redirectTo(page))
 	}
 
+	mux.HandleFunc("GET /api/whoami", s.whoami)
 	mux.HandleFunc("GET /robots.txt", s.robots)
 	mux.HandleFunc("GET /sitemap.xml", s.sitemap)
 	mux.HandleFunc("GET /manifest.json", s.manifest)
