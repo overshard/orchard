@@ -347,7 +347,7 @@ func TestGuardConfigurationIsPinned(t *testing.T) {
 		"pbs": "30/2s", "cbs": "30/2s", "fox": "30/2s", "examiner": "30/2s", "cnbc": "30/2s",
 		"bls": "10/2s", "bea": "10/2s", "nasdaq": "120/2s", "nws": "120/2s", "forsyth": "60/2s",
 		"steam": "240/1s", "justwatch": "60/2s", "twitch": "90/2s", "kick": "90/2s",
-		"twitchvods": "30/2s", "uptime": "900/0s", "logging": "900/0s",
+		"twitchvods": "30/2s", "uptime": "2400/0s", "logging": "900/0s",
 		"kev": "10/2s", "debian": "60/1s", "osv": "60/1s", "github": "40/1s",
 		"githubraw": "30/1s", "statuspage": "60/1s", "statushistory": "12/1s",
 	}
