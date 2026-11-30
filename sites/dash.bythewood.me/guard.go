@@ -76,7 +76,7 @@ var budgets = map[string]budget{
 	// No pacing on these. They go to Isaac's own machine and the strip fires
 	// every probe at once, so a pause between them would only refuse all but
 	// the first.
-	"uptime":  {perHour: 900},
+	"uptime":  {perHour: 2400},
 	"logging": {perHour: 900},
 }
 
