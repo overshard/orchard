@@ -29,9 +29,12 @@ type budget struct {
 }
 
 var budgets = map[string]budget{
-	"yahoo":    {perHour: 900, pace: 2 * time.Second},
-	"algolia":  {perHour: 120, pace: 2 * time.Second},
-	"lobsters": {perHour: 120, pace: 2 * time.Second},
+	"yahoo": {perHour: 900, pace: 2 * time.Second},
+	// One symbol a call, only while a candle sheet is open, on its own key so
+	// a public endpoint can't spend what the strip needs.
+	"yahoochart": {perHour: 240, pace: time.Second},
+	"algolia":    {perHour: 120, pace: 2 * time.Second},
+	"lobsters":   {perHour: 120, pace: 2 * time.Second},
 	// A request per comment, three on every row as it turns over and eight on
 	// each row at a brief slot, which is about 120 calls in the slot's hour.
 	"hnitem": {perHour: 300, pace: 250 * time.Millisecond},
@@ -333,6 +336,7 @@ type Feed struct {
 // does not reshuffle between polls the way a map range would.
 var feedOrder = []struct{ key, label string }{
 	{"yahoo", "YAHOO"},
+	{"yahoochart", "YAHOO CANDLES"},
 	{"algolia", "HN"},
 	{"hnitem", "HN THREADS"},
 	{"lobsters", "LOBSTERS"},

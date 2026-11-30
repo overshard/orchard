@@ -79,6 +79,8 @@ type site struct {
 	auth    *web.Authenticator
 	briefer *Briefer
 
+	candleBook *candleBook
+
 	script string
 	styles []string
 }
@@ -143,13 +145,14 @@ func realMain() error {
 	store.LoadAdvisories(filepath.Join(dataDir, "advisories.json"))
 
 	s := &site{
-		renderer: renderer,
-		store:    store,
-		hub:      hub,
-		guard:    guard,
-		auth:     web.NewAuthenticator(),
-		script:   assets.Script("index.js"),
-		styles:   assets.Styles("index.js"),
+		renderer:   renderer,
+		store:      store,
+		hub:        hub,
+		guard:      guard,
+		auth:       web.NewAuthenticator(),
+		candleBook: newCandleBook(guard),
+		script:     assets.Script("index.js"),
+		styles:     assets.Styles("index.js"),
 	}
 
 	// Cancelled on shutdown so an in-flight fetch is abandoned instead of
@@ -182,6 +185,7 @@ func realMain() error {
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /events", s.events)
 	mux.HandleFunc("GET /api/state", s.state)
+	mux.HandleFunc("GET /api/candles/{key}", s.candles)
 	mux.HandleFunc("GET /api/host", s.hostCheck)
 	mux.HandleFunc("GET /api/rebuild", s.rebuildState)
 	mux.HandleFunc("POST /api/rebuild", s.rebuildStart)
