@@ -1,39 +1,46 @@
 {{ define "content" }}
-<div class="about-background"></div>
+<div class="page book">
+  <aside class="margin">
+    <span class="margin-seal" data-stamp>{{ seal "about" 170 -6 }}</span>
+    <p class="note" data-rise><sup>1</sup> Digium made the cards that let a plain Linux box answer phone lines.</p>
+    <p class="note" data-rise><sup>2</sup> Hospitals and clinics, where the audit trail matters as much as the feature.</p>
+    <p class="note" data-rise><sup>3</sup> What that looks like at home is under 002 Code.</p>
+    <p class="note" data-rise><sup>4</sup> Along the way I've done work for {{ red "6em" "(b)(3)" }}, {{ red "4em" "(b)(3)" }} and {{ red "7em" "(b)(3)" }}.</p>
+  </aside>
 
-<!-- Rendered server-side, since these nine words are the page's layout and
-     having them pop in after JS would reflow the column. -->
-<div class="about-words" aria-hidden="true">
-  {{- range .Words }}
-  <div class="about-word" style="{{ .Style }}"><span class="about-wordText">{{ .Text }}</span></div>
-  {{- end }}
+  <div class="body">
+    <p class="section-label" data-rise><span>SECTION 001</span></p>
+    <h1 class="title" data-rise>About</h1>
+    <p class="dek" data-rise>Who I am, where I am, and what I do.</p>
+
+    <p class="lede dropcap" data-rise>I am a senior solutions architect at Craftmaster Furniture with two decades in tech. I got my start modifying kernel modules for Digium telephony cards on CentOS<sup>1</sup> and have been building across the full stack ever since, from DevOps and server infrastructure to highly regulated healthcare environments<sup>2</sup> and a few government agencies<sup>4</sup>, leading teams through tight deadlines and demanding delivery schedules.</p>
+    <p class="lede indent" data-rise>Today I focus on AI agent workflows, automated testing infrastructure, and tooling that keeps release cycles fast without sacrificing stability or security<sup>3</sup>.</p>
+
+    <section class="facts" id="short" aria-labelledby="facts-h" data-rise>
+      <h2 class="bar" id="facts-h"><span>TABLE 1.1</span><span>THE SHORT VERSION</span></h2>
+      <dl>
+        <div><dt>Lives in</dt><dd>Elkin, North Carolina</dd></div>
+        <div><dt>Works as</dt><dd>Senior Solutions Architect, Craftmaster Furniture</dd></div>
+        <div><dt>Started on</dt><dd>CentOS, a Digium card and a kernel module</dd></div>
+        <div><dt>Has worked in</dt><dd>DevOps, servers, full stack web, healthcare, leading teams</dd></div>
+        <div><dt>Focused on</dt><dd>AI agent workflows, automated testing, fast and safe releases</dd></div>
+        <div><dt>Also known as</dt><dd>Overshard</dd></div>
+        <div><dt>Clearance</dt><dd>{{ red "9em" "(b)(6)" }}</dd></div>
+        <div><dt>Home address</dt><dd>{{ red "13em" "(b)(6)" }}</dd></div>
+        <div><dt>Agencies</dt><dd>{{ red "11em" "(b)(3)" }}</dd></div>
+      </dl>
+    </section>
+
+    <a class="attach" href="/static/pdfs/resume-isaac-bythewood.pdf" target="_blank" rel="noopener" data-rise>
+      <span class="mono">ATTACHMENT</span>
+      <span class="attach-title">My Resume</span>
+      <i>PDF</i>
+    </a>
+  </div>
+
+  <figure class="plate side" data-rise>
+    <span class="mat"><img src="{{ .PlateSrc }}" alt="Plate IV, Water on Jupiter, an acrylic pour" width="960" height="741" loading="lazy" decoding="async" /></span>
+    <figcaption><span class="cap">PLATE IV &#183; WATER ON JUPITER</span><i>Acrylic pour.</i></figcaption>
+  </figure>
 </div>
-
-<h1 class="visually-hidden">About</h1>
-
-<p class="about-paragraph">
-  I am a <span class="about-strong">senior solutions architect</span> at
-  Craftmaster Furniture with
-  <span class="about-strong">two decades in tech</span>. I got my start
-  <span class="about-strong">modifying kernel modules</span> for Digium
-  Telephony Cards on CentOS and have been building across the
-  <span class="about-strong">full stack</span> ever since, from DevOps and
-  server infrastructure to
-  <span class="about-strong">highly regulated</span> healthcare environments,
-  leading teams through tight deadlines and demanding delivery schedules. Today
-  I focus on <span class="about-strong">AI agent workflows</span>, automated
-  testing infrastructure, and tooling that keeps release cycles fast without
-  sacrificing stability or security.
-  <a
-    class="about-resume"
-    href="/static/pdfs/resume-isaac-bythewood.pdf"
-    target="_blank"
-    rel="noopener noreferrer"
-  >
-    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
-      <path fill-rule="evenodd" d="M14 4.5V14a2 2 0 0 1-2 2h-1v-1h1a1 1 0 0 0 1-1V4.5h-2A1.5 1.5 0 0 1 9.5 3V1H4a1 1 0 0 0-1 1v9H2V2a2 2 0 0 1 2-2h5.5L14 4.5ZM1.6 11.85H0v3.999h.791v-1.342h.803c.287 0 .531-.057.732-.173.203-.117.358-.275.463-.474a1.42 1.42 0 0 0 .161-.677c0-.25-.053-.476-.158-.677a1.176 1.176 0 0 0-.46-.477c-.2-.12-.443-.179-.732-.179Zm.545 1.333a.795.795 0 0 1-.085.38.574.574 0 0 1-.238.241.794.794 0 0 1-.375.082H.788V12.48h.66c.218 0 .389.06.512.181.123.122.185.296.185.522Zm1.217-1.333v3.999h1.46c.401 0 .734-.08.998-.237a1.45 1.45 0 0 0 .595-.689c.13-.3.196-.662.196-1.084 0-.42-.065-.778-.196-1.075a1.426 1.426 0 0 0-.589-.68c-.264-.156-.599-.234-1.005-.234H3.362Zm.791.645h.563c.248 0 .45.05.609.152a.89.89 0 0 1 .354.454c.079.201.118.452.118.753a2.3 2.3 0 0 1-.068.592 1.14 1.14 0 0 1-.196.422.8.8 0 0 1-.334.252 1.298 1.298 0 0 1-.483.082h-.563v-2.707Zm3.743 1.763v1.591h-.79V11.85h2.548v.653H7.896v1.117h1.606v.638H7.896Z" />
-    </svg>
-    My Resume
-  </a>
-</p>
 {{ end }}

@@ -1,77 +1,64 @@
 {{ define "content" }}
-<div class="art-background"></div>
+<div class="page">
+  <div class="intro">
+    <aside class="margin">
+      <span class="margin-seal" data-stamp>{{ seal "art" 170 -9 }}</span>
+      <p class="note" data-rise><sup>1</sup> Scanned at 3900 by 3000, so you can get a long way in.</p>
+      <p class="note" data-rise><sup>2</sup> Plain JavaScript on a canvas element. Each one links to its source.</p>
+    </aside>
+    <div class="body">
+      <p class="section-label" data-rise><span>SECTION 003</span></p>
+      <h1 class="title" data-rise>Art</h1>
+      <p class="dek" data-rise>Seven acrylic pours and three canvases that draw themselves.</p>
+      <p class="lede dropcap" data-rise>Each piece starts as a mix of acrylic paint, water, glue, and silicone oil poured onto canvas, then manipulated with a heat gun to bring out cells and organic patterns. No two pours come out the same and the process is as much about letting go of control as it is about technique. Click a plate and it opens full size<sup>1</sup>.</p>
+      <p class="lede indent" data-rise>The canvases further down are code<sup>2</sup>, each one a small system of simple rules that produces complex, unpredictable behavior.</p>
+    </div>
+  </div>
 
-<h1 class="visually-hidden">Art</h1>
+  <h2 class="bar" id="plates" data-rise><span>SECTION 3.1</span><span>PLATES I TO VII</span></h2>
+  <div class="plates">
+    {{- range $i, $p := .Pours }}
+    <figure class="plate{{ if eq $i 0 }} lead{{ end }}" data-rise>
+      <a class="mat" href="{{ $p.LightboxSrc }}" data-lightbox data-lightbox-alt="Plate {{ $p.Plate }}, {{ $p.Title }}">
+        <img
+          src="{{ $p.CardSrc }}"
+          srcset="{{ $p.CardSrcset }}"
+          sizes="{{ if eq $i 0 }}(max-width: 900px) 92vw, 60vw{{ else }}(max-width: 900px) 92vw, 30vw{{ end }}"
+          alt="Plate {{ $p.Plate }}, {{ $p.Title }}"
+          width="960"
+          height="741"
+          {{ if $p.Priority }}fetchpriority="high"{{ else }}loading="lazy"{{ end }}
+          decoding="async"
+        />
+      </a>
+      <figcaption><span class="cap">PLATE {{ $p.Plate }} &#183; {{ $p.Title }}</span><i>Acrylic pour on canvas{{ if eq $i 0 }}, the newest{{ end }}</i></figcaption>
+    </figure>
+    {{- end }}
+  </div>
 
-<h2 class="art-heading">Acrylic Pours</h2>
-<p class="art-paragraph">
-  A bit more traditional than my usual art. Each piece starts as a mix of
-  acrylic paint, water, glue, and silicone oil poured onto canvas, then
-  manipulated with a heat gun to bring out cells and organic patterns. No two
-  pours come out the same and the process is as much about letting go of
-  control as it is about technique.
-</p>
-<div class="art-artGrid">
-  {{- range .Pours }}
-  {{/* A link to the full size image, so it opens without JS too, and the
-       script turns the click into the lightbox. */}}
-  <a
-    class="art-artItem"
-    href="{{ .LightboxSrc }}"
-    data-lightbox
-    data-lightbox-alt="{{ .Title }}"
-  >
-    <span class="art-cardImage">
-      <img
-        src="{{ .CardSrc }}"
-        srcset="{{ .CardSrcset }}"
-        {{/* Two columns above 768px inside the centre grid area, one below.
-             Roughly 30vw on a desktop, 40vw on a tablet, 80vw on a phone. */}}
-        sizes="(max-width: 767.98px) 80vw, (max-width: 1023.98px) 40vw, 30vw"
-        alt="{{ .Title }}"
-        width="960"
-        height="540"
-        class="mouse-activate"
-        {{ if .Priority }}fetchpriority="high"{{ else }}loading="lazy"{{ end }}
-        decoding="async"
-      />
-    </span>
-    <h3 class="art-artItemHeader">{{ .Title }} <span>{{ .Number }}</span></h3>
-  </a>
-  {{- end }}
+  <h2 class="bar" id="canvases" data-rise><span>SECTION 3.2</span><span>CANVASES, RUNNING LIVE</span></h2>
+  <div class="canvases">
+    {{- range $i, $g := .Generative }}
+    <figure class="cv" data-rise>
+      <div class="cv-frame">
+        <canvas class="canvas" data-art-canvas="{{ $g.Slug }}"></canvas>
+        <button class="cv-play" type="button" data-art-toggle="{{ $g.Slug }}" data-active="false" {{ if $g.Autoplay }}data-autoplay="true"{{ end }} aria-label="Play or pause {{ $g.Title }}">PLAY</button>
+      </div>
+      <figcaption>
+        <span class="cap">FIG. 3.2.{{ inc $i }} &#183; {{ $g.Title }}</span>
+        <span class="cv-desc">{{ $g.Description }}</span>
+        <a class="mono" href="{{ $g.Source }}" target="_blank" rel="noopener">{{ $g.Slug }}.js</a>
+      </figcaption>
+    </figure>
+    {{- end }}
+  </div>
 </div>
 
-<h2 class="art-heading">Emergent Generative Art</h2>
-<p class="art-paragraph">
-  Code as a creative medium. These pieces are built entirely in JavaScript on
-  HTML canvas, each one a small system of simple rules that produces complex,
-  unpredictable behavior. The art emerges from the interaction of autonomous
-  entities rather than being explicitly drawn.
-</p>
-
-{{- range .Generative }}
-<h3 class="art-subheading"><span>{{ .Number }}</span> {{ .Title }}</h3>
-<p class="art-paragraph">{{ .Description }}</p>
-<div class="art-artContainer">
-  <canvas class="canvas" data-art-canvas="{{ .Slug }}"></canvas>
-  <button
-    class="art-playButton"
-    type="button"
-    data-art-toggle="{{ .Slug }}"
-    data-active="false"
-    {{ if .Autoplay }}data-autoplay="true"{{ end }}
-    aria-label="Play or pause {{ .Title }}"
-  >&#9654;</button>
-</div>
-<a class="art-artItemButton" href="{{ .Source }}" rel="noopener noreferrer" target="_blank">See the Code</a>
-{{- end }}
-
-<!-- One lightbox, reused by every card. -->
-<dialog class="art-lightboxOverlay" aria-label="Artwork">
-  <span class="art-lightboxImageWrapper">
-    <div class="art-lightboxLoading">Loading...</div>
-    <img class="art-lightboxImage" alt="" />
-    <button class="art-lightboxClose" type="button" aria-label="Close" autofocus>&#10005;</button>
+<dialog class="lightbox" aria-label="Artwork">
+  <span class="lightbox-wrap">
+    <span class="lightbox-loading mono">LOADING</span>
+    <img class="lightbox-img" alt="" />
+    <button class="lightbox-close" type="button" aria-label="Close" autofocus>CLOSE</button>
   </span>
 </dialog>
 {{ end }}

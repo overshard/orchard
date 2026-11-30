@@ -1,8 +1,14 @@
 {{ define "content" }}
-<div class="code-background"></div>
-<h1 class="code-heading">404</h1>
-<p class="code-paragraph">
-  There is nothing at this address. Try
-  <a href="/">the home page</a>, or the menu in the top right.
-</p>
+<div class="page">
+  <div class="intro">
+    <aside class="margin">
+      <span class="margin-seal" data-stamp>{{ seal "notfound" 170 8 }}</span>
+    </aside>
+    <div class="body">
+      <p class="section-label" data-rise><span>FILE NOT FOUND</span></p>
+      <h1 class="title" data-rise>404</h1>
+      <p class="lede" data-rise>There is nothing at this address, or what was here has been {{ red "6em" "(b)(5)" }}. Try <a href="/">the home page</a>, or the contents in the top right.</p>
+    </div>
+  </div>
+</div>
 {{ end }}
