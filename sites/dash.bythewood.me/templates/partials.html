@@ -11,7 +11,7 @@
 {{end}}
 
 {{define "card"}}
-<article class="card" data-dir="{{.Direction}}" data-key="{{.Key}}">
+<article class="card" data-dir="{{.Direction}}" data-key="{{.Key}}"{{if .Candles}} data-candles tabindex="0" role="button" aria-haspopup="dialog" aria-label="{{.Label}} candles"{{end}}>
   <header>
     <h3>{{.Label}}</h3>
     <span class="sym">{{if .Note}}{{.Note}}{{else}}{{.Symbol}}{{end}}</span>

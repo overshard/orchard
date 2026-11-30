@@ -137,6 +137,13 @@ function cardNode(card) {
   const article = el("article", "card");
   article.dataset.dir = card.direction || "flat";
   article.dataset.key = card.key;
+  if (card.candles) {
+    article.dataset.candles = "";
+    article.tabIndex = 0;
+    article.setAttribute("role", "button");
+    article.setAttribute("aria-haspopup", "dialog");
+    article.setAttribute("aria-label", `${card.label} candles`);
+  }
 
   const header = el("header");
   header.append(el("h3", null, card.label));
@@ -291,6 +298,7 @@ function renderMarket(market) {
 
   const cards = document.querySelector("[data-market-cards]");
   if (cards && market.cards) patchCards(cards, market.cards);
+  document.dispatchEvent(new CustomEvent("dash:market"));
 
   const session = document.querySelector(".markets .session");
   if (session) session.dataset.session = market.session || "";
