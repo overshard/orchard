@@ -327,8 +327,11 @@ html:not([data-js]) .co {
 }
 @media (max-width: 900px) {
   .hero-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding-top: 32px;
+  }
+  .hero-name {
+    font-size: 17vw;
   }
   .card {
     justify-self: stretch;
@@ -664,8 +667,12 @@ html[data-js] .feat:not(.is-in) .msg {
 }
 .reg-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 10px;
+  gap: 4px 10px;
+}
+.reg-head h3 {
+  overflow-wrap: anywhere;
 }
 .reg-head h3 {
   margin: 0;
@@ -1288,7 +1295,7 @@ a.way:hover .way-v {
   .contact,
   .lower,
   .plate.lead {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .regs,
   .plates,
@@ -1304,7 +1311,7 @@ a.way:hover .way-v {
   .plates,
   .canvases,
   .stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .gate {
     flex-direction: column;
@@ -1337,5 +1344,33 @@ a.way:hover .way-v {
   .tg-slip,
   .tg-you {
     max-width: 100%;
+  }
+  .tg-bar {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11px;
+  }
+  .tg-stamps {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 6px;
+  }
+  .tg-stamp {
+    height: 60px;
+    padding: 4px;
+  }
+  .tg-slip {
+    padding: 14px;
+  }
+  .tg-grid {
+    grid-template-columns: 1fr;
+  }
+  .tg-body {
+    font-size: 14px;
+  }
+  .feat-name {
+    font-size: 44px;
+  }
+  .hero-kicker {
+    font-size: 19px;
   }
 }
