@@ -39,11 +39,6 @@ type Monitored struct {
 
 	// Bridge overrides the usual <container>:8000/healthz.
 	Bridge string
-
-	// AnyStatus means any HTTP response at all proves the process is serving.
-	// Caddy has no health endpoint and answers its catch-all with a 404, which
-	// is still Caddy answering.
-	AnyStatus bool
 }
 
 var monitored = []Monitored{
@@ -62,11 +57,6 @@ var monitored = []Monitored{
 	{Label: "Pass", Source: "pass", Host: "pass.bythewood.me"},
 	{Label: "Pond", Source: "pond", Host: "pond.bythewood.me"},
 	{Label: "Dash", Source: "dash", Host: "dash.bythewood.me"},
-
-	// Caddy is the only part of the edge on the strip, since it ships its
-	// access log and so has an error count to show. cloudflared and ntfy only
-	// log to stdout.
-	{Label: "Caddy", Source: "caddy", Bridge: "http://orchard-caddy:80/", AnyStatus: true},
 }
 
 type SystemRow struct {
@@ -91,29 +81,11 @@ type SystemRow struct {
 	Trend    string `json:"trend"`
 }
 
-// Box is the host itself as logging sees it, its data disk and how long since
-// the nightly backup checked in, since a full disk or a stale backup leaves
-// every site row green.
-type Box struct {
-	Known       bool   `json:"known"`
-	Disk        string `json:"disk"`
-	DiskState   string `json:"disk_state"`
-	Backup      string `json:"backup"`
-	BackupState string `json:"backup_state"`
-}
-
-// backupStale matches the silence window logging gives the backup heartbeat.
-const backupStale = 26 * time.Hour
-
 type Systems struct {
-	Box      Box         `json:"box"`
-	Rows     []SystemRow `json:"rows"`
-	Up       int         `json:"up"`
-	Total    int         `json:"total"`
-	Errors   int64       `json:"errors"`
-	Requests int64       `json:"requests"`
-	Window   int         `json:"window"`
-	Checked  string      `json:"checked"`
+	Rows    []SystemRow `json:"rows"`
+	Up      int         `json:"up"`
+	Total   int         `json:"total"`
+	Checked string      `json:"checked"`
 }
 
 // probeClient is separate from the shared client because a probe that reuses a
@@ -175,7 +147,7 @@ func probe(ctx context.Context, g *Guard, m Monitored) SystemRow {
 	}
 
 	for _, attempt := range attempts {
-		state, result := hit(ctx, g, attempt.url, attempt.public, m.AnyStatus)
+		state, result := hit(ctx, g, attempt.url, attempt.public)
 		switch result {
 		case probeAnswered:
 			row.State = state
@@ -192,7 +164,7 @@ func probe(ctx context.Context, g *Guard, m Monitored) SystemRow {
 
 // hit runs one request. public marks a request that went over the internet, so
 // an edge cache hit can be reported as what it is.
-func hit(ctx context.Context, g *Guard, url string, public, anyStatus bool) (state string, result probeResult) {
+func hit(ctx context.Context, g *Guard, url string, public bool) (state string, result probeResult) {
 	if err := g.Allow("uptime"); err != nil {
 		return "", probeSkipped
 	}
@@ -217,7 +189,7 @@ func hit(ctx context.Context, g *Guard, url string, public, anyStatus bool) (sta
 	g.Succeed("uptime")
 
 	state = "down"
-	if anyStatus || resp.StatusCode == http.StatusOK {
+	if resp.StatusCode == http.StatusOK {
 		state = "up"
 		if public && cacheHit(resp.Header.Get("CF-Cache-Status")) {
 			state = "cached"
@@ -253,41 +225,13 @@ func cacheHit(status string) bool {
 }
 
 type aggregatePayload struct {
-	WindowHours int `json:"window_hours"`
-	Sources     []struct {
+	Sources []struct {
 		Source        string  `json:"source"`
 		Errors        int64   `json:"errors"`
 		Requests      int64   `json:"requests"`
 		BaselineDaily float64 `json:"baseline_daily"`
 		P95MS         float64 `json:"p95_ms"`
 	} `json:"sources"`
-	Box struct {
-		DiskFree   uint64           `json:"disk_free"`
-		DiskTotal  uint64           `json:"disk_total"`
-		DiskLow    bool             `json:"disk_low"`
-		Heartbeats map[string]int64 `json:"heartbeats"`
-	} `json:"box"`
-}
-
-func buildBox(p aggregatePayload, now time.Time) Box {
-	// A logging too old to send the box sends no heartbeat map either.
-	b := Box{Known: p.Box.Heartbeats != nil, Disk: "—", Backup: "NEVER", BackupState: "bad"}
-	if p.Box.DiskTotal > 0 {
-		b.Disk = fmt.Sprintf("%.0fG FREE", float64(p.Box.DiskFree)/(1<<30))
-		b.DiskState = "ok"
-		if p.Box.DiskLow {
-			b.DiskState = "bad"
-		}
-	}
-	if ms := p.Box.Heartbeats["backup"]; ms > 0 {
-		age := now.Sub(time.UnixMilli(ms))
-		b.Backup = strings.ToUpper(shortAge(age)) + " AGO"
-		b.BackupState = "ok"
-		if age > backupStale {
-			b.BackupState = "bad"
-		}
-	}
-	return b
 }
 
 // buildSystems probes every site at once and folds in the error counts logging
@@ -320,8 +264,6 @@ func buildSystems(ctx context.Context, g *Guard, now time.Time) Systems {
 			busiest = max(busiest, src.Requests)
 		}
 
-		s.Window = payload.WindowHours
-		s.Box = buildBox(payload, now)
 		for i, m := range monitored {
 			c, ok := by[m.Source]
 			if !ok {
@@ -332,8 +274,6 @@ func buildSystems(ctx context.Context, g *Guard, now time.Time) Systems {
 			rows[i].Level = trafficLevel(c.requests, busiest)
 			rows[i].Trend = trafficTrend(c.requests, c.baseline)
 			rows[i].Response = humanMS(c.p95)
-			s.Errors += c.errors
-			s.Requests += c.requests
 		}
 	}
 
