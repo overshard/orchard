@@ -355,3 +355,17 @@ The panel is saved to `advisories.json` on the volume after every run and loaded
 on boot, and a run within three hours of the saved one is skipped unless it was
 partial, so a run of deploys doesn't spend GitHub's hour of unauthenticated
 calls and a source that failed is retried on the next half hour.
+
+**A market card opens into a candle sheet,** every card but the VIX, which has no
+volume on Yahoo. `/api/candles/{key}` asks `v8/finance/chart` for five days of five
+minute candles on its own `yahoochart` budget, only while a sheet is open, and
+caches them for 30 seconds so every open sheet shares one fetch. The sheet refetches
+when a market frame lands. An index shows its exchange session as Yahoo's
+`tradingPeriods` give it, which is what catches a half day, and gold, crude and
+bitcoin show the strip's 4am to 8pm day. Once a session a 60 day pull, as far back
+as Yahoo serves five minute bars, gives the normal volume for each slot, since the
+open and the close are heavy every day, and how each rule did over those sessions.
+The rules in `patterns.go` only read candles that have closed, a test replays every
+session to hold them to it, and the copy in `readings.go` is fixed text with the
+numbers filled in, held to the same no BUY or SELL rule as CONDITIONS. Yahoo leaves
+an index's opening candle at zero volume.
