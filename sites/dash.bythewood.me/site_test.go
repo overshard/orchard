@@ -159,7 +159,7 @@ func TestHomeRendersAFullState(t *testing.T) {
 		st.HN = []Story{{Title: "A story", URL: "https://example.com/a", Host: "example.com", Comments: "https://news.ycombinator.com/item?id=1", Points: 10, Count: 2, Age: "1h"}}
 		st.Lobsters = []Story{{Title: "Another", URL: "https://example.com/b", Host: "example.com", Comments: "https://lobste.rs/s/x", Points: 5, Count: 1, Age: "2h"}}
 		st.Weather = Weather{Place: "Yadkin Valley, NC", Temperature: "81", Feels: "86", High: "86", Low: "70", Rain: "3%", Condition: "Clear", Wind: "4 mph"}
-		st.Systems = Systems{Rows: []SystemRow{{Label: "Blog", State: "up", Response: "12ms", Errors: 3, KnowError: true}}, Up: 1, Total: 1, Window: 24}
+		st.Systems = Systems{Rows: []SystemRow{{Label: "Blog", State: "up", Response: "12ms", Errors: 3, KnowError: true}}, Up: 1, Total: 1}
 		st.OnAir.Broadcasts = buildBroadcasts(pastFixture(t, "2026-09-30T00:00:00Z"), OnAir{}, at(t, "2026-09-29 19:01"))
 		st.Briefs.Markets = Brief{Title: "MORNING", Compiled: "07:02 EDT", Stories: 40,
 			Points: []Point{{Label: "YESTERDAY", Text: "The S&P 500 rose", Links: []Link{{Source: "WSJ", URL: "https://wsj.test/a"}}},
@@ -515,30 +515,6 @@ func TestSystemRowDoesNotCarryTheBaseline(t *testing.T) {
 	}
 	if strings.Contains(string(b), "baseline") {
 		t.Errorf("a system row publishes a baseline field: %s", b)
-	}
-}
-
-// Caddy is on the strip because it is the one edge component that ships its
-// access log, so it has an error count to show. It has no public hostname and
-// no health endpoint, and both of those change how it is probed.
-func TestCaddyIsMonitoredWithoutAHostname(t *testing.T) {
-	var caddy *Monitored
-	for i := range monitored {
-		if monitored[i].Source == "caddy" {
-			caddy = &monitored[i]
-		}
-	}
-	if caddy == nil {
-		t.Fatal("caddy is not on the strip")
-	}
-	if caddy.Host != "" {
-		t.Errorf("caddy has host %q, but it serves every hostname and owns none", caddy.Host)
-	}
-	if !caddy.AnyStatus {
-		t.Error("caddy answers its catch-all with 404, so any status has to count as serving")
-	}
-	if caddy.Bridge == "" {
-		t.Error("caddy has no /healthz, so it needs an explicit bridge URL")
 	}
 }
 
