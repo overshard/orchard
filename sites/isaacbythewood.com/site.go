@@ -10,6 +10,7 @@ const (
 	themeColor  = "#20232e"
 	githubUser  = "overshard"
 	monorepo    = "orchard"
+	reposURL    = "https://repos.bythewood.me/orchard"
 	contactMail = "isaac@bythewood.me"
 )
 
@@ -46,11 +47,6 @@ var topLinks = []TopLink{
 	{Label: "Status", Href: "https://status.bythewood.me/a40ff31d-18b0-49c3-9a36-deb02c909204"},
 	{Label: "Analytics", Href: "https://analytics.bythewood.me/30e69c06-9beb-4283-8919-8c7a686ab013"},
 	{Label: "GitHub", Href: "https://github.com/overshard"},
-}
-
-var aboutWords = []string{
-	"AI Agents", "DevOps", "Full-Stack", "Testing", "Cloud",
-	"Security", "Developer", "Automation", "Architecture",
 }
 
 // Site is one tile in the live section: something in orchard that is running
@@ -480,24 +476,33 @@ var generative = []Generative{
 }
 
 func sourceURL(slug string) string {
-	return "https://github.com/" + githubUser +
-		"/orchard/blob/main/sites/isaacbythewood.com/frontend/static_src/js/canvas/" + slug + ".js"
-}
-
-type ContactMethod struct {
-	Key      string
-	Value    string
-	Href     string
-	External bool
-}
-
-var contactMethods = []ContactMethod{
-	{Key: "Email", Value: contactMail, Href: "mailto:" + contactMail},
-	{Key: "LinkedIn", Value: "Isaac Bythewood", Href: "https://www.linkedin.com/in/ibythewood/", External: true},
-	{Key: "GitHub", Value: "/" + githubUser, Href: "https://github.com/" + githubUser, External: true},
-	{Key: "Discord", Value: "Overshard#4907", Href: "https://discordapp.com/", External: true},
+	return reposURL + "/blob/main/sites/isaacbythewood.com/frontend/static_src/js/canvas/" + slug + ".js"
 }
 
 func (s Site) Stack() string {
 	return strings.Join(s.Tech, ", ")
 }
+
+// The code page gives these four a large entry with a drawing of their own,
+// in this order, and the rest a short entry with a line of steps.
+var featured = []string{"gate", "auth", "dash", "pond"}
+
+var siteSteps = map[string][]string{
+	"edge":               {"Cloudflare", "cloudflared", "Caddy"},
+	"dns":                {"A device asks", "Rules", "Answer or block"},
+	"status":             {"Probe", "Status page", "Alert"},
+	"logging":            {"Sites", "Ship logs", "One store"},
+	"analytics":          {"Page view", "Collector", "Dashboards"},
+	"repos":              {"git push", "repos", "Browse"},
+	"llm":                {"Key", "Budget", "Haiku"},
+	"mcp":                {"Claude", "auth", "Read only tools"},
+	"cron":               {"Schedule", "Check", "Phone"},
+	"pass":               {"Bitwarden apps", "Vaultwarden", "Sign in log"},
+	"blog":               {"Markdown", "Search", "PDF and card"},
+	"isaacbythewood.com": {"Go", "Vite", "This page"},
+}
+
+func (s Site) Steps() []string { return siteSteps[s.Name] }
+
+// SourceURL is the site's directory on repos, which mirrors GitHub.
+func (s Site) SourceURL() string { return reposURL + "/tree/main/" + s.SourcePath() }

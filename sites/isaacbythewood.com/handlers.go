@@ -19,57 +19,39 @@ type PageData struct {
 	Canonical   string
 	ThemeColor  string
 
-	OGImage     string
-	JSONLD      template.JS
-	Page        string
-	Num         string
-	LoaderWaits bool
-	GridArea    template.CSS
+	OGImage string
+	JSONLD  template.JS
+	Page    string
+	Num     string
+	Label   string
+	Next    NavPage
 
 	Script   string
 	Styles   []string
 	NavPages []NavPage
 	TopLinks []TopLink
 
-	MenuSrc    string
-	MenuSrcset template.Srcset
-	AvatarSrc  string
+	// This site's own source, status and analytics, for the menu.
+	Self       Health
+	SelfSource string
 
 	HeroSrc    string
 	HeroSrcset template.Srcset
+	PlateSrc   string
 
 	Latest     *LatestPost
-	Words      []AboutWord
-	Groups     []GroupView
+	Featured   []TileView
+	Rest       []TileView
 	Tape       []TapeLine
-	Topo       Topology
 	Stats      CodeStats
-	Active     []ProjectView
 	Archived   []ProjectView
 	Pours      []PourView
 	Generative []Generative
-	Methods    []ContactMethod
-}
-
-// AboutWord carries its slot as an inline style, because html/template refuses
-// to interpolate an untyped string into a style attribute.
-type AboutWord struct {
-	Text  string
-	Style template.CSS
 }
 
 type TileView struct {
 	Site
-	Source string
-	Commit string
 	Health Health
-	Open   bool
-	Delay  template.CSS
-}
-
-type GroupView struct {
-	Group
-	Tiles []TileView
 }
 
 // TapeLine is one row of the commit tape, the latest commit under one site.
@@ -80,20 +62,19 @@ type TapeLine struct {
 }
 
 type CodeStats struct {
-	Sites, Commits, Median, Repos int
+	Sites, Commits int
 }
 
 type ProjectView struct {
 	Project
-	URL    string
-	Commit string
-	Delay  template.CSS
+	URL string
 }
 
 // PourView carries a whole size ladder instead of one path so a phone
 // rendering a card at 380px doesn't download the widest scan.
 type PourView struct {
 	Pour
+	Plate       string
 	CardSrc     string // fallback for browsers without srcset
 	CardSrcset  template.Srcset
 	LightboxSrc string
@@ -122,14 +103,16 @@ func (s *site) page(name, title, description string) PageData {
 		description = siteDesc
 	}
 
-	num := "000"
 	href := "/" + name
 	if name == "index" {
 		href = "/"
 	}
-	for _, p := range navPages {
+	num, label := "000", strings.ToUpper(title)
+	next := navPages[0]
+	for i, p := range navPages {
 		if p.Href == href {
-			num = p.Num
+			num, label = p.Num, strings.ToUpper(p.Title)
+			next = navPages[(i+1)%len(navPages)]
 		}
 	}
 
@@ -145,27 +128,23 @@ func (s *site) page(name, title, description string) PageData {
 	}
 
 	return PageData{
-		// Always set, or a <main> with no grid-area auto-places into the first
-		// cell, which is the 60px sidebar gutter.
-		GridArea:    template.CSS("main"),
 		Title:       fullTitle,
 		Description: description,
 		Canonical:   canonical,
 		ThemeColor:  themeColor,
 		Page:        name,
 		Num:         num,
-		// Off on the test hostname so it doesn't report into the real ID.
-		Script:   s.script,
-		Styles:   s.styles,
-		NavPages: navPages,
-		TopLinks: topLinks,
-		// The menu panel is 40vw wide but full height, and cover on a 4:3
-		// source means height drives the scale, so it needs the wider file.
-		AvatarSrc:  avatarURL(),
-		MenuSrc:    pourURL("006", images.CardWidths[len(images.CardWidths)-1]),
-		MenuSrcset: pourSrcset("006", images.CardWidths[len(images.CardWidths)-1], images.LightboxWidth),
-		OGImage:    baseURL + "/static/og/card.png",
-		JSONLD:     pageGraph(fullTitle, description, canonical, crumbs),
+		Label:       label,
+		Next:        next,
+		Script:      s.script,
+		Styles:      s.styles,
+		NavPages:    navPages,
+		TopLinks:    topLinks,
+		Self:        s.probes.Health("isaacbythewood.com"),
+		SelfSource:  reposURL + "/tree/main/sites/isaacbythewood.com",
+		HeroSrc:     heroURL(),
+		OGImage:     baseURL + "/static/og/card.png",
+		JSONLD:      pageGraph(fullTitle, description, canonical, crumbs),
 	}
 }
 
@@ -178,15 +157,11 @@ func (s *site) home(w http.ResponseWriter, r *http.Request) {
 	}
 
 	data := s.page("index", "Senior Solutions Architect", "")
-	// No card at all until the blog has answered once.
 	if post, ok := s.latest.Get(); ok {
 		data.Latest = &post
 	}
-	// The only page that holds the curtain, since it waits on the hero image.
-	data.LoaderWaits = true
 	// Full-bleed 100vw, so it's the one image with a HeroWidth candidate.
 	card := images.CardWidths[len(images.CardWidths)-1]
-	data.HeroSrc = heroURL()
 	data.HeroSrcset = template.Srcset(fmt.Sprintf("%s %dw, %s %dw, %s %dw",
 		pourURL(images.Hero, card), card,
 		heroURL(), images.LightboxWidth,
@@ -196,89 +171,41 @@ func (s *site) home(w http.ResponseWriter, r *http.Request) {
 
 func (s *site) about(w http.ResponseWriter, r *http.Request) {
 	data := s.page("about", "About", "A brief professional history of myself.")
-
-	data.Words = make([]AboutWord, 0, len(aboutWords))
-	for i, word := range aboutWords {
-		data.Words = append(data.Words, AboutWord{
-			Text:  word,
-			Style: template.CSS(fmt.Sprintf("top: %dvh", i*11)),
-		})
-	}
-
+	data.PlateSrc = pourURL("003", images.CardWidths[len(images.CardWidths)-1])
 	s.renderer.Render(w, http.StatusOK, "about.html", data)
 }
 
 func (s *site) code(w http.ResponseWriter, r *http.Request) {
-	data := s.page("code", "Code", "Some of my most recent coding projects.")
+	data := s.page("code", "Code", "Fifteen sites on one small server, what each one does and how.")
 
-	// The template renders each list as a section with its own chrome, but the
-	// delay counts across all of them so the entrance reads as one sequence
-	// instead of restarting at each heading.
-	delay := 0
-	nextDelay := func() template.CSS {
-		style := template.CSS(fmt.Sprintf("animation-delay: %dms", delay*100))
-		delay++
-		return style
-	}
-
-	health := func(site Site) Health {
-		if site.Visit == "" {
-			return s.probes.Edge()
-		}
-		return s.probes.Health(site.Name)
-	}
-
-	var medians []int
-	for _, g := range groups {
-		view := GroupView{Group: g}
-		for _, site := range sites {
-			if site.Group != g.Name {
-				continue
-			}
-			h := health(site)
-			if h.Median > 0 && site.Visit != "" {
-				medians = append(medians, h.Median)
-			}
-			view.Tiles = append(view.Tiles, TileView{
-				Site:   site,
-				Source: "https://github.com/" + githubUser + "/" + monorepo + "/tree/main/" + site.SourcePath(),
-				Commit: s.commits.JSON(site.SourcePath()),
-				Health: h,
-				Open:   site.Name == openSite,
-				Delay:  nextDelay(),
-			})
-		}
-		data.Groups = append(data.Groups, view)
-	}
-
-	data.Topo = buildTopology(health)
-	data.Tape = s.tape(time.Now())
-	data.Stats = CodeStats{Commits: s.commits.Total(), Repos: len(projects)}
+	byName := map[string]TileView{}
 	for _, site := range sites {
+		h := s.probes.Edge()
 		if site.Visit != "" {
+			h = s.probes.Health(site.Name)
 			data.Stats.Sites++
 		}
+		byName[site.Name] = TileView{Site: site, Health: h}
 	}
-	if len(medians) > 0 {
-		data.Stats.Median = median(medians)
+	for _, name := range featured {
+		data.Featured = append(data.Featured, byName[name])
+	}
+	for _, site := range sites {
+		if !slices.Contains(featured, site.Name) {
+			data.Rest = append(data.Rest, byName[site.Name])
+		}
 	}
 
+	data.Tape = s.tape(time.Now())
+	if len(data.Tape) > 8 {
+		data.Tape = data.Tape[:8]
+	}
+	data.Stats.Commits = s.commits.Total()
 	for _, project := range projects {
-		view := ProjectView{
+		data.Archived = append(data.Archived, ProjectView{
 			Project: project,
 			URL:     "https://github.com/" + githubUser + "/" + project.Slug,
-			Delay:   nextDelay(),
-		}
-		// A read-only repo's latest commit is always the one that archived it.
-		if !project.Archived {
-			view.Commit = s.commits.JSON(project.Slug)
-		}
-
-		if project.Archived {
-			data.Archived = append(data.Archived, view)
-		} else {
-			data.Active = append(data.Active, view)
-		}
+		})
 	}
 
 	s.renderer.Render(w, http.StatusOK, "code.html", data)
@@ -326,12 +253,13 @@ func age(d time.Duration) string {
 }
 
 func (s *site) art(w http.ResponseWriter, r *http.Request) {
-	data := s.page("art", "Art", "Some of my art... what even is art...")
+	data := s.page("art", "Art", "Seven acrylic pours and three canvases that draw themselves.")
 
 	data.Pours = make([]PourView, 0, len(pours))
 	for _, pour := range pours {
 		data.Pours = append(data.Pours, PourView{
 			Pour:        pour,
+			Plate:       plateNumeral(pour.Number),
 			CardSrc:     pourURL(pour.Number, images.CardWidths[0]),
 			CardSrcset:  pourSrcset(pour.Number, images.CardWidths...),
 			LightboxSrc: pourURL(pour.Number, images.LightboxWidth),
@@ -344,9 +272,7 @@ func (s *site) art(w http.ResponseWriter, r *http.Request) {
 
 func (s *site) contact(w http.ResponseWriter, r *http.Request) {
 	data := s.page("contact", "Contact", "How to get in contact with me.")
-	// The contact page breaks out of the centre column into the full grid.
-	data.GridArea = template.CSS("1 / 1 / 4 / 7")
-	data.Methods = contactMethods
+	data.PlateSrc = pourURL("004", images.CardWidths[0])
 	s.renderer.Render(w, http.StatusOK, "contact.html", data)
 }
 

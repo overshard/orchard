@@ -1,48 +1,49 @@
 {{ define "content" }}
-<div class="index-imageWrapper">
-  <!-- The hero is the largest thing on the site and the only image worth
-       preloading: everything else is below the fold or on another page. -->
-  <img
-    src="{{ .HeroSrc }}"
-    srcset="{{ .HeroSrcset }}"
-    sizes="100vw"
-    alt="#005 Nebulas in Triangulum"
-    width="1600"
-    height="776"
-    fetchpriority="high"
-    decoding="async"
-  />
-</div>
-
-<!-- Filled by JS. Each word plays an entrance animation on arrival, so one
-     rendered here server-side would sit there having never played it. -->
-<div class="index-words"></div>
-
-<div class="index-hero">
-  <h1 class="index-name">
-    <span class="index-firstName">Isaac</span>
-    <span class="index-lastName">Bythewood</span>
-  </h1>
-  <div class="index-role">
-    <span class="index-roleTitle">Senior Solutions Architect</span>
-    <span class="index-roleAt">at</span>
-    <span class="index-roleCompany">Craftmaster Furniture</span>
+<section class="hero">
+  <div class="hero-plate" data-strips>
+    {{- range $i := 6 }}
+    <div class="hero-strip" style="--i: {{ $i }}"><img src="{{ $.HeroSrc }}" srcset="{{ $.HeroSrcset }}" sizes="100vw" alt="" width="2400" height="1164" {{ if eq $i 0 }}fetchpriority="high"{{ end }} decoding="async" /></div>
+    {{- end }}
   </div>
-  {{- /*
-    The promo slot. It was a hardcoded Dark Furrow card, which meant it aged by
-    construction: it kept advertising the site for a day after the takedown and
-    the domain was already gone. It now shows whatever went up on the blog most
-    recently, fetched hourly in the background, so the slot maintains itself.
+  <div class="hero-fade" aria-hidden="true"></div>
+  <div class="hero-grain" aria-hidden="true"></div>
 
-    Rendered only when there is something cached. A blog outage leaves the hero
-    without a card rather than with an empty one.
-  */ -}}
-  {{- with .Latest }}
-  <a href="{{ .URL }}" class="index-notice">
-    <span class="index-noticeLabel">Latest Post</span>
-    <span class="index-noticeTitle">{{ .Title }}</span>
-    <span class="index-noticeDesc">{{ .Description }}</span>
-  </a>
-  {{- end }}
-</div>
+  <div class="co" style="left: 22%; top: 15%" aria-hidden="true"><span class="pin">a</span><span class="co-l"></span><span class="co-t">Cells</span></div>
+  <div class="co" style="left: 50%; top: 22%" aria-hidden="true"><span class="pin">b</span><span class="co-l"></span><span class="co-t">Violet ground</span></div>
+  <div class="co" style="left: 36%; top: 33%" aria-hidden="true"><span class="pin">c</span><span class="co-l"></span><span class="co-t">White lacing</span></div>
+
+  <div class="readout" data-readout aria-label="What your browser and Cloudflare say about this visit" hidden>
+    <p class="readout-head"><span class="readout-dot" aria-hidden="true"></span>VISITOR READOUT</p>
+    <dl class="readout-lines"></dl>
+    <p class="readout-foot">Read from your own request. This panel keeps nothing.</p>
+  </div>
+
+  <div class="hero-grid">
+    <div class="hero-text" data-rise>
+      <p class="hero-kicker">The code, the servers and the work of</p>
+      <h1 class="hero-name">Isaac<br />Bythewood</h1>
+      <p class="hero-bio">Senior Solutions Architect at Craftmaster Furniture with two decades in tech, and I love technology. Fifteen sites run from one small server, and all of it is open source.</p>
+      <p class="hero-red">Currently building {{ red "8em" "(b)(4)" }} for {{ red "5em" "(b)(4)" }}.</p>
+      <p class="hero-cap"><span class="mono">PLATE VI &#183; NEBULAS IN TRIANGULUM</span> <i>Acrylic pour. The lettered tags point out what you are looking at.</i></p>
+    </div>
+
+    <nav class="card" id="contents" aria-label="Contents" data-rise>
+      <div class="card-head">
+        <span class="card-seal" data-stamp>{{ seal "home" 76 -5 }}</span>
+        <span><span class="caps">Contents</span><i>isaacbythewood.com</i></span>
+      </div>
+      {{- range .NavPages }}
+      {{- if ne .Href "/" }}
+      <a class="card-row" href="{{ .Href }}">
+        <span class="card-line"><span class="mono">{{ .Num }}</span><span class="card-title">{{ .Title }}</span><span class="leader"></span><span class="mono">{{ .Href }}</span></span>
+      </a>
+      {{- end }}
+      {{- end }}
+      {{- with .Latest }}
+      <a class="card-latest" href="{{ .URL }}" target="_blank" rel="noopener"><span class="mono">LATEST ON THE BLOG</span>{{ .Title }}</a>
+      {{- end }}
+      <p class="card-foot"><i>Made in Elkin, NC</i><span class="mono">MMXXVI</span></p>
+    </nav>
+  </div>
+</section>
 {{ end }}

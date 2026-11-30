@@ -1,0 +1,187 @@
+// The telegraph on the contact page, a branching conversation written as
+// cables. Every node a visitor reaches earns its stamp, and the last line of
+// each cable is spelled out in Morse.
+
+const MAIL = ["isaac@bythewood.me", "mailto:isaac@bythewood.me"];
+const REPOS = ["repos.bythewood.me", "https://repos.bythewood.me/"];
+const GH = ["also on GitHub", "https://github.com/overshard", true];
+
+const TREE = {
+  start: { s: "HELLO", k: "HI", m: ["Hey there!", "What brings you here?"], o: [["I want to work together", "collab", "WORK"], ["I have a job for you", "job", "JOB"], ["How does all this run?", "orchard", "HOW"], ["Just looking around", "browse", "LOOK"]] },
+  collab: { s: "WORK", k: "WORK", m: ["Nice. I'm always up for side projects and open source.", "What did you have in mind?"], o: [["Something with AI agents", "agents", "AI"], ["A self hosted tool", "selfhost", "HOST"], ["Just give me your email", "email", "MAIL"]] },
+  agents: { s: "AGENT", k: "AGENT", m: ["That's most of my day job lately, agent workflows and the testing around them.", "Email me the idea and how far along it is."], o: [["What's the day job?", "dayjob", "JOB"], ["Where do I send it?", "email", "WHERE"]] },
+  selfhost: { s: "HOST", k: "HOST", m: ["My favorite kind. Everything on the Code page runs on one small server I own.", "If yours fits that shape I'd like to hear about it."], o: [["How does one server do all that?", "orchard", "HOW"], ["Where do I send it?", "email", "WHERE"]] },
+  job: { s: "JOB", k: "JOB", m: ["I appreciate the interest.", "I'm a Senior Solutions Architect at Craftmaster Furniture and not actively looking.", "That said, if it's compelling, send it anyway."], o: [["What do you do there?", "dayjob", "WHAT"], ["Is there a resume?", "resume", "CV"], ["Where do I send it?", "email", "WHERE"]] },
+  dayjob: { s: "CRAFT", k: "CRAFT", m: ["I focus on AI agent workflows, automated integration testing, and building systems for rapid releases without sacrificing stability or security.", "Two decades of experience across the full stack, from kernel modules to regulated healthcare environments."], o: [["Is there a resume?", "resume", "CV"], ["How do I reach you?", "email", "HOW"]] },
+  resume: { s: "PAPER", k: "PDF", m: ["There's a PDF of it, set in Typst."], l: [["Open the resume", "/static/pdfs/resume-isaac-bythewood.pdf"]], o: [["How do I reach you?", "email", "HOW"], ["Something else", "start", "BACK"]] },
+  orchard: { s: "ORCHARD", k: "ORCHARD", m: ["Everything I run lives in one monorepo called orchard, fifteen sites on one VPS.", "Mostly Go, very few outside dependencies, and all of it open source."], o: [["Can I see the code?", "source", "CODE"], ["Which one is your favorite?", "pond", "FAV"], ["Why one server?", "onebox", "WHY"]] },
+  source: { s: "SOURCE", k: "SOURCE", m: ["It all lives on my own git server, with a browser on top.", "Every page on this site links to its own source too."], l: [REPOS, GH], o: [["Which one is your favorite?", "pond", "FAV"], ["Thanks!", "end", "TY"]] },
+  onebox: { s: "ONE BOX", k: "VPS", m: ["It's cheap and I know where everything is.", "Four gigs of RAM keeps every site honest."], o: [["Can I see the code?", "source", "CODE"], ["Thanks!", "end", "TY"]] },
+  pond: { s: "FROG", k: "FROG", m: ["Probably pond.", "Everybody who opens it gets a frog of their own. No account, just six words to keep it."], l: [["Get a frog", "https://pond.bythewood.me/"]], o: [["Something else", "start", "BACK"], ["Thanks!", "end", "TY"]] },
+  browse: { s: "LOOK", k: "LOOK", m: ["Welcome! Feel free to look around.", "Want a pointer?"], o: [["The paintings", "art", "ART"], ["The servers", "orchard", "CODE"], ["I'm good", "end", "OK"]] },
+  art: { s: "POUR", k: "POUR", m: ["Those are acrylic pours. I poured them and scanned them at full size.", "Click one on the Art page and it opens with nothing over it."], l: [["Go to the Art page", "/art"]], o: [["The servers?", "orchard", "CODE"], ["Thanks!", "end", "TY"]] },
+  email: { s: "MAIL", k: "ISAAC@BYTHEWOOD.ME", m: ["Email is best.", "If it's interesting, I'll respond."], l: [MAIL, REPOS, ["LinkedIn", "https://www.linkedin.com/in/ibythewood/", true], GH], o: [["Thanks!", "end", "TY"]] },
+  end: { s: "BYE", k: "BYE", m: ["Anytime! Take care."], o: [] },
+};
+const KEYS = Object.keys(TREE);
+
+const MORSE = { A: ".-", B: "-...", C: "-.-.", D: "-..", E: ".", F: "..-.", G: "--.", H: "....", I: "..", J: ".---", K: "-.-", L: ".-..", M: "--", N: "-.", O: "---", P: ".--.", Q: "--.-", R: ".-.", S: "...", T: "-", U: "..-", V: "...-", W: ".--", X: "-..-", Y: "-.--", Z: "--..", 0: "-----", 1: ".----", 2: "..---", 3: "...--", 4: "....-", 5: ".....", 6: "-....", 7: "--...", 8: "---..", 9: "----.", "@": ".--.-.", ".": ".-.-.-", "/": "-..-." };
+
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+
+const morse = (word, label) => {
+  const wrap = el("div", "tg-morse");
+  wrap.setAttribute("aria-label", word + " in Morse code");
+  wrap.appendChild(el("span", "tg-label", word));
+  const row = el("span", "tg-m");
+  row.setAttribute("aria-hidden", "true");
+  [...word].forEach((ch, i) => {
+    if (i) row.appendChild(el("u"));
+    [...(MORSE[ch] || "")].forEach((c) => row.appendChild(el(c === "." ? "i" : "b")));
+  });
+  wrap.appendChild(row);
+  return wrap;
+};
+
+// Telegrams had no punctuation, so a full stop is a STOP and a comma is spelled.
+const cableText = (text) => {
+  const p = el("p", "tg-body");
+  p.setAttribute("aria-label", text);
+  text.toUpperCase().split(/(\s+)/).forEach((tok) => {
+    if (!tok) return;
+    if (/^\s+$/.test(tok)) return p.append(" ");
+    const m = tok.match(/^(.*?)([.!?,]+)$/);
+    if (m && !tok.includes("@")) {
+      if (m[1]) p.append(el("span", null, m[1]));
+      const comma = m[2].includes(",");
+      const mark = el("span", comma ? "tg-comma" : "tg-stop", comma ? "COMMA" : "STOP");
+      mark.setAttribute("aria-hidden", "true");
+      p.append(mark);
+    } else p.append(el("span", null, tok));
+  });
+  [...p.children].forEach((c) => c.setAttribute("aria-hidden", "true"));
+  return p;
+};
+
+export const initContact = () => {
+  const root = document.querySelector("[data-telegraph]");
+  if (!root) return;
+
+  const seen = new Set(["start"]);
+  let at = "start";
+  let lastRef = "";
+  let count = 0;
+
+  const bar = el("div", "tg-bar");
+  bar.append(el("span", null, "TELEGRAPH OFFICE · ELKIN, N.C. · STATION IB"));
+  const tally = el("span");
+  bar.append(tally);
+  const stampLabel = el("div", "tg-label", "STAMPS RECEIVED");
+  stampLabel.style.padding = "12px 16px 0";
+  const stamps = el("div", "tg-stamps");
+  stamps.setAttribute("aria-label", "Stamps collected");
+  const log = el("div", "tg-log");
+  log.setAttribute("aria-live", "polite");
+  const keys = el("div", "tg-keys");
+  root.append(bar, stampLabel, stamps, log, keys);
+
+  const drawStamps = (fresh) => {
+    stamps.replaceChildren();
+    KEYS.forEach((k, i) => {
+      const got = seen.has(k);
+      const s = el("div", "tg-stamp" + (got ? " got" : "") + (k === fresh ? " new" : ""));
+      const inner = el("span", null, got ? TREE[k].s : "?");
+      inner.append(el("small", null, "004." + (i + 1)));
+      s.append(inner);
+      stamps.append(s);
+    });
+    tally.textContent = seen.size + " OF " + KEYS.length + " STAMPS";
+  };
+
+  const cable = (key) => {
+    const n = TREE[key];
+    count++;
+    lastRef = "004." + String(KEYS.indexOf(key) + 1).padStart(2, "0") + "." + String(count).padStart(2, "0");
+    const slip = el("div", "tg-slip");
+    slip.append(el("span", "tg-cls", "UNCLASSIFIED"));
+    const grid = el("div", "tg-grid");
+    const ck = n.m.join(" ").split(/\s+/).filter(Boolean).length;
+    [["FM", "ISAAC BYTHEWOOD, ELKIN N.C."], ["NO", lastRef], ["TO", "YOU"], ["CK", ck + " WORDS"]].forEach(([k, v]) => {
+      const s = el("span");
+      s.append(el("b", null, k), v);
+      grid.append(s);
+    });
+    slip.append(grid);
+    n.m.forEach((t) => slip.append(cableText(t)));
+    slip.append(morse(n.k));
+    if (n.l) {
+      const links = el("div", "tg-links");
+      n.l.forEach(([label, href, small]) => {
+        const a = el("a", "tg-link" + (small ? " small" : ""), label);
+        a.href = href;
+        if (/^https?:/.test(href)) {
+          a.target = "_blank";
+          a.rel = "noopener";
+        }
+        links.append(a);
+      });
+      slip.append(links);
+    }
+    log.append(slip);
+  };
+
+  const reply = (label, code) => {
+    const box = el("div", "tg-you");
+    box.append(el("span", "tg-label", "REPLY TO " + lastRef), el("p", null, "YOU · " + label.toUpperCase()), morse(code));
+    log.append(box);
+  };
+
+  const drawKeys = () => {
+    keys.replaceChildren(el("span", "tg-label", "SELECT A REPLY"));
+    const opts = TREE[at].o;
+    opts.forEach(([label, next, code], i) => {
+      const b = el("button", "tg-key");
+      b.type = "button";
+      b.append(el("b", null, String(i + 1)), label);
+      b.addEventListener("click", () => go(label, next, code));
+      keys.append(b);
+    });
+    if (!opts.length) {
+      const left = KEYS.length - seen.size;
+      const b = el("button", "tg-key");
+      b.type = "button";
+      b.append(el("b", null, "↺"), left > 0 ? "Send another, " + left + " stamps left" : "Every stamp found. Send another anyway");
+      b.addEventListener("click", () => {
+        at = "start";
+        log.replaceChildren();
+        count = 0;
+        cable("start");
+        drawStamps();
+        drawKeys();
+      });
+      keys.append(b);
+    }
+  };
+
+  const go = (label, next, code) => {
+    reply(label, code);
+    at = next;
+    const fresh = seen.has(next) ? null : next;
+    seen.add(next);
+    cable(next);
+    drawStamps(fresh);
+    drawKeys();
+    const first = keys.querySelector("button");
+    if (first) first.focus({ preventScroll: true });
+    log.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+
+  cable("start");
+  drawStamps();
+  drawKeys();
+};

@@ -12,6 +12,10 @@
     "vite": "^8.3.5"
   },
   "dependencies": {
+    "@fontsource-variable/newsreader": "^5.3.0",
+    "@fontsource-variable/schibsted-grotesk": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource/libre-franklin": "^5.3.0",
     "geist": "^1.8.2"
   }
 }

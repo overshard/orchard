@@ -32,4 +32,7 @@ func earlyScriptHash() string {
 
 var templateFuncs = template.FuncMap{
 	"earlyScript": func() template.JS { return earlyScript },
+	"seal":        seal,
+	"red":         red,
+	"inc":         func(i int) int { return i + 1 },
 }

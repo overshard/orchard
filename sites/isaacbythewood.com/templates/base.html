@@ -4,9 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <!-- Blocking and inline, since whether the curtain plays has to be settled
-         before the first paint. Keyed on the build hash, which is what says
-         whether this browser still has this build's bytes in its cache. -->
+    <!-- Blocking and inline, since whether the opening animation plays has to
+         be settled before the first paint. -->
     <script>{{ earlyScript }}</script>
 
     <title>{{ .Title }}</title>
@@ -51,99 +50,99 @@
   </head>
 
   <body data-page="{{ .Page }}">
-    <!-- The custom cursor. Hidden under 1024px, where there is no pointer to
-         replace. -->
-    <div class="cursor">
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 16 16"
-        fill="#ff2d2d"
-        fill-opacity="0.9"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <circle cx="8" cy="8" r="8" />
-      </svg>
-    </div>
-    <div class="cursor-circle"></div>
+    <a class="skip" href="#main">Skip to content</a>
 
-    <div class="loader" {{ if .LoaderWaits }}data-wait="true"{{ end }} aria-hidden="true">
-      <div class="loader-column"></div>
-      <div class="loader-column"></div>
-      <div class="loader-column"></div>
-      <div class="loader-column"></div>
-      <div class="loader-column"></div>
-      <div class="loader-column"></div>
-      <div class="loader-indicator">
-        <span class="loader-dot"></span>
-        <span class="loader-dot"></span>
-        <span class="loader-dot"></span>
+    <header class="tb">
+      <a class="tb-home" href="/">
+        <svg aria-hidden="true" width="32" height="32" viewBox="0 0 40 40"><circle cx="20" cy="20" r="18.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="20" cy="20" r="15" fill="none" stroke="currentColor" stroke-width="0.8"/><text x="20" y="24.5" text-anchor="middle" font-family="IBM Plex Mono" font-weight="600" font-size="12" fill="currentColor">IB</text></svg>
+        <span class="tb-name">Isaac Bythewood</span>
+      </a>
+      <span class="tb-doc"><span class="tb-num">IB-{{ .Num }}</span>{{ .Label }}</span>
+      <span class="tb-right">
+        <span class="tb-place">ELKIN, N.C.</span>
+        <button class="tb-menu" type="button" aria-expanded="false" aria-controls="menu">CONTENTS <svg aria-hidden="true" width="18" height="12" viewBox="0 0 18 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 1h18M0 6h18M0 11h18"/></svg></button>
+      </span>
+    </header>
+
+    <!-- inert while closed, since the sheet is only moved off screen and its
+         links would otherwise stay in the tab order. -->
+    <div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Contents" inert>
+      <div class="menu-top">
+        <span class="tb-name">Isaac Bythewood</span>
+        <button class="menu-close" type="button">CLOSE <svg aria-hidden="true" width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 3l12 12M15 3L3 15"/></svg></button>
       </div>
-    </div>
-
-    <nav class="nav">
-      <a href="/" class="nav-logo" aria-label="Back to home"><span aria-hidden="true"></span></a>
-      <a href="/contact" class="nav-contact">Get in touch</a>
-      <div class="nav-current">{{ .Num }}</div>
-    </nav>
-
-    <button class="menu-hamburger" aria-label="Menu" aria-expanded="false" aria-controls="menu-overlay" type="button">
-      <div class="menu-patty" style="width: 15px"></div>
-      <div class="menu-patty"></div>
-      <div class="menu-patty" style="width: 20px"></div>
-    </button>
-
-    <!-- The overlay is hidden by z-index and a transform rather than display
-         or visibility, so its links stay in the tab order. inert takes them out
-         without disturbing the z-index the slide-out depends on. -->
-    <div class="menu-overlay" id="menu-overlay" inert>
-      <div class="menu-overlayGrid">
-        <div class="menu-overlayGridLeft">
-          <div class="menu-topBar">
-            {{- range .TopLinks }}
-            <a class="menu-topLink" href="{{ .Href }}" target="_blank" rel="noopener noreferrer">{{ .Label }}</a>
-            {{- end }}
-            <div class="menu-bar"></div>
-          </div>
-          {{- range .NavPages }}
-          <a class="menu-overlayLink" href="{{ .Href }}" data-text="{{ .Title }}">{{ .Title }}</a>
+      <nav class="menu-cols" aria-label="Site">
+        <div class="menu-col{{ if eq .Page "index" }} here{{ end }}">
+          <span class="menu-num">000{{ if eq .Page "index" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
+          <a class="menu-title" href="/">Home</a>
+          <span class="menu-desc">The painting</span>
+          <a class="menu-sub" href="/#contents"><b>0.1</b>Contents</a>
+        </div>
+        <div class="menu-col{{ if eq .Page "about" }} here{{ end }}">
+          <span class="menu-num">001{{ if eq .Page "about" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
+          <a class="menu-title" href="/about">About</a>
+          <span class="menu-desc">Who I am</span>
+          <a class="menu-sub" href="/about#short"><b>1.1</b>The short version</a>
+          <a class="menu-sub" href="/static/pdfs/resume-isaac-bythewood.pdf" target="_blank" rel="noopener"><b>1.2</b>My resume, PDF</a>
+        </div>
+        <div class="menu-col{{ if eq .Page "code" }} here{{ end }}">
+          <span class="menu-num">002{{ if eq .Page "code" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
+          <a class="menu-title" href="/code">Code</a>
+          <span class="menu-desc">orchard and the box</span>
+          <a class="menu-sub" href="/code#close"><b>2.1</b>Four up close</a>
+          <a class="menu-sub" href="/code#brief"><b>2.2</b>The rest, in brief</a>
+          <a class="menu-sub" href="/code#commits"><b>2.3</b>Recent commits</a>
+        </div>
+        <div class="menu-col{{ if eq .Page "art" }} here{{ end }}">
+          <span class="menu-num">003{{ if eq .Page "art" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
+          <a class="menu-title" href="/art">Art</a>
+          <span class="menu-desc">Pours and canvases</span>
+          <a class="menu-sub" href="/art#plates"><b>3.1</b>Plates I to VII</a>
+          <a class="menu-sub" href="/art#canvases"><b>3.2</b>Live canvases</a>
+        </div>
+        <div class="menu-col{{ if eq .Page "contact" }} here{{ end }}">
+          <span class="menu-num">004{{ if eq .Page "contact" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
+          <a class="menu-title" href="/contact">Contact</a>
+          <span class="menu-desc">Email and elsewhere</span>
+          <a class="menu-sub" href="/contact#telegraph"><b>4.1</b>The telegraph</a>
+          <a class="menu-sub" href="/contact#postcard"><b>4.2</b>Postcard and colophon</a>
+        </div>
+      </nav>
+      <div class="menu-foot">
+        <div class="menu-strip" data-src="{{ .HeroSrc }}" aria-hidden="true">
+          {{- range $i := 6 }}<div style="--i: {{ $i }}"></div>{{ end }}
+        </div>
+        <div class="menu-self">
+          <span class="menu-label">THIS SITE</span>
+          <a href="{{ .SelfSource }}" target="_blank" rel="noopener">Source on repos</a>
+          {{- range .TopLinks }}
+          {{- if eq .Label "Status" }}
+          <a href="{{ .Href }}" target="_blank" rel="noopener">Status{{ if $.Self.Known }} <span class="dot{{ if $.Self.Up }} up{{ end }}" aria-hidden="true"></span>{{ if $.Self.Up }}up{{ else }}down{{ end }}{{ if $.Self.Median }}, {{ $.Self.Median }} ms{{ end }}{{ end }}</a>
+          {{- else if eq .Label "Analytics" }}
+          <a href="{{ .Href }}" target="_blank" rel="noopener">Analytics, public</a>
           {{- end }}
-          <div class="menu-bottomBar">
-            <img src="{{ .AvatarSrc }}" alt="Isaac Bythewood" width="50" height="50" loading="lazy" decoding="async" />
-            <div class="menu-bar"></div>
-          </div>
-        </div>
-        <div class="menu-overlayGridRight">
-          <!-- Loaded on first open. loading="lazy" does not help, because the
-               overlay is a full-screen fixed element that intersects the
-               viewport, so the browser fetches the image anyway. -->
-          <img
-            data-src="{{ .MenuSrc }}"
-            data-srcset="{{ .MenuSrcset }}"
-            sizes="(max-width: 767.98px) 100vw, 40vw"
-            alt="#006 Molten Copper"
-            width="960"
-            height="736"
-            decoding="async"
-          />
+          {{- end }}
+          <span class="menu-you" data-readout-line></span>
+          <span class="menu-label menu-else">ELSEWHERE</span>
+          {{- range .TopLinks }}
+          {{- if or (eq .Label "Blog") (eq .Label "GitHub") }}
+          <a href="{{ .Href }}" target="_blank" rel="noopener">{{ .Label }}</a>
+          {{- end }}
+          {{- end }}
         </div>
       </div>
     </div>
 
-    <div class="transition">
-      <div class="layout-lines" aria-hidden="true">
-        <div class="layout-line" style="grid-column: 1"></div>
-        <div class="layout-line" style="grid-column: 2"></div>
-        <div class="layout-line" style="grid-column: 3"></div>
-        <div class="layout-line" style="grid-column: 4"></div>
-        <div class="layout-line" style="grid-column: 5"></div>
-        <div class="layout-line" style="grid-column: 6"></div>
-      </div>
-      <div class="layout-area">
-        <main class="page-main" style="grid-area: {{ .GridArea }}">
-          {{- template "content" . }}
-        </main>
-      </div>
-    </div>
+    <main id="main" class="main">
+      {{- template "content" . }}
+    </main>
+
+    {{- if ne .Page "index" }}
+    <footer class="ft">
+      <span class="ft-doc">IB-{{ .Num }} &#183; ISAACBYTHEWOOD.COM</span>
+      <span class="ft-dist">Approved for public release. Distribution is unlimited.</span>
+      <a class="ft-next" href="{{ .Next.Href }}">NEXT, {{ .Next.Num }} {{ .Next.Title }} &#8594;</a>
+    </footer>
+    {{- end }}
   </body>
 </html>

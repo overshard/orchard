@@ -1,31 +1,58 @@
 {{ define "content" }}
-<div class="contact-background"></div>
-<div class="contact-grid">
-  <div class="contact-gridLeft">
-    <div class="contact-contactWrapper">
-      <h1 class="contact-heading">Contact Me</h1>
-      <h2 class="contact-shoutOut">Shoot me a message.</h2>
-      <h2 class="contact-shoutOut">If it&#39;s interesting, I&#39;ll respond.</h2>
-      <dl class="contact-contactList">
-        {{- range .Methods }}
-        <dt class="contact-contactKey">{{ .Key }}</dt>
-        <dd class="contact-contactValue">
-          <a
-            class="contact-contactLink"
-            href="{{ .Href }}"
-            {{- if .External }} rel="noopener noreferrer" target="_blank"{{ end }}
-          >{{ .Value }}</a>
-        </dd>
-        {{- end }}
-      </dl>
+<div class="page">
+  <div class="contact">
+    <div class="contact-left">
+      <span class="margin-seal" data-stamp>{{ seal "contact" 150 -4 }}</span>
+      <p class="section-label" data-rise><span>SECTION 004</span></p>
+      <h1 class="title" data-rise>Contact</h1>
+      <p class="dek plain" data-rise>Shoot me a message. <i>If it's interesting, I'll respond.</i></p>
+      <nav class="ways" aria-label="Ways to reach me" data-rise>
+        <a class="way" href="mailto:isaac@bythewood.me"><span class="mono">4.1 &#183; EMAIL</span><span class="way-v big">isaac@bythewood.me</span></a>
+        <a class="way" href="https://repos.bythewood.me/" target="_blank" rel="noopener"><span class="mono">4.2 &#183; MY CODE</span><span class="way-v">repos.bythewood.me</span></a>
+        <a class="way" href="https://www.linkedin.com/in/ibythewood/" target="_blank" rel="noopener"><span class="mono">4.3 &#183; LINKEDIN</span><span class="way-v">Isaac Bythewood</span></a>
+        <div class="way"><span class="mono">4.4 &#183; PHONE</span><span class="way-v">{{ red "9em" "(b)(6)" }}</span></div>
+        <div class="way"><span class="mono">4.5 &#183; STREET ADDRESS</span><span class="way-v">{{ red "12em" "(b)(6)" }}</span></div>
+      </nav>
+      <p class="small" data-rise>Also on <a href="https://github.com/overshard" target="_blank" rel="noopener">GitHub</a>, if that's easier.</p>
+      <p class="pointer" data-rise><span class="mono">&#8594;</span> Or use the telegraph. It asks the questions for you, and there's a stamp for every answer.</p>
     </div>
+    <div class="tg" id="telegraph" data-telegraph data-rise></div>
   </div>
-  <!-- The chat is client-side and starts empty. It only repeats the contact
-       details on the left, so nothing is lost with JS off. -->
-  <div class="contact-gridRight">
-    <!-- The avatar path comes from the server, so images.json is the only
-         place the image format is decided. -->
-    <div class="contact-chat" data-avatar="{{ .AvatarSrc }}"></div>
+
+  <div class="lower" id="postcard">
+    <div class="postcard" data-rise>
+      <div class="pc-top">
+        <div><p class="caps pc-title">Post card</p><p class="mono pc-from">FROM ELKIN, NORTH CAROLINA</p></div>
+        <div class="pc-stampwrap">
+          <div class="pc-stamp"><img src="{{ .PlateSrc }}" alt="" width="480" height="370" loading="lazy" decoding="async" /><span class="mono">PLATE V</span></div>
+          <svg class="pc-postmark" aria-hidden="true" width="110" height="110" viewBox="0 0 110 110">
+            <defs><path id="pm" d="M55,55 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0"/></defs>
+            <circle cx="55" cy="55" r="48" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="55" cy="55" r="30" fill="none" stroke="currentColor" stroke-width="1"/>
+            <text font-family="IBM Plex Mono" font-size="9" letter-spacing="2" fill="currentColor"><textPath href="#pm">ELKIN · N.C. · ELKIN · N.C. ·</textPath></text>
+            <text x="55" y="59" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="currentColor">MMXXVI</text>
+          </svg>
+        </div>
+      </div>
+      <div class="pc-body">
+        <p class="pc-msg"><i>Shoot me a message. If it's interesting, I'll respond.</i><span>Isaac</span></p>
+        <span class="pc-rule"></span>
+        <div class="pc-addr">
+          <span>Isaac Bythewood</span>
+          <span>{{ red "11em" "(b)(6)" }}</span>
+          <span>Elkin</span>
+          <span>North Carolina</span>
+          <span class="mono">USA</span>
+        </div>
+      </div>
+    </div>
+
+    <section class="colophon" aria-labelledby="colo-h" data-rise>
+      <span data-stamp>{{ seal "colophon" 120 7 }}</span>
+      <div>
+        <h2 class="mono" id="colo-h">COLOPHON</h2>
+        <p>Set in Schibsted Grotesk and Newsreader, with labels in IBM Plex Mono. Written in Go with no outside Go dependencies and served from one VPS behind a Cloudflare Tunnel. The plates are my acrylic pours. The source for every page is on <a href="https://repos.bythewood.me/orchard/tree/main/sites/isaacbythewood.com" target="_blank" rel="noopener">repos</a>.</p>
+      </div>
+    </section>
   </div>
 </div>
 {{ end }}
