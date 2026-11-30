@@ -283,6 +283,9 @@ type Card struct {
 	Spark       Spark  `json:"spark"`
 	Unavailable bool   `json:"unavailable"`
 
+	// The card opens into a candle sheet.
+	Candles bool `json:"candles"`
+
 	// Unexported to keep it out of the JSON. carrySparks reads it to tell
 	// whether the next poll is the same trading day.
 	asOf time.Time
@@ -540,6 +543,7 @@ func buildMarket(quotes map[string]Quote, now time.Time) Market {
 			Spark:     spark,
 			asOf:      q.AsOf,
 		})
+		_, m.Cards[len(m.Cards)-1].Candles = candleInstrument(r.in.Key)
 	}
 
 	m.Ticker = tabTicker(m)

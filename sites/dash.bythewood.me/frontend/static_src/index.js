@@ -7,9 +7,11 @@ import "@fontsource/space-grotesk/700.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./styles/dash.scss";
+import "./styles/candles.scss";
 
 import "./scripts/clock.js";
 import "./scripts/live.js";
 import "./scripts/rebuild.js";
 import "./scripts/tip.js";
 import "./scripts/pond.js";
+import "./scripts/candles.js";
