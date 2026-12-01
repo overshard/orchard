@@ -1516,6 +1516,83 @@ a.way:hover .way-v {
 .tg-body + .tg-body {
   margin-top: 10px;
 }
+.tg-feed {
+  position: relative;
+  height: 62px;
+  margin: 0 -20px 12px;
+  overflow: hidden;
+  border-bottom: 1px dashed var(--rule);
+}
+/* Anchored right, where the printer is, so old tape runs off the left edge. */
+.tg-reel {
+  position: absolute;
+  top: 10px;
+  right: 20px;
+  display: flex;
+}
+.tg-tape {
+  display: inline-flex;
+  height: 42px;
+  padding: 0 8px;
+  background: #efe3bf;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.tg-cell {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  min-width: 15px;
+  padding: 5px 3px 4px;
+  font: 600 12px/1 var(--mono);
+  color: var(--stamp);
+}
+.tg-cell.sp {
+  min-width: 11px;
+}
+.tg-cell .tg-m {
+  flex-wrap: nowrap;
+  color: #3b3324;
+}
+.tg-cell .tg-m i {
+  width: 4px;
+  height: 4px;
+  margin: 0 1.5px;
+}
+.tg-cell .tg-m b {
+  width: 10px;
+  height: 4px;
+  margin: 0 1.5px;
+}
+.tg-pasted {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+.tg-strip {
+  max-width: 100%;
+  margin: 0;
+  padding: 4px 9px;
+  background: #efe3bf;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  font: 600 14px/1.55 var(--mono);
+  letter-spacing: 0.05em;
+  animation: glue 320ms var(--ease) both;
+}
+.tg-strip:nth-child(3n + 1) {
+  rotate: -0.6deg;
+}
+.tg-strip:nth-child(3n + 2) {
+  rotate: 0.5deg;
+  translate: 3px 0;
+}
+.tg-strip:nth-child(3n) {
+  rotate: -0.2deg;
+  translate: -2px 0;
+}
+@keyframes glue {
+  from { opacity: 0; transform: translateY(-12px); }
+}
 .tg-stop {
   display: inline-block;
   margin: 0 8px 0 2px;
