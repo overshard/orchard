@@ -8,9 +8,12 @@
   "cardWidths": [480, 960],
   "lightboxWidth": 1600,
   "heroWidth": 2400,
+  "zoomWidth": 3200,
 
-  "quality": { "480": 65, "960": 65, "1600": 70, "2400": 55 },
+  "quality": { "480": 65, "960": 65, "1600": 70, "2400": 55, "3200": 50 },
   "_qualityNote": "2400 is the hero and only the hero: images.js generates that width for spec.hero alone, and the home page is the only thing that requests it. It shows full bleed at about 60 percent brightness, so it can sit lower than the lightbox, and it is what the opening strips wait on, so every kilobyte delays them. Do not extend the same reasoning to 1600: that width is the lightbox, where the art is shown full size with nothing over it.",
+
+  "_zoomNote": "3200 is only fetched once someone zooms past the 1600 in the lightbox, so it can sit low, since at that zoom the canvas texture matters more than the last bit of accuracy.",
 
   "avatar": { "width": 120, "quality": 70 }
 }

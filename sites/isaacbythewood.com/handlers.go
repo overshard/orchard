@@ -79,6 +79,8 @@ type PourView struct {
 	CardSrc     string // fallback for browsers without srcset
 	CardSrcset  template.Srcset
 	LightboxSrc string
+	ZoomSrc     string
+	Meta        PourMeta
 }
 
 type site struct {
@@ -87,6 +89,7 @@ type site struct {
 	probes   *ProbeCache
 	latest   *LatestCache
 	stats    *StatsCache
+	pourMeta map[string]PourMeta
 	// Resolves Next.js era /_next/image requests onto the built files.
 	nextImages *nextImageIndex
 	script     string
@@ -266,6 +269,8 @@ func (s *site) art(w http.ResponseWriter, r *http.Request) {
 			CardSrc:     pourURL(pour.Number, images.CardWidths[0]),
 			CardSrcset:  pourSrcset(pour.Number, images.CardWidths...),
 			LightboxSrc: pourURL(pour.Number, images.LightboxWidth),
+			ZoomSrc:     pourURL(pour.Number, images.ZoomWidth),
+			Meta:        s.pourMeta[pour.Number],
 		})
 	}
 	data.Generative = generative

@@ -127,6 +127,7 @@ func realMain() error {
 		probes:   probes,
 		latest:   latest,
 		stats:    stats,
+		pourMeta: loadPourMeta(dist),
 		script:   assets.Script("index.js"),
 		styles:   assets.Styles("index.js"),
 	}
