@@ -63,8 +63,17 @@ func (s *Store) refreshDaily(ctx context.Context, g *Guard) {
 	s.mu.Lock()
 	s.daily = series
 	s.mu.Unlock()
-	if s.moves != nil {
-		s.moves.addDays(series["^GSPC"], time.Now())
+	if s.moves == nil {
+		return
+	}
+	s.moves.addDays(series["^GSPC"], time.Now())
+	if !s.spikesBooked {
+		q := url.Values{}
+		q.Set("range", "60d")
+		if d, err := fetchIntraday(ctx, g, "ES=F", q); err == nil {
+			s.moves.backfillSpikes(d, series["^VIX"], time.Now())
+			s.spikesBooked = true
+		}
 	}
 }
 
@@ -96,6 +105,7 @@ type ChartView struct {
 	Points   [][2]float64 `json:"points"`
 	Moves    []Move       `json:"moves"`
 	Marked   bool         `json:"marked"`
+	Intraday bool         `json:"intraday"`
 }
 
 func (s *site) chart(w http.ResponseWriter, r *http.Request) {
@@ -106,6 +116,10 @@ func (s *site) chart(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		w.WriteHeader(http.StatusNotFound)
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": "no chart for that card"})
+		return
+	}
+	if q := r.URL.Query(); q.Get("range") == "5d" || q.Has("day") {
+		s.intraday(w, r, in)
 		return
 	}
 	s.store.mu.RLock()

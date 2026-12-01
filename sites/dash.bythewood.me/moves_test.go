@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -159,5 +160,55 @@ func TestUnexplainedDayIsSaidPlainly(t *testing.T) {
 	m := explainOnce(t, "day", gw)
 	if m.State != "unclear" || m.Text != "" || len(m.Links) != 0 {
 		t.Errorf("settled %+v", m)
+	}
+}
+
+func TestIntradayIsCachedFiveMinutes(t *testing.T) {
+	b := newIntradayBook(NewGuard(t.TempDir()))
+	calls := 0
+	b.fetch = func(context.Context, string, url.Values) (daySeries, error) {
+		calls++
+		return daySeries{closes: []float64{1}, times: []int64{1}}, nil
+	}
+	now := time.Now()
+	for _, at := range []time.Duration{0, 4 * time.Minute, 6 * time.Minute} {
+		if _, err := b.get(context.Background(), "ES=F", time.Time{}, now.Add(at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 2 {
+		t.Errorf("%d fetches over six minutes, want 2", calls)
+	}
+	old := now.AddDate(0, 0, -10)
+	for _, at := range []time.Duration{0, 6 * time.Hour} {
+		_, _ = b.get(context.Background(), "ES=F", old, now.Add(at))
+	}
+	if calls != 3 {
+		t.Errorf("a past day was fetched %d times, want once", calls-2)
+	}
+}
+
+// A slide over an hour that would cross the threshold at several bars is one
+// spike, and a day's VIX raises that day's threshold.
+func TestBackfillFoldsASlideIntoOneSpike(t *testing.T) {
+	day := time.Date(2026, 11, 20, 10, 0, 0, 0, easternTime())
+	closes, times := flat(40, 7100, day.Add(2*time.Hour).Unix())
+	for k := 10; k < 25; k++ {
+		closes[k] = 7100 * (1 - 0.0012*float64(k-9))
+	}
+	for k := 25; k < 40; k++ {
+		closes[k] = closes[24]
+	}
+	b := &moveBook{}
+	calm := daySeries{closes: []float64{18}, times: []int64{day.Unix()}}
+	b.backfillSpikes(daySeries{closes: closes, times: times}, calm, day.AddDate(0, 0, 3))
+	if len(b.moves) != 1 || b.moves[0].Pct > -1.7 {
+		t.Fatalf("got %+v, want one spike for the whole slide", b.moves)
+	}
+	b = &moveBook{}
+	wild := daySeries{closes: []float64{80}, times: []int64{day.Unix()}}
+	b.backfillSpikes(daySeries{closes: closes, times: times}, wild, day.AddDate(0, 0, 3))
+	if len(b.moves) != 0 {
+		t.Errorf("a VIX of 80 still marked %d spikes", len(b.moves))
 	}
 }

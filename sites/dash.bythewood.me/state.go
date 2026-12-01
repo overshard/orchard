@@ -68,8 +68,9 @@ type Store struct {
 
 	// A year of daily closes per symbol for the chart a card opens into, and
 	// the moves marked on it. moves is nil in tests.
-	daily map[string]daySeries
-	moves *moveBook
+	daily        map[string]daySeries
+	moves        *moveBook
+	spikesBooked bool
 
 	// Where the security panel is saved, empty in tests.
 	advisoriesPath string

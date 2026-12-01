@@ -79,6 +79,8 @@ type site struct {
 	auth    *web.Authenticator
 	briefer *Briefer
 
+	intradayBook *intradayBook
+
 	script string
 	styles []string
 }
@@ -143,13 +145,14 @@ func realMain() error {
 	store.LoadAdvisories(filepath.Join(dataDir, "advisories.json"))
 
 	s := &site{
-		renderer: renderer,
-		store:    store,
-		hub:      hub,
-		guard:    guard,
-		auth:     web.NewAuthenticator(),
-		script:   assets.Script("index.js"),
-		styles:   assets.Styles("index.js"),
+		renderer:     renderer,
+		store:        store,
+		hub:          hub,
+		guard:        guard,
+		auth:         web.NewAuthenticator(),
+		intradayBook: newIntradayBook(guard),
+		script:       assets.Script("index.js"),
+		styles:       assets.Styles("index.js"),
 	}
 
 	// Cancelled on shutdown so an in-flight fetch is abandoned instead of

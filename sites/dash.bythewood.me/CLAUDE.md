@@ -356,11 +356,16 @@ on boot, and a run within three hours of the saved one is skipped unless it was
 partial, so a run of deploys doesn't spend GitHub's hour of unauthenticated
 calls and a source that failed is retried on the next half hour.
 
-**A market card opens into a year of daily closes,** one spark call for every
-card every half hour, with the S&P's moves marked on the index cards and the
-VIX. A move is half a percent or more inside half an hour, the floor rising with
+**A market card opens into its chart,** 5D by default. 1D and 5D are five
+minute closes from 4am to 8pm off `v8/finance/chart` on the `yahoochart` budget,
+the futures for an index since the cash index stops at the bell, cached five
+minutes, and a big day on the longer ranges opens into its own day while Yahoo
+still has its bars, about sixty days. 1M to 1Y are daily closes, one spark call
+for every card every half hour. The S&P's moves are marked on the index cards
+and the VIX. A move is half a percent or more inside half an hour, the floor rising with
 the VIX over 20, read off the strip's own poll, or a session that closed 1.5% or
-more off the one before, which on first boot books the whole year as a backfill.
+more off the one before. A boot books the year's big days and the spikes in the
+sixty days of futures bars Yahoo still has as a backfill.
 They live in `moves.json` on the volume. `explain.go` works out why in levels and
 keeps the best answer: the free feeds (the market feeds, the president's posts
 through trumpstruth.org's RSS, the White House feeds, and a Google News search
@@ -370,7 +375,7 @@ answer. A search is about a cent and the guard's `search` budget is the cap on
 it. Anthropic's search refuses Reuters, AP, WSJ, MarketWatch, Barron's and the
 FT as domain filters, and naming any of them fails the whole search. A spike the
 news hasn't caught up with is looked at again 15 and 30 minutes later, and a
-line is held to its cited sources by `checks.go` like the briefs. Backfilled days
-go one every five minutes so they don't spend the Google News budget the briefs
-need. `MOVES_LIVE=1` on `moves_live_test.go`, built and run like the brief live
+line is held to its cited sources by `checks.go` like the briefs. The backfill
+goes one every five minutes with one look each, so it doesn't spend the Google
+News budget the briefs need. `MOVES_LIVE=1` on `moves_live_test.go`, built and run like the brief live
 test, explains the newest big day for real.

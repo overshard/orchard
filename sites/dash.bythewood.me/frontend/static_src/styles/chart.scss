@@ -91,6 +91,7 @@ html.ch-locked { overflow: hidden; }
   [hidden] { display: none; }
   i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; vertical-align: -1px; border: 1.5px solid var(--muted); border-radius: 50%; }
   i.sp { border-radius: 0; transform: rotate(45deg) scale(0.8); }
+  .ch-hint { margin-left: auto; color: var(--faint); }
 }
 
 .ch-chart { display: block; width: 100%; touch-action: pan-y; }
@@ -112,6 +113,12 @@ html.ch-locked { overflow: hidden; }
   .line { fill: none; stroke: var(--muted); stroke-width: 1.4; }
   .area { fill: rgba(188, 175, 153, 0.06); }
   .cross { stroke: var(--muted); stroke-dasharray: 2 2; }
+  .daysep { stroke: var(--line-hot); stroke-dasharray: 2 4; }
+  .band { cursor: pointer; }
+  .band.up { fill: var(--up-soft); }
+  .band.dn { fill: var(--down-soft); }
+  .band.on.up { fill: rgba(93, 220, 130, 0.2); }
+  .band.on.dn { fill: rgba(255, 95, 77, 0.2); }
   .mk { cursor: pointer; }
   .mk circle, .mk rect { fill: var(--bg); stroke-width: 1.6; }
   .mk.up circle, .mk.up rect { stroke: var(--up); }
@@ -172,6 +179,8 @@ html.ch-locked { overflow: hidden; }
   .src { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 10px; letter-spacing: 0.08em; }
   .src a { color: var(--amber); text-decoration: none; text-transform: uppercase; }
   .src a:hover { text-decoration: underline; }
+  .src .drill { padding: 0; color: var(--muted); font-size: 10px; letter-spacing: 0.08em; }
+  .src .drill:hover { color: var(--amber); }
 }
 
 .ch-foot { margin: 0; padding: 10px var(--pad); border-top: 1px solid var(--line); font-size: 11px; color: var(--faint); }
