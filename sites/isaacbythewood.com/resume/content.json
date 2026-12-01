@@ -11,7 +11,7 @@
     {"label": "github.com/overshard", "url": "https://github.com/overshard"},
     {"label": "linkedin.com/in/ibythewood", "url": "https://linkedin.com/in/ibythewood"}
   ],
-  "summary": "Senior architect and hands-on engineer with 20 years across every layer of software, specializing in AI systems and legacy modernization. Mostly web development (front end, back end, APIs, CMS, e-commerce and 3D), with range from Linux kernel modules and IBM i RPG up to agentic AI on self-hosted GPUs. Owns architecture end to end for a national furniture manufacturer, from build-versus-buy to production, and has worked directly with executives and vendors at every company.",
+  "summary": "Senior architect and hands-on engineer with 20 years in software, specializing in AI systems and legacy modernization. Full stack from servers to front ends, including APIs, CMS, e-commerce and 3D, with range from Linux kernel modules and IBM i RPG up to agentic AI on self-hosted GPUs. Owns architecture end to end for a national furniture manufacturer, from build-versus-buy to production, and has managed vendors, customer service and executive requests at every company.",
   "range": [
     {"title": "Legacy ERP", "detail": "IBM i, RPG"},
     {"title": "Linux systems", "detail": "kernel modules"},
@@ -23,10 +23,10 @@
     {"title": "Agentic AI", "detail": "agents, MCP"}
   ],
   "impact": [
-    {"figure": "Weeks to minutes", "label": "Custom report turnaround with AI agents"},
-    {"figure": "Zero downtime", "label": "Production migrations, proven by parity tests"},
+    {"figure": "Weeks to minutes", "label": "Custom report turnaround with my multi-agent workflow"},
+    {"figure": "Zero downtime", "label": "Production cutovers, checked with parity tests"},
     {"figure": "40x cheaper", "label": "3D platform built in-house against vendor quotes"},
-    {"figure": "1 engineer", "label": "Owning every system from the ERP to the website"}
+    {"figure": "300+ a day", "label": "Staff and customers using AI-powered tools I built"}
   ],
   "roles": [
     {
@@ -34,27 +34,26 @@
       "title": "Senior Solutions Architect",
       "dates": "JUL 2024 – PRESENT",
       "bullets": [
-        {"label": "Agentic AI", "text": "Architected custom AI harnesses for image generation and data analysis, with tool calling into live ERP and web APIs, running multi-model, cross-architecture inference on self-hosted GPUs with a cost-capped cloud fallback."},
-        {"label": "AI reliability", "text": "Models must answer facts, numbers and stats through tools and scripts I validate first, answers are tested against known results, and a final AI review checks each response against tool output so it can't drift."},
-        {"label": "Legacy modernization", "text": "Led the retirement of a decades-old IBM i intranet, moving every screen in use to Django with 1:1 parity validation, and rebuilt the ERP data sync to run 13x faster, with a 28M row first load and zero errors."},
+        {"label": "Agentic AI", "text": "Architected AI-powered tools for image generation and data analysis, used by 300+ staff and customers a day and cutting custom reports from weeks to minutes, with tool calling into live ERP data and multi-model, cross-architecture inference on self-hosted GPUs."},
+        {"label": "AI reliability", "text": "Models must answer facts, numbers and stats through tools and scripts I validate first, answers are tested against known results, and a final AI review checks each response against tool output to catch drift."},
+        {"label": "Legacy modernization", "text": "Led the retirement of a decades-old IBM i intranet, moving every screen in use to Django with 1:1 parity validation, and rebuilt the MAPICS ERP data sync to run 13x faster, with a 28M row first load and zero errors."},
         {"label": "3D commerce", "text": "Chose to build WebGL 3D configurators in-house for the entire furniture line 40x cheaper than vendor quotes to build and over 400x cheaper to run, now embedded on multiple national retailers' sites by API."},
-        {"label": "AI-native engineering", "text": "Built a multi-agent development workflow with custom skills, hooks and parallel code audits. Custom reports that used to take a week or two now take minutes."},
         {"label": "Business intelligence", "text": "Built executive dashboards rolled out to every field rep, backtested forecasts, and a prospecting engine that surfaced about 5,400 prospects."},
         {"label": "Security and compliance", "text": "Wrote the PCI compliance plan and took payments out of cardholder-data scope with tokenization, moved about 55 endpoints to deny-by-default role-based permissions, and run continuous CVE remediation."},
-        {"label": "Marketing and web", "text": "Run much of the marketing, designing and building the brand websites, the newsletter and SEO."}
+        {"label": "Continuity", "text": "Every change goes in a living journal that works as a handoff at any time. Every system ships with one-click setup tooling in git and staff are trained on it."}
       ]
     },
     {
       "org": "Gryphos Creative",
       "title": "Head of Web Development",
       "dates": "APR 2023 – JUL 2024",
-      "text": "Led web engineering and migrated every client site and service to cheaper, more secure hosting with zero downtime."
+      "text": "Led small teams, owned client and vendor relationships, moved every client to cheaper, safer hosting with zero downtime."
     },
     {
       "org": "VanNoppen Marketing",
       "title": "Principal Software Engineer",
       "dates": "JUN 2010 – APR 2023",
-      "text": "Thirteen years building web platforms for healthcare, government and commercial clients, front end to servers."
+      "text": "Led a team of six building web platforms for healthcare, government and commercial clients. Managed client and vendor relationships for several of our largest accounts."
     },
     {
       "org": "Childres Electronics",
@@ -66,7 +65,7 @@
   "skills": [
     {"label": "AI and LLMs", "text": "Agentic workflows, multi-agent systems, tool calling, MCP, multi-model and cross-architecture"},
     {"label": "Architecture", "text": "System design, legacy modernization, zero-downtime migration, platform engineering, CI/CD"},
-    {"label": "Languages", "text": "Python, Go, Rust, JavaScript, HTML, CSS, SQL, PHP, RPG IV, CL, Bash"},
+    {"label": "Languages", "text": "Python, Go, JavaScript, HTML, CSS, SQL, PHP, RPG IV, CL, Bash"},
     {"label": "Platforms and data", "text": "Django, Flask, React, three.js, Docker, Linux, AWS, Cloudflare, PostgreSQL, SQLite, DB2 for i"},
     {"label": "Education", "text": "Virginia Tech, Computer Science, 2008 – 2012"}
   ]
