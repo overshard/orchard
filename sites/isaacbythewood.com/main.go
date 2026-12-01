@@ -118,11 +118,15 @@ func realMain() error {
 	latest := NewLatestCache(blogLatestSources)
 	latest.Start(ctx)
 
+	stats := NewStatsCache()
+	stats.Start(ctx)
+
 	s := &site{
 		renderer: renderer,
 		commits:  commits,
 		probes:   probes,
 		latest:   latest,
+		stats:    stats,
 		script:   assets.Script("index.js"),
 		styles:   assets.Styles("index.js"),
 	}

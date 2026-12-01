@@ -109,9 +109,10 @@
         </div>
       </nav>
       <div class="menu-foot">
-        <div class="menu-strip" data-src="{{ .HeroSrc }}" aria-hidden="true">
-          {{- range $i := 6 }}<div style="--i: {{ $i }}"></div>{{ end }}
+        <div class="menu-strip" data-src="{{ .HeroSrc }}">
+          {{- range $i := 6 }}<div style="--i: {{ $i }}">{{ if lt $i (len $.Readings) }}{{ with index $.Readings $i }}{{ if .Key }}<div class="rd"><span class="rd-k">{{ .Key }}</span><span class="rd-v">{{ .Value }}{{ with .Unit }}<small>{{ . }}</small>{{ end }}</span>{{ .Chart }}<span class="rd-n">{{ .Note }}</span></div>{{ end }}{{ end }}{{ end }}</div>{{ end }}
         </div>
+        <p class="menu-cap" data-readout-line></p>
         <div class="menu-self">
           <span class="menu-label">THIS SITE</span>
           <a href="{{ .SelfSource }}" target="_blank" rel="noopener">Source on repos</a>
@@ -122,7 +123,6 @@
           <a href="{{ .Href }}" target="_blank" rel="noopener">Analytics, public</a>
           {{- end }}
           {{- end }}
-          <span class="menu-you" data-readout-line></span>
           <span class="menu-label menu-else">ELSEWHERE</span>
           {{- range .TopLinks }}
           {{- if or (eq .Label "Blog") (eq .Label "GitHub") }}
