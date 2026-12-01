@@ -148,20 +148,23 @@ export const initContact = () => {
     await wait(UNIT * 2);
   };
 
+  // Keeps a node's bottom edge in view, measured against the log itself since
+  // offsetTop depends on which ancestor is positioned.
   const follow = (node) => {
-    const bottom = node.offsetTop + node.offsetHeight + 16;
-    if (bottom > log.scrollTop + log.clientHeight) log.scrollTop = bottom - log.clientHeight;
+    const gap = node.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom + 16;
+    if (gap > 0) log.scrollTo({ top: log.scrollTop + gap, behavior: still ? "auto" : "smooth" });
   };
 
-  // The tape runs across the slip as the cable comes in, and each finished
-  // sentence is cut off and pasted below it.
+  // The tape prints along the bottom of the slip as the cable comes in, and
+  // each finished sentence is cut off and pasted above it.
   const receive = async (slip, lines, my) => {
     const feed = el("div", "tg-feed");
     feed.setAttribute("aria-hidden", "true");
     const reel = el("div", "tg-reel");
     feed.append(reel);
     const pasted = el("div", "tg-pasted");
-    slip.append(feed, pasted);
+    slip.append(pasted, feed);
+    follow(feed);
     for (const line of lines) {
       const tape = el("span", "tg-tape");
       reel.replaceChildren(tape);
@@ -184,7 +187,7 @@ export const initContact = () => {
       }
       if (my !== run) return false;
       pasted.append(strip(line));
-      follow(pasted.lastElementChild);
+      follow(feed);
       await wait(UNIT * 20);
     }
     feed.remove();
@@ -232,7 +235,7 @@ export const initContact = () => {
     const sent = morse(code);
     box.append(sent);
     log.append(box);
-    log.scrollTo({ top: box.offsetTop - 12, behavior: still ? "auto" : "smooth" });
+    follow(box);
     if (still) return;
     const row = sent.querySelector(".tg-m");
     row.replaceChildren();
