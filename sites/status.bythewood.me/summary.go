@@ -16,6 +16,7 @@ type Summary struct {
 	Up30     *float64  `json:"up30"`
 	Days     []DayView `json:"days"`
 	HourP50  []float64 `json:"hour_p50"`
+	HourUp   []float64 `json:"hour_up"`
 	Scores   *Scores   `json:"scores"`
 	Incident bool      `json:"incident"`
 }
@@ -44,6 +45,7 @@ func (s *site) summary(w http.ResponseWriter, r *http.Request, id uuid.UUID) {
 	} else if h := hist[p.ID]; h != nil {
 		out.Up30 = h.Up30
 		out.HourP50 = h.HourP50
+		out.HourUp = h.HourUp
 		out.Incident = h.Open != nil
 		for _, d := range h.Ticks30() {
 			d.Hours = nil
