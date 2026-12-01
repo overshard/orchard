@@ -282,6 +282,49 @@ sup {
   font: 700 46px/1 var(--sans);
   letter-spacing: -0.035em;
 }
+.menu-title,
+.menu-sub {
+  display: flex;
+  align-items: baseline;
+}
+.menu-title::before,
+.menu-sub::before {
+  content: "";
+  order: 1;
+  flex: 1;
+  min-width: 12px;
+  margin: 0 8px;
+  border-bottom: 1.5px dotted #a39c8c;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 300ms var(--ease);
+}
+.menu-title::after,
+.menu-sub::after {
+  content: attr(data-path);
+  order: 2;
+  font: 500 11px var(--mono);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 150ms 150ms;
+}
+.menu a.menu-title:hover,
+.menu a.menu-sub:hover {
+  text-decoration: none;
+}
+.menu-title:hover::before,
+.menu-sub:hover::before,
+.menu-title:focus-visible::before,
+.menu-sub:focus-visible::before {
+  transform: none;
+}
+.menu-title:hover::after,
+.menu-sub:hover::after,
+.menu-title:focus-visible::after,
+.menu-sub:focus-visible::after {
+  opacity: 1;
+}
 .menu-desc {
   font-style: italic;
   font-size: 16px;

@@ -74,38 +74,38 @@
       <nav class="menu-cols" aria-label="Site">
         <div class="menu-col{{ if eq .Page "index" }} here{{ end }}">
           <span class="menu-num">000{{ if eq .Page "index" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
-          <a class="menu-title" href="/">Home</a>
+          <a class="menu-title" href="/" data-path="/">Home</a>
           <span class="menu-desc">The painting</span>
-          <a class="menu-sub" href="/#contents"><b>0.1</b>Contents</a>
+          <a class="menu-sub" href="/#contents" data-path="#contents"><b>0.1</b>Contents</a>
         </div>
         <div class="menu-col{{ if eq .Page "about" }} here{{ end }}">
           <span class="menu-num">001{{ if eq .Page "about" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
-          <a class="menu-title" href="/about">About</a>
+          <a class="menu-title" href="/about" data-path="/about">About</a>
           <span class="menu-desc">Who I am</span>
-          <a class="menu-sub" href="/about#short"><b>1.1</b>The short version</a>
-          <a class="menu-sub" href="/static/pdfs/resume-isaac-bythewood.pdf" target="_blank" rel="noopener"><b>1.2</b>My resume, PDF</a>
+          <a class="menu-sub" href="/about#short" data-path="#short"><b>1.1</b>The short version</a>
+          <a class="menu-sub" href="/static/pdfs/resume-isaac-bythewood.pdf" data-path="PDF" target="_blank" rel="noopener"><b>1.2</b>My resume, PDF</a>
         </div>
         <div class="menu-col{{ if eq .Page "code" }} here{{ end }}">
           <span class="menu-num">002{{ if eq .Page "code" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
-          <a class="menu-title" href="/code">Code</a>
+          <a class="menu-title" href="/code" data-path="/code">Code</a>
           <span class="menu-desc">orchard and the box</span>
-          <a class="menu-sub" href="/code#close"><b>2.1</b>Four up close</a>
-          <a class="menu-sub" href="/code#brief"><b>2.2</b>The rest, in brief</a>
-          <a class="menu-sub" href="/code#commits"><b>2.3</b>Recent commits</a>
+          <a class="menu-sub" href="/code#close" data-path="#close"><b>2.1</b>Four up close</a>
+          <a class="menu-sub" href="/code#brief" data-path="#brief"><b>2.2</b>The rest, in brief</a>
+          <a class="menu-sub" href="/code#commits" data-path="#commits"><b>2.3</b>Recent commits</a>
         </div>
         <div class="menu-col{{ if eq .Page "art" }} here{{ end }}">
           <span class="menu-num">003{{ if eq .Page "art" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
-          <a class="menu-title" href="/art">Art</a>
+          <a class="menu-title" href="/art" data-path="/art">Art</a>
           <span class="menu-desc">Pours and canvases</span>
-          <a class="menu-sub" href="/art#plates"><b>3.1</b>Plates I to VII</a>
-          <a class="menu-sub" href="/art#canvases"><b>3.2</b>Live canvases</a>
+          <a class="menu-sub" href="/art#plates" data-path="#plates"><b>3.1</b>Plates I to VII</a>
+          <a class="menu-sub" href="/art#canvases" data-path="#canvases"><b>3.2</b>Live canvases</a>
         </div>
         <div class="menu-col{{ if eq .Page "contact" }} here{{ end }}">
           <span class="menu-num">004{{ if eq .Page "contact" }}<span class="menu-here">YOU ARE HERE</span>{{ end }}</span>
-          <a class="menu-title" href="/contact">Contact</a>
+          <a class="menu-title" href="/contact" data-path="/contact">Contact</a>
           <span class="menu-desc">Email and elsewhere</span>
-          <a class="menu-sub" href="/contact#telegraph"><b>4.1</b>The telegraph</a>
-          <a class="menu-sub" href="/contact#postcard"><b>4.2</b>Postcard and colophon</a>
+          <a class="menu-sub" href="/contact#telegraph" data-path="#telegraph"><b>4.1</b>The telegraph</a>
+          <a class="menu-sub" href="/contact#postcard" data-path="#postcard"><b>4.2</b>Postcard and colophon</a>
         </div>
       </nav>
       <div class="menu-foot">
