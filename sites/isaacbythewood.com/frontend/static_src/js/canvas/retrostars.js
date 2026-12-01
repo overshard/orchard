@@ -6,7 +6,10 @@ const COLORS = ["white", "yellow", "red", "green", "blue"];
 export const retrostars = (cvs, { numStars = 50 } = {}) => {
   const ctx = cvs.getContext("2d");
 
+  // Setting the size wipes the canvas even when it's the same, and phones fire
+  // resize as the address bar slides on every scroll.
   const resize = () => {
+    if (cvs.width === cvs.offsetWidth && cvs.height === cvs.offsetHeight) return;
     cvs.width = cvs.offsetWidth;
     cvs.height = cvs.offsetHeight;
   };
