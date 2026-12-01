@@ -12,12 +12,6 @@
   <div class="co" style="left: 50%; top: 22%" aria-hidden="true"><span class="pin">b</span><span class="co-l"></span><span class="co-t">Violet ground</span></div>
   <div class="co" style="left: 36%; top: 33%" aria-hidden="true"><span class="pin">c</span><span class="co-l"></span><span class="co-t">White lacing</span></div>
 
-  <div class="readout" data-readout aria-label="What your browser and Cloudflare say about this visit" hidden>
-    <p class="readout-head"><span class="readout-dot" aria-hidden="true"></span>VISITOR READOUT</p>
-    <dl class="readout-lines"></dl>
-    <p class="readout-foot">Read from your own request. This panel keeps nothing.</p>
-  </div>
-
   <div class="hero-grid">
     <div class="hero-text" data-rise>
       <p class="hero-kicker">The code, the servers and the work of</p>
@@ -27,6 +21,16 @@
       <p class="hero-cap"><span class="mono">PLATE VI &#183; NEBULAS IN TRIANGULUM</span> <i>Acrylic pour. The lettered tags point out what you are looking at.</i></p>
     </div>
 
+    <div class="hero-side">
+    <div class="slip" data-readout aria-label="What your browser and Cloudflare say about this visit" hidden>
+      <p class="slip-head"><span>FORM IB-7</span><span>RECORD OF VISIT</span></p>
+      <div class="slip-body">
+        <dl class="slip-lines"></dl>
+        <span class="slip-disc" aria-hidden="true"></span>
+      </div>
+      <span class="slip-stamp" aria-hidden="true"></span>
+      <p class="slip-foot">Read from your own request. Nothing here is kept.</p>
+    </div>
     <nav class="card" id="contents" aria-label="Contents" data-rise>
       <div class="card-head">
         <span class="card-seal" data-stamp>{{ seal "home" 76 -5 }}</span>
@@ -44,6 +48,7 @@
       {{- end }}
       <p class="card-foot"><i>Made in Elkin, NC</i><span class="mono">MMXXVI</span></p>
     </nav>
+    </div>
   </div>
 </section>
 {{ end }}
