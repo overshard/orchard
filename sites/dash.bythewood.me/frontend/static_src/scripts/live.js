@@ -137,12 +137,12 @@ function cardNode(card) {
   const article = el("article", "card");
   article.dataset.dir = card.direction || "flat";
   article.dataset.key = card.key;
-  if (card.candles) {
-    article.dataset.candles = "";
+  if (card.chart) {
+    article.dataset.chart = "";
     article.tabIndex = 0;
     article.setAttribute("role", "button");
     article.setAttribute("aria-haspopup", "dialog");
-    article.setAttribute("aria-label", `${card.label} candles`);
+    article.setAttribute("aria-label", `${card.label} daily chart`);
   }
 
   const header = el("header");

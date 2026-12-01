@@ -356,16 +356,21 @@ on boot, and a run within three hours of the saved one is skipped unless it was
 partial, so a run of deploys doesn't spend GitHub's hour of unauthenticated
 calls and a source that failed is retried on the next half hour.
 
-**A market card opens into a candle sheet,** every card but the VIX, which has no
-volume on Yahoo. `/api/candles/{key}` asks `v8/finance/chart` for five days of five
-minute candles on its own `yahoochart` budget, only while a sheet is open, and
-caches them for 30 seconds so every open sheet shares one fetch. The sheet refetches
-when a market frame lands. An index shows its exchange session as Yahoo's
-`tradingPeriods` give it, which is what catches a half day, and gold, crude and
-bitcoin show the strip's 4am to 8pm day. Once a session a 60 day pull, as far back
-as Yahoo serves five minute bars, gives the normal volume for each slot, since the
-open and the close are heavy every day, and how each rule did over those sessions.
-The rules in `patterns.go` only read candles that have closed, a test replays every
-session to hold them to it, and the copy in `readings.go` is fixed text with the
-numbers filled in, held to the same no BUY or SELL rule as CONDITIONS. Yahoo leaves
-an index's opening candle at zero volume.
+**A market card opens into a year of daily closes,** one spark call for every
+card every half hour, with the S&P's moves marked on the index cards and the
+VIX. A move is half a percent or more inside half an hour, the floor rising with
+the VIX over 20, read off the strip's own poll, or a session that closed 1.5% or
+more off the one before, which on first boot books the whole year as a backfill.
+They live in `moves.json` on the volume. `explain.go` works out why in levels and
+keeps the best answer: the free feeds (the market feeds, the president's posts
+through trumpstruth.org's RSS, the White House feeds, and a Google News search
+fenced to the day with `after:` and `before:`), then a web search through llm's
+`/v1/search` on news sites, then one anywhere, stopping at the first clear
+answer. A search is about a cent and the guard's `search` budget is the cap on
+it. Anthropic's search refuses Reuters, AP, WSJ, MarketWatch, Barron's and the
+FT as domain filters, and naming any of them fails the whole search. A spike the
+news hasn't caught up with is looked at again 15 and 30 minutes later, and a
+line is held to its cited sources by `checks.go` like the briefs. Backfilled days
+go one every five minutes so they don't spend the Google News budget the briefs
+need. `MOVES_LIVE=1` on `moves_live_test.go`, built and run like the brief live
+test, explains the newest big day for real.

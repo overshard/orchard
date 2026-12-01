@@ -66,6 +66,11 @@ type Store struct {
 	// The top comments on each feed row, nil in tests.
 	comments *commentBook
 
+	// A year of daily closes per symbol for the chart a card opens into, and
+	// the moves marked on it. moves is nil in tests.
+	daily map[string]daySeries
+	moves *moveBook
+
 	// Where the security panel is saved, empty in tests.
 	advisoriesPath string
 
@@ -291,6 +296,9 @@ func (s *Store) refreshMarket(ctx context.Context, g *Guard) {
 	s.mu.RUnlock()
 
 	sig := buildSignal(h, quotes)
+	if s.moves != nil {
+		s.moves.watch(quotes, time.Now())
+	}
 
 	s.update(func(st *State) {
 		st.Market = m
