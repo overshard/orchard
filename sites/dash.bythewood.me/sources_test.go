@@ -15,6 +15,7 @@ func TestSourceSchedule(t *testing.T) {
 		primed bool
 	}{
 		{"market", 30 * time.Second, 5 * time.Minute, true},
+		{"daily", 30 * time.Minute, 0, false},
 		{"onair", 10 * time.Minute, 0, false},
 		{"broadcasts", time.Hour, 0, false},
 		{"news", 5 * time.Minute, 0, false},

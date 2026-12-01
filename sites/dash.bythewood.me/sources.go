@@ -32,6 +32,7 @@ var sources = []Source{
 	// An empty page slows markets to a keep-warm poll instead of stopping it, so
 	// the first visitor after a quiet night opens onto real numbers.
 	{Name: "market", Every: marketWatched, Idle: marketIdle, Primed: true, Run: (*Store).refreshMarket, Shut: marketShut, Calm: marketShutNow},
+	{Name: "daily", Every: dailyEvery, Run: (*Store).refreshDaily},
 	{Name: "onair", Every: onAirEvery, Run: (*Store).refreshOnAir},
 	{Name: "broadcasts", Every: broadcastsEvery, Run: (*Store).refreshBroadcasts},
 	{Name: "news", Every: newsEvery, Run: (*Store).refreshNews},
