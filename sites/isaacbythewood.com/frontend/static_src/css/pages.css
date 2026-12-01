@@ -976,11 +976,14 @@ html[data-js] .feat:not(.is-in) .msg {
   width: 100%;
   height: 100%;
 }
-.cv-play {
+.cv-tag {
   position: absolute;
   right: 10px;
   bottom: 10px;
   min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 0 12px;
   border: 1px solid rgba(242, 237, 226, 0.6);
   background: rgba(18, 17, 14, 0.7);
@@ -989,7 +992,22 @@ html[data-js] .feat:not(.is-in) .msg {
   letter-spacing: 0.12em;
   cursor: pointer;
 }
-.cv-play:hover {
+.cv-tag i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+}
+.cv-tag[data-active="true"] i {
+  opacity: 1;
+  animation: blink 1.2s steps(1) infinite;
+}
+@keyframes blink {
+  50% { opacity: 0.2; }
+}
+.cv-tag:hover,
+.cv-tag:focus-visible {
   background: var(--paper);
   color: var(--ink);
 }
