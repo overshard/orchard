@@ -1518,18 +1518,21 @@ a.way:hover .way-v {
 .tg-body + .tg-body {
   margin-top: 10px;
 }
+/* The reel is anchored right where the printer is, and the older tape fades
+   out toward the left instead of running off the slip. */
 .tg-feed {
   position: relative;
   height: 62px;
-  margin: 0 -20px 12px;
+  margin-top: 12px;
   overflow: hidden;
-  border-bottom: 1px dashed var(--rule);
+  border-top: 1px dashed var(--rule);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 45%);
+  mask-image: linear-gradient(90deg, transparent, #000 45%);
 }
-/* Anchored right, where the printer is, so old tape runs off the left edge. */
 .tg-reel {
   position: absolute;
-  top: 10px;
-  right: 20px;
+  top: 12px;
+  right: 0;
   display: flex;
 }
 .tg-tape {
