@@ -221,7 +221,6 @@ sup {
   border-bottom: 1px solid #4a463e;
 }
 .menu-cols {
-  flex: 1;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 72px var(--gut) 48px;
@@ -302,16 +301,18 @@ sup {
   color: #a39c8c;
 }
 .menu-foot {
+  flex: 1;
   padding: 0 var(--gut) 28px;
   display: flex;
   flex-direction: column;
   gap: 14px;
 }
 .menu-strip {
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
-  height: 160px;
+  min-height: 160px;
 }
 .menu-strip div {
   position: relative;
@@ -720,7 +721,7 @@ a.mat:hover {
     left: 0;
   }
   .menu-strip {
-    height: 90px;
+    min-height: 120px;
   }
   .menu-else {
     margin-left: 0;
