@@ -226,98 +226,123 @@ html:not([data-js]) .co {
   color: var(--mute);
 }
 
-/* The readout. Corner brackets and a sweep, like a sight picture, and every
-   value types itself in. */
-.readout {
-  position: absolute;
-  top: 24px;
-  right: var(--gut);
-  z-index: 2;
-  width: 320px;
-  padding: 14px 16px 12px;
-  background: rgba(18, 17, 14, 0.82);
-  color: var(--paper);
-  font: 500 11px/1.7 var(--mono);
-  letter-spacing: 0.08em;
-  overflow: hidden;
+.hero-side {
+  justify-self: end;
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
 }
-.readout::before,
-.readout::after {
+.hero-side .card {
+  max-width: none;
+}
+
+/* The visitor slip. A form torn off a pad along its perforated top, typed in
+   line by line, with the visitor's coordinates pressed in as a survey disc and
+   a rubber stamp for the time. */
+.slip {
+  position: relative;
+  margin: 0 10px -4px;
+  padding: 16px 18px 12px;
+  background:
+    radial-gradient(90% 60% at 100% 100%, rgba(150, 120, 70, 0.14), transparent 70%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.06), transparent 14px),
+    #f7f1e1;
+  color: var(--stamp);
+  box-shadow: 0 18px 30px -18px rgba(0, 0, 0, 0.7);
+  rotate: -0.8deg;
+  -webkit-mask: radial-gradient(circle 3px at 50% 0, transparent 2.6px, #000 3px) 0 0 / 9px 100% repeat-x;
+  mask: radial-gradient(circle 3px at 50% 0, transparent 2.6px, #000 3px) 0 0 / 9px 100% repeat-x;
+}
+.slip::after {
   content: "";
   position: absolute;
-  width: 14px;
-  height: 14px;
-  border: 0 solid #7fcf8a;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.35;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.4 0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0.35 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-.readout::before {
-  top: 0;
-  left: 0;
-  border-top-width: 2px;
-  border-left-width: 2px;
-}
-.readout::after {
-  right: 0;
-  bottom: 0;
-  border-right-width: 2px;
-  border-bottom-width: 2px;
-}
-.readout-head {
-  margin: 0 0 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(242, 237, 226, 0.25);
+.slip-head {
+  margin: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #7fcf8a;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid var(--stamp);
+  font: 600 10px var(--mono);
   letter-spacing: 0.16em;
 }
-.readout-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #7fcf8a;
-  animation: blink 1.2s steps(1) infinite;
-}
-@keyframes blink {
-  50% { opacity: 0.2; }
-}
-.readout-lines {
-  margin: 0;
-}
-.readout-lines div {
+.slip-body {
   display: grid;
-  grid-template-columns: 74px 1fr;
+  grid-template-columns: minmax(0, 1fr) 78px;
+  gap: 12px;
+  align-items: start;
 }
-.readout-lines dt {
-  color: #a39c8c;
+.slip-lines {
+  margin: 8px 0 0;
+  display: grid;
+  gap: 5px;
 }
-.readout-lines dd {
+.slip-lines div {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr);
+  align-items: end;
+  border-bottom: 1px dotted rgba(43, 38, 34, 0.55);
+}
+.slip-lines dt {
+  padding-bottom: 2px;
+  font: 500 8.5px var(--mono);
+  letter-spacing: 0.12em;
+  color: var(--mute);
+}
+.slip-lines dd {
   margin: 0;
-  min-height: 1.7em;
+  min-height: 1.5em;
+  font: 500 12px/1.5 var(--mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.readout-foot {
-  margin: 8px 0 0;
-  font: italic 12px var(--serif);
-  letter-spacing: 0;
-  color: #a39c8c;
+.slip-disc {
+  margin-top: 10px;
+  mix-blend-mode: multiply;
+  opacity: 0.9;
+  rotate: -4deg;
 }
-.readout-sweep {
+.slip-disc svg,
+.slip-stamp svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.slip-stamp {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 40%;
-  background: linear-gradient(180deg, rgba(127, 207, 138, 0), rgba(127, 207, 138, 0.12));
-  border-bottom: 1px solid rgba(127, 207, 138, 0.5);
-  transform: translateY(-110%);
-  animation: sweep 1.4s var(--ease) 1 forwards;
+  right: 18px;
+  bottom: 22px;
+  width: 112px;
+  mix-blend-mode: multiply;
+  rotate: -9deg;
   pointer-events: none;
 }
-@keyframes sweep {
-  to { transform: translateY(260%); opacity: 0; }
+.slip-foot {
+  margin: 10px 0 0;
+  font: italic 12px var(--serif);
+  color: var(--mute);
+}
+html[data-js]:not([data-returning]) .slip:not([hidden]) {
+  animation: tear 600ms var(--ease) both;
+}
+html[data-js]:not([data-returning]) .slip-disc {
+  animation: press 420ms var(--ease) 1.2s both;
+}
+html[data-js]:not([data-returning]) .slip-stamp {
+  animation: press 360ms var(--ease) 1.7s both;
+}
+@keyframes tear {
+  from { transform: translateY(14px); opacity: 0; }
+}
+@keyframes press {
+  from { transform: scale(1.8); opacity: 0; }
 }
 
 @media (max-width: 1100px) {
@@ -333,17 +358,14 @@ html:not([data-js]) .co {
   .hero-name {
     font-size: 17vw;
   }
-  .card {
+  .hero-side {
     justify-self: stretch;
     max-width: none;
   }
-  .readout {
-    position: relative;
-    top: auto;
-    right: auto;
+  /* On a phone the slip goes under the card so the name and contents come first. */
+  .slip {
     order: 1;
-    width: auto;
-    margin: 0 var(--gut) 32px;
+    margin: 18px 10px 0;
   }
 }
 
