@@ -48,6 +48,9 @@ type PageData struct {
 	Archived   []ProjectView
 	Pours      []PourView
 	Generative []Generative
+
+	Resume    *Resume
+	ResumePDF string
 }
 
 type TileView struct {
@@ -94,6 +97,7 @@ type site struct {
 	nextImages *nextImageIndex
 	script     string
 	styles     []string
+	cv         Resume
 }
 
 func (s *site) page(name, title, description string) PageData {
@@ -177,6 +181,8 @@ func (s *site) home(w http.ResponseWriter, r *http.Request) {
 
 func (s *site) about(w http.ResponseWriter, r *http.Request) {
 	data := s.page("about", "About", "A brief professional history of myself.")
+	data.Resume = &s.cv
+	data.ResumePDF = resumePDF
 	data.PlateSrc = pourURL("003", images.CardWidths[len(images.CardWidths)-1])
 	s.renderer.Render(w, http.StatusOK, "about.html", data)
 }
@@ -313,6 +319,7 @@ func (s *site) sitemap(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(&b, "  <url><loc>%s</loc></url>\n", loc)
 	}
+	fmt.Fprintf(&b, "  <url><loc>%s/resume</loc></url>\n", baseURL)
 	b.WriteString("</urlset>\n")
 
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
