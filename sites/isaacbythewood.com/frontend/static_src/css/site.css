@@ -472,16 +472,16 @@ sup {
   position: relative;
   overflow: hidden;
   background: #2a2723;
-  transform: scaleY(0);
-  transform-origin: top;
-  transition: transform 500ms var(--swing);
-}
-.menu-strip > div:nth-child(even) {
-  transform-origin: bottom;
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 400ms var(--ease),
+    transform 600ms var(--ease);
 }
 .menu.is-open .menu-strip > div {
+  opacity: 1;
   transform: none;
-  transition-delay: calc(220ms + var(--i) * 50ms);
+  transition-delay: calc(220ms + var(--i) * 60ms);
 }
 .menu-strip > div > img {
   position: absolute;
