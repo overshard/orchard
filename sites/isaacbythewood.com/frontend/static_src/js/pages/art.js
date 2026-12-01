@@ -90,7 +90,8 @@ const initCanvases = () => {
   });
 };
 
-const MAX_ZOOM = 8;
+// Zoom stops a little past where the large file is drawn pixel for pixel.
+const ZOOM_WIDTH = 3200;
 
 // A <dialog> opened with showModal, so the browser handles focus and Escape.
 // The scan is drawn at a fit size and moved with one transform, and the larger
@@ -163,7 +164,8 @@ const initLightbox = () => {
   };
 
   const zoomAt = (px, py, to) => {
-    const ns = Math.min(MAX_ZOOM, Math.max(1, to));
+    const most = Math.max(2, (ZOOM_WIDTH / (base.w * (window.devicePixelRatio || 1))) * 1.25);
+    const ns = Math.min(most, Math.max(1, to));
     tx = px - (px - tx) * (ns / s);
     ty = py - (py - ty) * (ns / s);
     s = ns;
