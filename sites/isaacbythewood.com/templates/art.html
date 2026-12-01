@@ -31,7 +31,38 @@
           decoding="async"
         />
       </a>
-      <figcaption><span class="cap">PLATE {{ $p.Plate }} &#183; {{ $p.Title }}</span><i>Acrylic pour on canvas{{ if eq $i 0 }}, the newest{{ end }}</i></figcaption>
+      {{- if eq $i 0 }}
+      <div class="sheet">
+        <p class="sheet-bar"><span>PLATE {{ $p.Plate }}</span><span>THE NEWEST</span></p>
+        <div class="sheet-in">
+          <h3 class="sheet-title">{{ $p.Title }}</h3>
+          <dl class="sheet-fields">
+            <div><dt>MEDIUM</dt><dd>Acrylic pour on canvas</dd></div>
+            <div><dt>POUR</dt><dd>No. {{ $p.Number }}</dd></div>
+            {{- if $p.Meta.W }}
+            <div class="wide"><dt>SCAN</dt><dd>{{ $p.Meta.W }} &#215; {{ $p.Meta.H }} pixels</dd></div>
+            {{- end }}
+          </dl>
+          {{- with $p.Meta.Palette }}
+          <div>
+            <p class="key-label">COLOUR KEY &#183; MEASURED FROM THE SCAN</p>
+            <div class="swatches">{{ range . }}<span class="sw"><i style="background: {{ .Hex }}"></i><span>{{ .Hex }}</span></span>{{ end }}</div>
+          </div>
+          {{- end }}
+          <p class="sheet-open"><span class="mono">&#8594;</span> Click the plate to explore the full scan.</p>
+        </div>
+      </div>
+      {{- else }}
+      <figcaption>
+        <span class="cap">PLATE {{ $p.Plate }} &#183; {{ $p.Title }}</span>
+        {{- with $p.Meta.Palette }}
+        <span class="ck" aria-label="Colour key">{{ range . }}<i style="flex: {{ .Share }}; background: {{ .Hex }}"></i>{{ end }}</span>
+        <span class="ck-l">{{ range $j, $c := . }}{{ if lt $j 3 }}<span>{{ $c.Hex }}</span>{{ end }}{{ end }}</span>
+        {{- else }}
+        <i>Acrylic pour on canvas</i>
+        {{- end }}
+      </figcaption>
+      {{- end }}
     </figure>
     {{- end }}
   </div>
