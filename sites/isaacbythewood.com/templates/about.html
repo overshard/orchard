@@ -31,11 +31,15 @@
       </dl>
     </section>
 
-    <a class="attach" href="/static/pdfs/resume-isaac-bythewood.pdf" target="_blank" rel="noopener" data-rise>
-      <span class="mono">ATTACHMENT</span>
-      <span class="attach-title">My Resume</span>
-      <i>PDF</i>
-    </a>
+    <div class="cv-card" data-rise>
+      <a class="mat" href="/resume" aria-label="Read my resume"><img src="/static/pdfs/resume-isaac-bythewood.png" alt="The first page of my resume" width="340" height="440" loading="lazy" decoding="async" /></a>
+      <div class="cv-card-text">
+        <span class="mono">ATTACHMENT</span>
+        <span class="attach-title">My Resume</span>
+        <i>One page, revised {{ .Resume.Revised }}.</i>
+        <span class="cv-card-links"><a href="/resume">Read it here</a><a href="{{ .ResumePDF }}" target="_blank" rel="noopener">PDF &#8599;</a></span>
+      </div>
+    </div>
   </div>
 
   <figure class="plate side" data-rise>

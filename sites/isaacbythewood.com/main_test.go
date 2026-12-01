@@ -43,3 +43,33 @@ func TestEarlyScriptMatchesItsHash(t *testing.T) {
 		t.Error("the CSP is missing the early script's hash")
 	}
 }
+
+// The page is public and indexed, so the phone number stays in the PDF only.
+func TestResumePageLeavesPhoneOff(t *testing.T) {
+	cv, err := loadResume()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cv.Phone == "" || len(cv.Roles) == 0 || cv.Roles[0].Bullets == nil {
+		t.Fatal("content.json parsed into an empty resume")
+	}
+	templates, err := fs.Sub(templateFS, "templates")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := web.NewRenderer(templates, templateFuncs, layoutTemplates, pageTemplates)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, page := range []string{"resume.html", "about.html"} {
+		rec := httptest.NewRecorder()
+		r.Render(rec, http.StatusOK, page, PageData{Script: "/static/x.js", Resume: &cv, ResumePDF: resumePDF})
+		body := rec.Body.String()
+		if !strings.Contains(body, cv.Revised) {
+			t.Errorf("%s did not render the resume", page)
+		}
+		if strings.Contains(body, cv.Phone) || strings.Contains(body, "tel:") {
+			t.Errorf("%s shows the phone number", page)
+		}
+	}
+}

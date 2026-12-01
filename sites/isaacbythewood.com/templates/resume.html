@@ -1,0 +1,66 @@
+{{ define "content" }}
+{{- with .Resume }}
+<div class="page cv-page">
+  <div class="cv-bar">
+    <p class="section-label"><span>ATTACHMENT &#183; RESUME, REVISED {{ .Revised }}</span></p>
+    <a class="cv-download" href="{{ $.ResumePDF }}" target="_blank" rel="noopener">Download the PDF <i>Letter, one page</i></a>
+  </div>
+
+  <article class="cv" aria-label="Resume">
+    <header class="cv-head">
+      <div>
+        <h1 class="cv-name">{{ .Name }}</h1>
+        <p class="cv-titles">{{ range $i, $t := .Titles }}{{ if $i }}<span class="cv-sep" aria-hidden="true"> &#183; </span>{{ end }}<span>{{ $t }}</span>{{ end }}</p>
+        <p class="cv-contact">
+          <span>{{ .Location }}</span>
+          <span><a href="mailto:{{ .Email }}">{{ .Email }}</a></span>
+          {{- range .Links }}
+          <span><a href="{{ .URL }}" target="_blank" rel="noopener">{{ .Label }}</a></span>
+          {{- end }}
+        </p>
+      </div>
+      <span class="cv-seal" aria-hidden="true">{{ seal "resume" 104 -6 }}</span>
+    </header>
+
+    <h2 class="cv-h">Summary</h2>
+    <p class="cv-summary">{{ .Summary }}</p>
+
+    <ol class="cv-range" aria-label="Range of work, from legacy to bleeding edge">
+      {{- range .Range }}
+      <li>{{ .Title }} <small>{{ .Detail }}</small></li>
+      {{- end }}
+    </ol>
+    <div class="cv-ends" aria-hidden="true"><span>LEGACY</span> <span>BLEEDING EDGE</span></div>
+
+    <ul class="cv-impact">
+      {{- range .Impact }}
+      <li><strong>{{ .Figure }}</strong> <span>{{ .Label }}</span></li>
+      {{- end }}
+    </ul>
+
+    <h2 class="cv-h">Experience</h2>
+    {{- range .Roles }}
+    <section class="cv-role">
+      <div class="cv-role-head"><h3>{{ .Org }} <i>{{ .Title }}</i></h3><span class="cv-when">{{ .Dates }}</span></div>
+      {{- if .Bullets }}
+      <ul class="cv-bullets">
+        {{- range .Bullets }}
+        <li><b>{{ .Label }}.</b> {{ .Text }}</li>
+        {{- end }}
+      </ul>
+      {{- else }}
+      <p>{{ .Text }}</p>
+      {{- end }}
+    </section>
+    {{- end }}
+
+    <h2 class="cv-h">Skills and education</h2>
+    <dl class="cv-skills">
+      {{- range .Skills }}
+      <div><dt>{{ .Label }}</dt><dd>{{ .Text }}</dd></div>
+      {{- end }}
+    </dl>
+  </article>
+</div>
+{{- end }}
+{{ end }}

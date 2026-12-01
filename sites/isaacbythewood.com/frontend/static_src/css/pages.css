@@ -1883,3 +1883,446 @@ a.way:hover .way-v {
     font-size: 19px;
   }
 }
+
+/* ------------------------------------------------------------ resume */
+
+/* The resume is a white Letter sheet laid on the paper, sized like the PDF
+   so the two read the same. */
+.cv-page {
+  --cv-ink: #17161a;
+  --cv-mute: #5b5852;
+  --cv-rule: #d8d3c8;
+  --cv-accent: var(--down);
+  max-width: calc(816px + 2 * var(--gut));
+}
+.cv-bar {
+  max-width: 816px;
+  margin: 0 auto 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 24px;
+}
+.cv-bar .section-label {
+  flex: 1 1 320px;
+  text-transform: uppercase;
+}
+.cv-download {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 44px;
+  padding: 11px 18px;
+  border: 1px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 3px;
+  font: 600 16px var(--sans);
+  text-decoration: none;
+  transition: background 160ms, color 160ms;
+}
+.cv-download i {
+  font: italic 400 15px var(--serif);
+  color: var(--mute);
+}
+.cv-download:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.cv-download:hover i {
+  color: inherit;
+}
+
+.cv {
+  position: relative;
+  z-index: 1;
+  max-width: 816px;
+  min-height: 1056px;
+  margin: 0 auto;
+  padding: 28px 46px 24px;
+  background: #fff;
+  color: var(--cv-ink);
+  box-shadow: 0 1px 2px rgba(26, 25, 22, 0.12), 0 14px 36px rgba(26, 25, 22, 0.16);
+  font: 12.3px/1.4 var(--serif);
+  font-variant-numeric: normal;
+}
+.cv-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: start;
+}
+.cv-name {
+  margin: 0;
+  font: 800 46px/0.95 var(--sans);
+  letter-spacing: -0.03em;
+  word-spacing: 0.1em;
+}
+.cv-titles {
+  margin: 8px 0 0;
+  font: 600 14px/1.35 var(--sans);
+}
+.cv-titles span {
+  white-space: nowrap;
+}
+.cv-sep {
+  margin: 0 0.35em;
+  color: var(--cv-accent);
+  font-weight: 800;
+}
+.cv-contact {
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  font: 400 10px/1.5 var(--mono);
+}
+.cv-contact span {
+  white-space: nowrap;
+}
+.cv-contact a,
+.cv a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--cv-rule);
+  text-underline-offset: 2px;
+}
+.cv-contact a:hover {
+  text-decoration-color: var(--cv-accent);
+}
+.cv-seal .seal {
+  color: var(--cv-ink);
+  mix-blend-mode: normal;
+  opacity: 0.88;
+}
+
+.cv-h {
+  margin: 12px 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 10px var(--mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cv-accent);
+}
+.cv-h::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--cv-rule);
+}
+.cv-summary {
+  margin: 0;
+  font-size: 12.8px;
+  line-height: 1.5;
+}
+
+.cv-range {
+  position: relative;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+.cv-range::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 8px;
+  top: 3px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--cv-mute), var(--cv-ink) 45%, var(--cv-accent));
+}
+.cv-range::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -0.5px;
+  border-left: 9px solid var(--cv-accent);
+  border-block: 4.5px solid transparent;
+}
+.cv-range li {
+  position: relative;
+  padding: 14px 6px 0 0;
+  font: 600 11px/1.2 var(--sans);
+}
+.cv-range li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1.5px solid var(--cv-ink);
+}
+.cv-range li:last-child::before {
+  background: var(--cv-accent);
+  border-color: var(--cv-accent);
+}
+.cv-range small {
+  display: block;
+  margin-top: 2px;
+  font: 400 9.4px/1.3 var(--mono);
+  color: var(--cv-mute);
+}
+.cv-ends {
+  margin-top: 3px;
+  display: flex;
+  justify-content: space-between;
+  font: 600 9px var(--mono);
+  letter-spacing: 0.16em;
+  color: var(--cv-mute);
+}
+.cv-ends span:last-child {
+  color: var(--cv-accent);
+}
+
+.cv-impact {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--cv-ink);
+}
+.cv-impact li {
+  padding: 7px 10px 8px;
+}
+.cv-impact li + li {
+  border-left: 1px solid var(--cv-rule);
+}
+.cv-impact li:first-child {
+  padding-left: 0;
+}
+.cv-impact li:last-child {
+  padding-right: 0;
+}
+.cv-impact strong {
+  display: block;
+  font: 600 17px/1.1 var(--mono);
+  letter-spacing: -0.03em;
+}
+.cv-impact span {
+  display: block;
+  margin-top: 3px;
+  font-size: 10.8px;
+  line-height: 1.28;
+  color: var(--cv-mute);
+}
+
+.cv-role + .cv-role {
+  margin-top: 9px;
+}
+.cv-role-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 16px;
+}
+.cv-role h3 {
+  margin: 0;
+  font: 700 15px/1.2 var(--sans);
+  letter-spacing: -0.01em;
+}
+.cv-role h3 i {
+  font: italic 400 14px var(--serif);
+  letter-spacing: 0;
+}
+.cv-when {
+  font: 500 10px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--cv-mute);
+  white-space: nowrap;
+}
+.cv-role p {
+  margin: 2px 0 0;
+}
+.cv-bullets {
+  margin: 3px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3.5px;
+}
+.cv-bullets li {
+  position: relative;
+  padding-left: 13px;
+}
+.cv-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 0.58em;
+  width: 5px;
+  height: 5px;
+  background: var(--cv-accent);
+}
+.cv-bullets b {
+  font: 700 12px var(--sans);
+}
+
+.cv-skills {
+  margin: 0;
+  display: grid;
+  gap: 3px;
+}
+.cv-skills div {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+.cv-skills dt {
+  font: 600 9.6px/1.4 var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.cv-skills dd {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .cv {
+    min-height: 0;
+    padding: 24px 18px 20px;
+    font-size: 14px;
+  }
+  .cv-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cv-seal {
+    display: none;
+  }
+  .cv-name {
+    font-size: 38px;
+  }
+  .cv-sep {
+    display: none;
+  }
+  .cv-titles span:not(.cv-sep) {
+    display: block;
+  }
+  .cv-contact {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .cv-range {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 10px;
+  }
+  .cv-range::before,
+  .cv-range::after,
+  .cv-range li::before,
+  .cv-ends {
+    display: none;
+  }
+  .cv-range li {
+    padding: 0 0 0 8px;
+    border-left: 2px solid var(--cv-ink);
+  }
+  .cv-range li:last-child {
+    border-color: var(--cv-accent);
+  }
+  .cv-impact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cv-impact li,
+  .cv-impact li:first-child,
+  .cv-impact li:last-child {
+    padding: 8px 10px 8px 0;
+  }
+  .cv-impact li:nth-child(even) {
+    padding-left: 10px;
+  }
+  .cv-impact li:nth-child(3) {
+    border-left: 0;
+  }
+  .cv-skills div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* Printing the page prints only the sheet. The PDF is the better copy. */
+@media print {
+  @page {
+    size: letter;
+    margin: 0;
+  }
+  body[data-page="resume"] {
+    background: #fff;
+  }
+  body[data-page="resume"]::before,
+  body[data-page="resume"] .tb,
+  body[data-page="resume"] .ft,
+  body[data-page="resume"] .skip,
+  body[data-page="resume"] .menu,
+  .cv-bar {
+    display: none !important;
+  }
+  .cv-page {
+    padding: 0;
+    max-width: none;
+  }
+  .cv {
+    box-shadow: none;
+    max-width: none;
+    width: 8.5in;
+    min-height: 0;
+    height: 11in;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .cv a {
+    text-decoration: none;
+  }
+  .cv-seal .seal g {
+    mask: none;
+  }
+}
+
+/* The About page attachment: the first page as a thumbnail beside its links. */
+.cv-card {
+  margin-top: 48px;
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 24px;
+  align-items: end;
+  max-width: 560px;
+}
+.cv-card .mat {
+  padding: 6px;
+  background: #fff;
+}
+.cv-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cv-card-text .attach-title {
+  font: 600 22px var(--sans);
+}
+.cv-card-text i {
+  color: var(--mute);
+}
+.cv-card-links {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  font: 500 13px var(--mono);
+  letter-spacing: 0.08em;
+}
+.cv-card-links a {
+  text-underline-offset: 3px;
+}
+@media (max-width: 560px) {
+  .cv-card {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 16px;
+  }
+}

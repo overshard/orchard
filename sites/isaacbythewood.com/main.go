@@ -46,7 +46,7 @@ func csp() string {
 // with no file behind it only fails at boot and never at build.
 var (
 	layoutTemplates = []string{"base.html"}
-	pageTemplates   = []string{"index.html", "about.html", "code.html", "art.html", "contact.html", "notfound.html"}
+	pageTemplates   = []string{"index.html", "about.html", "code.html", "art.html", "contact.html", "resume.html", "notfound.html"}
 )
 
 func main() {
@@ -121,6 +121,11 @@ func realMain() error {
 	stats := NewStatsCache()
 	stats.Start(ctx)
 
+	cv, err := loadResume()
+	if err != nil {
+		return fmt.Errorf("resume/content.json: %w", err)
+	}
+
 	s := &site{
 		renderer: renderer,
 		commits:  commits,
@@ -130,6 +135,7 @@ func realMain() error {
 		pourMeta: loadPourMeta(dist),
 		script:   assets.Script("index.js"),
 		styles:   assets.Styles("index.js"),
+		cv:       cv,
 	}
 
 	mux := http.NewServeMux()
@@ -138,8 +144,9 @@ func realMain() error {
 	mux.HandleFunc("GET /code", s.code)
 	mux.HandleFunc("GET /art", s.art)
 	mux.HandleFunc("GET /contact", s.contact)
+	mux.HandleFunc("GET /resume", s.resume)
 	// Old links and typed URLs carry a trailing slash the routes above don't.
-	for _, page := range []string{"/about", "/code", "/art", "/contact"} {
+	for _, page := range []string{"/about", "/code", "/art", "/contact", "/resume"} {
 		mux.HandleFunc("GET "+page+"/{$}", redirectTo(page))
 	}
 
