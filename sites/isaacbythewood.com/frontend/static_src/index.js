@@ -9,6 +9,7 @@ import "@fontsource/ibm-plex-mono/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-500.css";
 import "@fontsource/ibm-plex-mono/latin-600.css";
 import "@fontsource/libre-franklin/latin-800.css";
+import "@fontsource/homemade-apple/latin-400.css";
 import "./css/site.css";
 import "./css/pages.css";
 
