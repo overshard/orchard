@@ -1028,52 +1028,151 @@ html[data-js] .feat:not(.is-in) .msg {
 }
 
 .lightbox {
-  border: 0;
+  width: 96vw;
+  height: 94vh;
+  max-width: none;
+  max-height: none;
   padding: 0;
-  background: transparent;
-  max-width: 94vw;
-  max-height: 94vh;
+  border: 1px solid var(--ink);
+  background: #12110e;
+  color: var(--paper);
 }
 .lightbox::backdrop {
-  background: rgba(18, 17, 14, 0.9);
+  background: rgba(18, 17, 14, 0.92);
 }
-.lightbox-wrap {
+.lb {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+}
+.lb-view {
   position: relative;
-  display: block;
-  border: 1px solid var(--ink);
-  padding: 10px;
-  background: var(--mat);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
 }
-.lightbox-img {
-  display: block;
-  max-width: calc(94vw - 22px);
-  max-height: calc(94vh - 22px);
+.lb-view.is-dragging {
+  cursor: grabbing;
+}
+.lb-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
   opacity: 0;
   transition: opacity 300ms var(--ease);
 }
-.lightbox-img.is-in {
+.lb-img.is-in {
   opacity: 1;
 }
-.lightbox-loading {
+.lb-loading {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
+  color: #a39c8c;
 }
-.lightbox-loading.is-gone {
+.lb-loading.is-gone {
   display: none;
 }
-.lightbox-close {
+.lb-mini {
   position: absolute;
-  top: 18px;
-  right: 18px;
+  right: 14px;
+  bottom: 14px;
+  width: 130px;
+  overflow: hidden;
+  border: 1px solid var(--paper);
+  opacity: 0;
+  transition: opacity 200ms;
+  pointer-events: none;
+}
+.lb-view.is-zoomed .lb-mini {
+  opacity: 1;
+}
+.lb-mini img {
+  display: block;
+  width: 100%;
+}
+.lb-mini i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 1.5px solid var(--paper);
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.45);
+}
+.lb-zoom {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  padding: 2px 6px;
+  background: rgba(18, 17, 14, 0.7);
+  font-size: 11px;
+}
+.lb-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-left: 1px solid #4a463e;
+  overflow-y: auto;
+}
+.lb-close,
+.lb-nav button {
   min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid var(--ink);
-  background: var(--paper);
-  font: 500 12px var(--mono);
+  padding: 0 12px;
+  border: 1px solid rgba(242, 237, 226, 0.6);
+  background: none;
+  color: var(--paper);
+  font: 500 11px var(--mono);
   letter-spacing: 0.12em;
   cursor: pointer;
+}
+.lb-close {
+  align-self: flex-end;
+}
+.lb-close:hover,
+.lb-close:focus-visible,
+.lb-nav button:hover,
+.lb-nav button:focus-visible {
+  background: var(--paper);
+  color: var(--ink);
+}
+.lb-num,
+.lb-scan {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #a39c8c;
+}
+.lb-title {
+  margin: 0;
+  font: 700 30px/1 var(--sans);
+  letter-spacing: -0.02em;
+}
+.lb-key .sw span {
+  color: #a39c8c;
+}
+.lb-key .sw i {
+  border-color: rgba(242, 237, 226, 0.4);
+}
+.lb-help {
+  margin: 0;
+  font-size: 14px;
+  font-style: italic;
+  color: #a39c8c;
+}
+.lb-nav {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lb-nav button {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------ contact */
@@ -1554,6 +1653,43 @@ a.way:hover .way-v {
   .lower,
   .plate.lead {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .lightbox {
+    width: 100vw;
+    height: 100svh;
+  }
+  .lb {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .lb-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    padding: 12px 14px;
+    border-left: 0;
+    border-top: 1px solid #4a463e;
+  }
+  .lb-close {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+  .lb-num,
+  .lb-title {
+    grid-column: 1;
+  }
+  .lb-title {
+    font-size: 22px;
+  }
+  .lb-scan,
+  .lb-key,
+  .lb-help {
+    display: none;
+  }
+  .lb-nav {
+    grid-column: 1 / -1;
+    margin-top: 4px;
   }
   .regs,
   .plates,

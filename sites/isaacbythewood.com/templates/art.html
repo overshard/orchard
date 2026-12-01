@@ -3,7 +3,7 @@
   <div class="intro">
     <aside class="margin">
       <span class="margin-seal" data-stamp>{{ seal "art" 170 -9 }}</span>
-      <p class="note" data-rise><sup>1</sup> Scanned at 3900 by 3000, so you can get a long way in.</p>
+      <p class="note" data-rise><sup>1</sup> Scanned at up to 3900 by 3000, so you can zoom a long way in.</p>
       <p class="note" data-rise><sup>2</sup> Plain JavaScript on a canvas element. Each one links to its source.</p>
     </aside>
     <div class="body">
@@ -19,7 +19,7 @@
   <div class="plates">
     {{- range $i, $p := .Pours }}
     <figure class="plate{{ if eq $i 0 }} lead{{ end }}" data-rise>
-      <a class="mat" href="{{ $p.LightboxSrc }}" data-lightbox data-lightbox-alt="Plate {{ $p.Plate }}, {{ $p.Title }}">
+      <a class="mat" href="{{ $p.LightboxSrc }}" data-lightbox data-zoom="{{ $p.ZoomSrc }}" data-plate="{{ $p.Plate }}" data-title="{{ $p.Title }}" data-scan="{{ $p.Meta.W }}x{{ $p.Meta.H }}" data-key="{{ range $j, $c := $p.Meta.Palette }}{{ if $j }},{{ end }}{{ $c.Hex }}{{ end }}" data-lightbox-alt="Plate {{ $p.Plate }}, {{ $p.Title }}">
         <img
           src="{{ $p.CardSrc }}"
           srcset="{{ $p.CardSrcset }}"
@@ -86,10 +86,25 @@
 </div>
 
 <dialog class="lightbox" aria-label="Artwork">
-  <span class="lightbox-wrap">
-    <span class="lightbox-loading mono">LOADING</span>
-    <img class="lightbox-img" alt="" />
-    <button class="lightbox-close" type="button" aria-label="Close" autofocus>CLOSE</button>
-  </span>
+  <div class="lb">
+    <div class="lb-view">
+      <img class="lb-img" alt="" draggable="false" />
+      <span class="lb-loading mono">LOADING</span>
+      <div class="lb-mini" aria-hidden="true"><img alt="" draggable="false" /><i></i></div>
+      <span class="lb-zoom mono" aria-live="polite">1&#215;</span>
+    </div>
+    <div class="lb-side">
+      <button class="lb-close" type="button" autofocus>CLOSE</button>
+      <span class="lb-num mono"></span>
+      <h2 class="lb-title"></h2>
+      <span class="lb-scan mono"></span>
+      <div class="swatches lb-key"></div>
+      <p class="lb-help">Scroll or pinch to zoom, drag to look around, and the arrow keys for the next plate.</p>
+      <div class="lb-nav">
+        <button class="lb-prev" type="button">&#8592; <span></span></button>
+        <button class="lb-next" type="button"><span></span> &#8594;</button>
+      </div>
+    </div>
+  </div>
 </dialog>
 {{ end }}

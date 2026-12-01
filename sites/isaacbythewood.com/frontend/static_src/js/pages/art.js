@@ -87,8 +87,117 @@ const MAX_ZOOM = 8;
 const initLightbox = () => {
   const box = document.querySelector(".lightbox");
   if (!box || typeof box.showModal !== "function") return;
-  const img = box.querySelector(".lightbox-img");
-  const loading = box.querySelector(".lightbox-loading");
+  const items = [...document.querySelectorAll("[data-lightbox]")];
+  const view = box.querySelector(".lb-view");
+  const img = box.querySelector(".lb-img");
+  const loading = box.querySelector(".lb-loading");
+  const mini = box.querySelector(".lb-mini");
+  const miniImg = mini.querySelector("img");
+  const miniBox = mini.querySelector("i");
+  const zoomLabel = box.querySelector(".lb-zoom");
+  const prev = box.querySelector(".lb-prev");
+  const next = box.querySelector(".lb-next");
+
+  let at = 0;
+  let ratio = 1.3;
+  let base = { w: 0, h: 0 };
+  let s = 1;
+  let tx = 0;
+  let ty = 0;
+  let zoomed = false;
+
+  const fit = () => {
+    const W = view.clientWidth;
+    const H = view.clientHeight;
+    const w = Math.min(W, H * ratio);
+    base = { w, h: w / ratio };
+    img.style.width = base.w + "px";
+    img.style.height = base.h + "px";
+  };
+
+  const clamp = () => {
+    const W = view.clientWidth;
+    const H = view.clientHeight;
+    const w = base.w * s;
+    const h = base.h * s;
+    tx = w <= W ? (W - w) / 2 : Math.min(0, Math.max(W - w, tx));
+    ty = h <= H ? (H - h) / 2 : Math.min(0, Math.max(H - h, ty));
+  };
+
+  const draw = () => {
+    clamp();
+    img.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+    const w = base.w * s;
+    const h = base.h * s;
+    const fx = Math.max(0, -tx / w);
+    const fy = Math.max(0, -ty / h);
+    miniBox.style.left = fx * 100 + "%";
+    miniBox.style.top = fy * 100 + "%";
+    miniBox.style.width = Math.min(1, view.clientWidth / w) * 100 + "%";
+    miniBox.style.height = Math.min(1, view.clientHeight / h) * 100 + "%";
+    view.classList.toggle("is-zoomed", s > 1.01);
+    zoomLabel.textContent = (Math.round(s * 10) / 10).toString().replace(/\.0$/, "") + "×";
+    if (s > 1.5 && !zoomed) {
+      zoomed = true;
+      const big = new Image();
+      big.src = items[at].dataset.zoom;
+      const want = at;
+      big.decode().then(
+        () => {
+          if (want === at) img.src = big.src;
+        },
+        () => {},
+      );
+    }
+  };
+
+  const zoomAt = (px, py, to) => {
+    const ns = Math.min(MAX_ZOOM, Math.max(1, to));
+    tx = px - (px - tx) * (ns / s);
+    ty = py - (py - ty) * (ns / s);
+    s = ns;
+    draw();
+  };
+
+  const show = (i) => {
+    at = (i + items.length) % items.length;
+    const item = items[at];
+    const [w, h] = (item.dataset.scan || "").split("x").map(Number);
+    ratio = w && h ? w / h : 1.3;
+    s = 1;
+    zoomed = false;
+    img.classList.remove("is-in");
+    loading.classList.remove("is-gone");
+    img.alt = item.dataset.lightboxAlt || "";
+    img.src = item.getAttribute("href");
+    miniImg.src = item.getAttribute("href");
+    box.setAttribute("aria-label", item.dataset.lightboxAlt || "Artwork");
+    box.querySelector(".lb-num").textContent = `PLATE ${item.dataset.plate} OF ${items[0].dataset.plate}`;
+    box.querySelector(".lb-title").textContent = item.dataset.title || "";
+    box.querySelector(".lb-scan").textContent = w ? `SCAN ${w} × ${h}` : "";
+    const key = box.querySelector(".lb-key");
+    key.replaceChildren(
+      ...(item.dataset.key ? item.dataset.key.split(",") : []).map((hex) => {
+        const sw = document.createElement("span");
+        sw.className = "sw";
+        const chip = document.createElement("i");
+        chip.style.background = hex;
+        const name = document.createElement("span");
+        name.textContent = hex;
+        sw.append(chip, name);
+        return sw;
+      }),
+    );
+    const p = items[(at - 1 + items.length) % items.length];
+    const n = items[(at + 1) % items.length];
+    prev.querySelector("span").textContent = p.dataset.plate;
+    next.querySelector("span").textContent = n.dataset.plate;
+    prev.setAttribute("aria-label", "Previous, plate " + p.dataset.plate);
+    next.setAttribute("aria-label", "Next, plate " + n.dataset.plate);
+    fit();
+    draw();
+    if (img.complete && img.naturalWidth > 0) revealed();
+  };
 
   const revealed = () => {
     img.classList.add("is-in");
@@ -97,25 +206,89 @@ const initLightbox = () => {
   img.addEventListener("load", revealed);
   img.addEventListener("error", revealed);
 
-  document.querySelectorAll("[data-lightbox]").forEach((item) => {
+  items.forEach((item, i) => {
     item.addEventListener("click", (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
-      img.classList.remove("is-in");
-      loading.classList.remove("is-gone");
-      img.alt = item.dataset.lightboxAlt || "";
-      img.src = item.getAttribute("href");
-      box.setAttribute("aria-label", item.dataset.lightboxAlt || "Artwork");
       box.showModal();
-      if (img.complete && img.naturalWidth > 0) revealed();
+      show(i);
     });
   });
 
-  box.addEventListener("close", () => img.removeAttribute("src"));
+  prev.addEventListener("click", () => show(at - 1));
+  next.addEventListener("click", () => show(at + 1));
+  box.querySelector(".lb-close").addEventListener("click", () => box.close());
   box.addEventListener("click", (e) => {
     if (e.target === box) box.close();
   });
-  box.querySelector(".lightbox-close").addEventListener("click", () => box.close());
+  box.addEventListener("close", () => {
+    img.removeAttribute("src");
+    miniImg.removeAttribute("src");
+  });
+  box.addEventListener("keydown", (e) => {
+    const r = view.getBoundingClientRect();
+    if (e.key === "ArrowRight") show(at + 1);
+    else if (e.key === "ArrowLeft") show(at - 1);
+    else if (e.key === "+" || e.key === "=") zoomAt(r.width / 2, r.height / 2, s * 1.5);
+    else if (e.key === "-") zoomAt(r.width / 2, r.height / 2, s / 1.5);
+    else if (e.key === "0") zoomAt(r.width / 2, r.height / 2, 1);
+    else return;
+    e.preventDefault();
+  });
+  window.addEventListener("resize", () => {
+    if (!box.open) return;
+    fit();
+    draw();
+  });
+
+  view.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const r = view.getBoundingClientRect();
+      zoomAt(e.clientX - r.left, e.clientY - r.top, s * Math.exp(-e.deltaY * 0.0015));
+    },
+    { passive: false },
+  );
+  view.addEventListener("dblclick", (e) => {
+    const r = view.getBoundingClientRect();
+    zoomAt(e.clientX - r.left, e.clientY - r.top, s > 1.01 ? 1 : 3);
+  });
+
+  // One pointer drags, two pinch. Pointer events cover mouse, pen and touch.
+  const pointers = new Map();
+  let pinch = null;
+  view.addEventListener("pointerdown", (e) => {
+    view.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    view.classList.add("is-dragging");
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s };
+    }
+  });
+  view.addEventListener("pointermove", (e) => {
+    const last = pointers.get(e.pointerId);
+    if (!last) return;
+    const now = { x: e.clientX, y: e.clientY };
+    pointers.set(e.pointerId, now);
+    if (pointers.size === 2 && pinch) {
+      const [a, b] = [...pointers.values()];
+      const r = view.getBoundingClientRect();
+      zoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, pinch.s * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d));
+    } else if (pointers.size === 1) {
+      tx += now.x - last.x;
+      ty += now.y - last.y;
+      draw();
+    }
+  });
+  const lift = (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinch = null;
+    if (!pointers.size) view.classList.remove("is-dragging");
+  };
+  view.addEventListener("pointerup", lift);
+  view.addEventListener("pointercancel", lift);
 };
 
 export const initArt = () => {
