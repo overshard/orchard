@@ -12,12 +12,12 @@ export const initMenu = () => {
   const fillStrip = () => {
     if (!strip || strip.dataset.filled) return;
     strip.dataset.filled = "true";
-    strip.querySelectorAll("div").forEach((cell) => {
+    strip.querySelectorAll(":scope > div").forEach((cell) => {
       const img = document.createElement("img");
       img.src = strip.dataset.src;
       img.alt = "";
       img.decoding = "async";
-      cell.appendChild(img);
+      cell.prepend(img);
     });
   };
 

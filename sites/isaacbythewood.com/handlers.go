@@ -33,6 +33,7 @@ type PageData struct {
 
 	// This site's own source, status and analytics, for the menu.
 	Self       Health
+	Readings   []Reading
 	SelfSource string
 
 	HeroSrc    string
@@ -85,6 +86,7 @@ type site struct {
 	commits  *CommitCache
 	probes   *ProbeCache
 	latest   *LatestCache
+	stats    *StatsCache
 	// Resolves Next.js era /_next/image requests onto the built files.
 	nextImages *nextImageIndex
 	script     string
@@ -141,6 +143,7 @@ func (s *site) page(name, title, description string) PageData {
 		NavPages:    navPages,
 		TopLinks:    topLinks,
 		Self:        s.probes.Health("isaacbythewood.com"),
+		Readings:    s.stats.Readings(),
 		SelfSource:  reposURL + "/tree/main/sites/isaacbythewood.com",
 		HeroSrc:     heroURL(),
 		OGImage:     baseURL + "/static/og/card.png",
