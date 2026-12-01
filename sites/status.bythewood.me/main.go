@@ -264,6 +264,12 @@ func (s *site) dashboardOrNotFound(w http.ResponseWriter, r *http.Request) {
 		s.dashboard(w, r, id)
 		return
 	}
+	if rest, ok := strings.CutSuffix(slug, "/summary.json"); ok {
+		if id, err := uuid.Parse(rest); err == nil && !strings.Contains(rest, "/") {
+			s.summary(w, r, id)
+			return
+		}
+	}
 	s.notFound(w, r)
 }
 
