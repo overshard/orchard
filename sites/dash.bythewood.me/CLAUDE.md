@@ -376,6 +376,6 @@ it. Anthropic's search refuses Reuters, AP, WSJ, MarketWatch, Barron's and the
 FT as domain filters, and naming any of them fails the whole search. A spike the
 news hasn't caught up with is looked at again 15 and 30 minutes later, and a
 line is held to its cited sources by `checks.go` like the briefs. The backfill
-goes one every five minutes with one look each, so it doesn't spend the Google
+goes one every ten minutes with one look each, so it doesn't spend the Google
 News budget the briefs need. `MOVES_LIVE=1` on `moves_live_test.go`, built and run like the brief live
 test, explains the newest big day for real.

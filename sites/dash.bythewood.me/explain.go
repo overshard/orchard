@@ -21,7 +21,7 @@ const (
 
 	// Days are the backfill, spaced out so a year of them doesn't spend the
 	// Google News budget the briefs need.
-	dayGap = 5 * time.Minute
+	dayGap = 10 * time.Minute
 
 	// A spike the news hasn't caught up with is looked at again later, since
 	// the wire story about a post or a headline lands minutes after the drop.
