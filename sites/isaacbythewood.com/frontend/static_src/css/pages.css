@@ -382,6 +382,9 @@ html:not([data-js]) .co {
   margin: 0;
   text-transform: uppercase;
 }
+.feat-meta .dot {
+  margin-right: 7px;
+}
 .feat-name {
   margin: 8px 0 0;
   font: 700 56px/1 var(--sans);
