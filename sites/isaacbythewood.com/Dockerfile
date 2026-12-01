@@ -13,17 +13,6 @@ RUN apt-get update && \
     tar -xJf /tmp/typst.tar.xz -C /tmp && \
     mv /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst
 
-# The resume is build output, so no compiler is needed at runtime. ttf-liberation
-# is required: resume.typ names Liberation Sans and Typst falls back without
-# saying so, which moves every line break.
-FROM typst AS resume
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends fonts-liberation fontconfig && \
-    rm -rf /var/lib/apt/lists/* && \
-    fc-cache -f
-COPY resume/ /resume/
-RUN typst compile --root /resume /resume/resume.typ /resume-isaac-bythewood.pdf
-
 # Its own stage because both the frontend build and the card need node_modules,
 # and having the card read it out of the frontend stage would be a cycle.
 FROM oven/bun:1-debian@sha256:93d5032fe06d163427822dc1598f420363759bb18155c9cc90eb1be05a64a19e AS deps
@@ -33,6 +22,20 @@ WORKDIR /src
 COPY frontend/package.json frontend/bun.lock frontend/bunfig.toml ./
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
+
+# The resume and its thumbnail are build output, so no compiler ships at
+# runtime. fonts.sh turns the site's woff2 fonts into the TrueType Typst reads.
+FROM typst AS resume
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3-fonttools python3-brotli && \
+    rm -rf /var/lib/apt/lists/*
+COPY --from=deps /src/node_modules/@fontsource-variable /mods/@fontsource-variable
+COPY --from=deps /src/node_modules/@fontsource/ibm-plex-mono /mods/@fontsource/ibm-plex-mono
+COPY resume/ /resume/
+RUN sh /resume/fonts.sh /mods /fonts && \
+    typst compile --ignore-system-fonts --font-path /fonts --root /resume --format png --ppi 150 /resume/seal.typ /resume/seal.png && \
+    typst compile --ignore-system-fonts --font-path /fonts --root /resume /resume/resume.typ /resume-isaac-bythewood.pdf && \
+    typst compile --ignore-system-fonts --font-path /fonts --root /resume --input web=1 --format png --ppi 40 /resume/resume.typ /resume-isaac-bythewood.png
 
 # PNG, not SVG, since no social platform accepts image/svg+xml for og:image.
 # Geist comes out of the bun install because @fontsource ships woff2 only and
@@ -56,6 +59,7 @@ COPY frontend/ ./
 # landing the PDF first would get it overwritten. `**/pdfs` in .dockerignore
 # keeps a stale host copy out of the context.
 COPY --from=resume /resume-isaac-bythewood.pdf ./public/pdfs/resume-isaac-bythewood.pdf
+COPY --from=resume /resume-isaac-bythewood.png ./public/pdfs/resume-isaac-bythewood.png
 # Same ordering, and `**/og` in .dockerignore for the same reason.
 COPY --from=card /card.png ./public/og/card.png
 RUN bun run vite
@@ -70,6 +74,8 @@ COPY *.go ./
 # Embedded by images.go, and shared with the frontend image generator.
 COPY images.json ./
 COPY templates/ ./templates/
+# Embedded by resume.go, the same data resume.typ reads.
+COPY resume/content.json ./resume/content.json
 # -tags embed reads build/dist at compile time, so the bundle has to land here
 # before the compile below.
 COPY --from=frontend /build/dist ./build/dist

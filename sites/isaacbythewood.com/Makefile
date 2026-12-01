@@ -5,7 +5,9 @@
 GEIST = frontend/node_modules/geist/dist/fonts/geist-sans
 
 RESUME_DIR = resume
-RESUME_OUT = frontend/public/pdfs/resume-isaac-bythewood.pdf
+RESUME_OUT = frontend/public/pdfs/resume-isaac-bythewood
+RESUME_FONTS = build/resume-fonts
+FONTTOOLS ?= fonttools
 
 # Vite watches and rebuilds build/dist while Go serves it from disk. Templates
 # are embedded, so a template change needs a Go restart; CSS and JS changes only
@@ -27,17 +29,20 @@ run:
 frontend:
 	cd frontend && bun install --frozen-lockfile && bun run build
 
-# The resume PDF, compiled out of resume/ into publicDir so Vite copies it into
-# dist alongside the favicons. Skipped with a warning rather than a failure when
-# typst is absent, so a dev checkout serves a 404 for that one file and
-# everything else works.
+# The resume PDF and the About page thumbnail of it, compiled out of resume/
+# into publicDir so Vite copies both into dist. The fonts are the site's own,
+# turned into TrueType by fonts.sh, which needs `make frontend` first. Skipped
+# with a warning when typst or fonttools is missing.
 resume:
-	@if command -v typst >/dev/null 2>&1; then \
-	  mkdir -p $(dir $(RESUME_OUT)); \
-	  typst compile --root $(RESUME_DIR) $(RESUME_DIR)/resume.typ $(RESUME_OUT); \
-	  echo "resume -> $(RESUME_OUT)"; \
+	@if command -v typst >/dev/null 2>&1 && command -v $(firstword $(FONTTOOLS)) >/dev/null 2>&1; then \
+	  FONTTOOLS="$(FONTTOOLS)" sh $(RESUME_DIR)/fonts.sh frontend/node_modules $(RESUME_FONTS) && \
+	  typst compile --ignore-system-fonts --font-path $(RESUME_FONTS) --root $(RESUME_DIR) --format png --ppi 150 $(RESUME_DIR)/seal.typ $(RESUME_DIR)/seal.png && \
+	  mkdir -p $(dir $(RESUME_OUT)) && \
+	  typst compile --ignore-system-fonts --font-path $(RESUME_FONTS) --root $(RESUME_DIR) $(RESUME_DIR)/resume.typ $(RESUME_OUT).pdf && \
+	  typst compile --ignore-system-fonts --font-path $(RESUME_FONTS) --root $(RESUME_DIR) --input web=1 --format png --ppi 40 $(RESUME_DIR)/resume.typ $(RESUME_OUT).png && \
+	  echo "resume -> $(RESUME_OUT).pdf and .png"; \
 	else \
-	  echo "typst not installed, skipping the resume PDF"; \
+	  echo "typst or fonttools not installed, skipping the resume"; \
 	fi
 
 # The social card, compiled into publicDir so Vite copies it into dist beside
