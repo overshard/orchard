@@ -338,15 +338,16 @@ html:not([data-js]) .co {
 }
 .slip-stamp {
   position: absolute;
-  right: 18px;
-  bottom: 22px;
-  width: 112px;
+  right: 16px;
+  bottom: 14px;
+  width: 108px;
   mix-blend-mode: multiply;
   rotate: -9deg;
   pointer-events: none;
 }
 .slip-foot {
   margin: 10px 0 0;
+  padding-right: 110px;
   font: italic 12px var(--serif);
   color: var(--mute);
 }
