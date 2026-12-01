@@ -58,15 +58,36 @@ html[data-js]:not([data-returning]) .hero-plate:not(.is-in) .hero-strip:nth-chil
   75% { transform: translate(-1%, 2%); }
 }
 
+/* The tags sit on a box the same size as the painting's cover crop, so a tag
+   stays on its feature at any screen shape. 2.062 is the painting's ratio. */
+.co-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+}
+.co-map {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100cqw, 100cqh * 2.062);
+  height: max(100cqh, 100cqw / 2.062);
+  transform: translate(-50%, -50%);
+}
 .co {
   position: absolute;
   display: flex;
   align-items: center;
-  pointer-events: none;
+  translate: -13px -13px;
   opacity: 0;
   transition: opacity 500ms var(--ease) 1.2s;
 }
-.hero-plate.is-in ~ .co,
+.co.flip {
+  flex-direction: row-reverse;
+  translate: calc(-100% + 13px) -13px;
+}
+.hero-plate.is-in ~ .co-layer .co,
 html[data-returning] .co,
 html:not([data-js]) .co {
   opacity: 1;
