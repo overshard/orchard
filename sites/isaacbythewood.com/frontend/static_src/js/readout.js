@@ -92,7 +92,16 @@ export const initReadout = async () => {
   const rows = lines(who);
 
   if (line) {
-    line.textContent = "YOU · " + [rows[0][1], rows[3][1], rows[4][1]].join(" · ");
+    const lead = document.createElement("i");
+    lead.textContent = "And you, reading it from";
+    line.replaceChildren(lead);
+    [rows[0], rows[1], rows[3], rows[4]].forEach(([k, v]) => {
+      const part = document.createElement("span");
+      const key = document.createElement("b");
+      key.textContent = k;
+      part.append(key, v);
+      line.append(part);
+    });
   }
   if (!panel) return;
 
