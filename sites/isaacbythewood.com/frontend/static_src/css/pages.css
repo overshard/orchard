@@ -456,43 +456,65 @@ html:not([data-js]) .co {
   flex-shrink: 0;
 }
 .gate .h {
-  flex: 1;
-  min-width: 18px;
-  border-top: 1.5px solid var(--ink);
-}
-.fork {
-  align-self: stretch;
   position: relative;
   flex: 1;
-  min-width: 40px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 6px 0;
+  min-width: 24px;
+  border-top: 1.5px solid var(--ink);
 }
-.fork::before {
+.gate .h::after,
+.outs .box::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -5px;
+  border: 4.5px solid transparent;
+  border-left: 7px solid var(--ink);
+  border-right: 0;
+}
+.gate .h.short {
+  flex: 0 0 28px;
+  min-width: 0;
+}
+.gate .h.short::after {
+  display: none;
+}
+/* Rows are equal height, so the spine can run from the first centre to the
+   last without measuring anything. */
+.outs {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 14px;
+  width: 230px;
+  flex-shrink: 0;
+  padding-left: 36px;
+}
+.outs::before {
   content: "";
   position: absolute;
   left: 0;
-  top: 18%;
-  bottom: 18%;
+  top: calc((100% - 28px) / 6);
+  bottom: calc((100% - 28px) / 6);
   border-left: 1.5px solid var(--ink);
 }
-.fork span {
+.outs .box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.outs .box::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 36px;
   border-top: 1.5px solid var(--ink);
 }
-.fork span:first-child {
-  margin-top: 18%;
-}
-.fork span:last-child {
-  margin-bottom: 18%;
-}
-.outs {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  width: 190px;
-  flex-shrink: 0;
+.outs .box::after {
+  right: auto;
+  left: -8px;
+  top: calc(50% - 4px);
 }
 .fig-scroll {
   overflow-x: auto;
@@ -1327,8 +1349,13 @@ a.way:hover .way-v {
     width: auto;
   }
   .gate .h,
-  .fork {
+  .outs::before,
+  .outs .box::before,
+  .outs .box::after {
     display: none;
+  }
+  .outs {
+    padding-left: 0;
   }
   .plan {
     grid-template-columns: 1fr;
