@@ -282,48 +282,46 @@ sup {
   font: 700 46px/1 var(--sans);
   letter-spacing: -0.035em;
 }
-.menu-title,
-.menu-sub {
+/* menu.js copies the hovered link's path onto its column's number row, so
+   the row reads like a contents line without squeezing the narrow columns. */
+.menu-num {
   display: flex;
   align-items: baseline;
 }
-.menu-title::before,
-.menu-sub::before {
+.menu-num::before {
   content: "";
   order: 1;
   flex: 1;
-  min-width: 12px;
-  margin: 0 8px;
+  margin: 0 10px;
   border-bottom: 1.5px dotted #a39c8c;
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 300ms var(--ease);
 }
-.menu-title::after,
-.menu-sub::after {
+.menu-num::after {
   content: attr(data-path);
   order: 2;
-  font: 500 11px var(--mono);
-  letter-spacing: 0.08em;
+  color: var(--paper);
   white-space: nowrap;
   opacity: 0;
   transition: opacity 150ms 150ms;
+}
+.menu-col.is-hot .menu-num::before {
+  transform: none;
+}
+.menu-col.is-hot .menu-num::after {
+  opacity: 1;
 }
 .menu a.menu-title:hover,
 .menu a.menu-sub:hover {
   text-decoration: none;
 }
-.menu-title:hover::before,
-.menu-sub:hover::before,
-.menu-title:focus-visible::before,
-.menu-sub:focus-visible::before {
-  transform: none;
+.menu-sub {
+  transition: color 120ms;
 }
-.menu-title:hover::after,
-.menu-sub:hover::after,
-.menu-title:focus-visible::after,
-.menu-sub:focus-visible::after {
-  opacity: 1;
+.menu-sub:hover,
+.menu-sub:focus-visible {
+  color: var(--paper);
 }
 .menu-desc {
   font-style: italic;

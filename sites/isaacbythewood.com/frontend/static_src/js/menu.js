@@ -43,6 +43,21 @@ export const initMenu = () => {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && menu.classList.contains("is-open")) hide();
   });
+  menu.querySelectorAll(".menu-col").forEach((col) => {
+    const num = col.querySelector(".menu-num");
+    const on = (e) => {
+      const a = e.target.closest("[data-path]");
+      if (!a) return;
+      num.dataset.path = a.dataset.path;
+      col.classList.add("is-hot");
+    };
+    const off = () => col.classList.remove("is-hot");
+    col.addEventListener("pointerover", on);
+    col.addEventListener("focusin", on);
+    col.addEventListener("pointerleave", off);
+    col.addEventListener("focusout", off);
+  });
+
   // A same page anchor leaves the sheet down over the place it scrolled to.
   menu.querySelectorAll("a[href*='#']").forEach((a) => {
     a.addEventListener("click", () => {
