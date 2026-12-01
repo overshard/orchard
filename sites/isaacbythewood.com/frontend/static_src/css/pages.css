@@ -1136,12 +1136,22 @@ a.way:hover .way-v {
 @keyframes thump {
   from { transform: scale(1.6) rotate(-12deg); opacity: 0; }
 }
+/* A fixed height that scrolls inside, so each reply doesn't grow the page
+   and push everything below it around. */
 .tg-log {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding: 20px 16px;
-  min-height: 380px;
+  height: clamp(380px, 58svh, 580px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dots) transparent;
+}
+.tg-log > * {
+  flex-shrink: 0;
 }
 .tg-slip {
   max-width: 92%;
@@ -1285,6 +1295,7 @@ a.way:hover .way-v {
   font: 500 13px var(--mono);
 }
 .tg-keys {
+  min-height: 276px;
   border-top: 1px solid var(--ink);
   padding: 14px 16px 16px;
   display: flex;

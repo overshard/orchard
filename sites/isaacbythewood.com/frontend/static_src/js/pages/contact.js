@@ -139,6 +139,7 @@ export const initContact = () => {
     const box = el("div", "tg-you");
     box.append(el("span", "tg-label", "REPLY TO " + lastRef), el("p", null, "YOU · " + label.toUpperCase()), morse(code));
     log.append(box);
+    return box;
   };
 
   const drawKeys = () => {
@@ -159,6 +160,7 @@ export const initContact = () => {
       b.addEventListener("click", () => {
         at = "start";
         log.replaceChildren();
+        log.scrollTop = 0;
         count = 0;
         cable("start");
         drawStamps();
@@ -169,7 +171,7 @@ export const initContact = () => {
   };
 
   const go = (label, next, code) => {
-    reply(label, code);
+    const sent = reply(label, code);
     at = next;
     const fresh = seen.has(next) ? null : next;
     seen.add(next);
@@ -178,7 +180,8 @@ export const initContact = () => {
     drawKeys();
     const first = keys.querySelector("button");
     if (first) first.focus({ preventScroll: true });
-    log.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    log.scrollTo({ top: sent.offsetTop - 12, behavior: still ? "auto" : "smooth" });
   };
 
   cable("start");
