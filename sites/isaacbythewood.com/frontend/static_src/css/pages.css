@@ -988,80 +988,134 @@ a.way:hover .way-v {
 }
 .postcard {
   position: relative;
-  padding: 26px 28px;
-  background: var(--mat);
-  box-shadow: 0 1px 0 var(--rule), 0 24px 50px -26px rgba(26, 25, 22, 0.5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 22px;
+  min-height: 380px;
+  padding: 24px 26px 22px 42px;
+  background:
+    radial-gradient(120% 80% at 100% 100%, rgba(190, 170, 130, 0.18), transparent 60%),
+    radial-gradient(60% 50% at 0% 0%, rgba(190, 170, 130, 0.12), transparent 70%),
+    #f8f3e6;
+  color: var(--stamp);
+  box-shadow: 0 1px 0 var(--rule), 0 26px 50px -26px rgba(26, 25, 22, 0.55);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
   rotate: -1deg;
 }
-.pc-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 20px;
+.pc-side {
+  position: absolute;
+  top: 50%;
+  left: 20px;
+  margin: 0;
+  font-size: 7.5px;
+  letter-spacing: 0.14em;
+  color: var(--mute);
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+.pc-head {
+  grid-column: 1 / -1;
+  padding-right: 150px;
 }
 .pc-title {
   margin: 0;
-  font-size: 22px;
-  letter-spacing: 0.22em;
+  font: 600 26px var(--serif);
+  letter-spacing: 0.32em;
 }
-.pc-from {
+.pc-guide {
   margin: 4px 0 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  font-size: 7.5px;
+  letter-spacing: 0.12em;
   color: var(--mute);
 }
-.pc-stampwrap {
-  position: relative;
+.pc-guide span + span {
+  padding-left: 12px;
 }
 .pc-stamp {
+  position: absolute;
+  top: 18px;
+  right: 22px;
   width: 96px;
   height: 116px;
-  padding: 6px;
-  background: var(--mat);
-  border: 2px dotted var(--dots);
-  text-align: center;
+  background: radial-gradient(circle at 5px 5px, #f8f3e6 3.2px, transparent 3.6px) -5px -5px / 10px 10px, #fff;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.2));
+  rotate: 2deg;
+}
+.pc-stamp-in {
+  position: absolute;
+  inset: 7px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--stamp);
 }
 .pc-stamp img {
-  display: block;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: 76%;
   object-fit: cover;
 }
 .pc-stamp .mono {
-  display: block;
-  margin-top: 4px;
-  font-size: 9px;
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 4px;
+  font-size: 8px;
 }
 .pc-postmark {
   position: absolute;
-  left: -62px;
-  top: 30px;
+  top: 34px;
+  right: 40px;
+  width: 230px;
   color: var(--stamp);
-  opacity: 0.75;
-}
-.pc-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
-  gap: 24px;
-  margin-top: 24px;
+  opacity: 0.8;
+  mix-blend-mode: multiply;
+  rotate: -6deg;
+  pointer-events: none;
 }
 .pc-msg {
+  grid-row: 2;
   margin: 0;
-  font-size: 22px;
-  line-height: 1.45;
+  padding-top: 40px;
+  font: 17px/1.9 var(--hand);
 }
 .pc-msg span {
   display: block;
-  margin-top: 14px;
-  font-size: 18px;
-  font-style: italic;
+  margin-top: 8px;
+  padding-left: 50%;
 }
 .pc-rule {
-  background: var(--rule);
+  grid-row: 2;
+  margin-top: 8px;
+  background: var(--stamp);
+  opacity: 0.55;
+}
+.pc-addr {
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 4px;
+  padding-bottom: 6px;
 }
 .pc-addr > span {
-  display: block;
-  padding: 9px 0;
-  border-bottom: 1px solid var(--rule);
-  font-size: 17px;
+  min-height: 38px;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgba(43, 38, 34, 0.55);
+  font: 15px/1.6 var(--hand);
+}
+.pc-addr i {
+  margin-left: auto;
+  font-style: normal;
+  letter-spacing: 0.12em;
+}
+.pc-addr .red {
+  margin-bottom: 6px;
 }
 .colophon {
   display: grid;
@@ -1393,13 +1447,41 @@ a.way:hover .way-v {
   .plan {
     grid-template-columns: 1fr;
   }
-  .pc-body {
-    grid-template-columns: 1fr;
+  .postcard {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    row-gap: 14px;
+    padding: 20px 18px 20px 32px;
   }
-  .pc-rule {
-    height: 1px;
+  .pc-head {
+    padding-right: 96px;
+  }
+  .pc-guide {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .pc-guide span + span {
+    padding-left: 0;
+  }
+  .pc-stamp {
+    width: 76px;
+    height: 92px;
+    right: 14px;
   }
   .pc-postmark {
+    width: 170px;
+    right: 24px;
+    top: 30px;
+  }
+  .pc-msg,
+  .pc-addr {
+    grid-row: auto;
+  }
+  .pc-msg {
+    padding-top: 36px;
+    font-size: 15px;
+  }
+  .pc-rule {
     display: none;
   }
   .colophon {

@@ -13,6 +13,7 @@
   --serif: "Newsreader Variable", Georgia, serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --band: "Libre Franklin", var(--sans);
+  --hand: "Homemade Apple", cursive;
   --gut: clamp(16px, 4vw, 56px);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --swing: cubic-bezier(0.7, 0, 0.2, 1);

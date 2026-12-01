@@ -21,28 +21,25 @@
 
   <div class="lower" id="postcard">
     <div class="postcard" data-rise>
-      <div class="pc-top">
-        <div><p class="caps pc-title">Post card</p><p class="mono pc-from">FROM ELKIN, NORTH CAROLINA</p></div>
-        <div class="pc-stampwrap">
-          <div class="pc-stamp"><img src="{{ .PlateSrc }}" alt="" width="480" height="370" loading="lazy" decoding="async" /><span class="mono">PLATE V</span></div>
-          <svg class="pc-postmark" aria-hidden="true" width="110" height="110" viewBox="0 0 110 110">
-            <defs><path id="pm" d="M55,55 m-40,0 a40,40 0 1,1 80,0 a40,40 0 1,1 -80,0"/></defs>
-            <circle cx="55" cy="55" r="48" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="55" cy="55" r="30" fill="none" stroke="currentColor" stroke-width="1"/>
-            <text font-family="IBM Plex Mono" font-size="9" letter-spacing="2" fill="currentColor"><textPath href="#pm">ELKIN · N.C. · ELKIN · N.C. ·</textPath></text>
-            <text x="55" y="59" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="currentColor">MMXXVI</text>
-          </svg>
-        </div>
+      <p class="pc-side mono">PUBLISHED BY I. BYTHEWOOD, ELKIN, N.C. &#183; IB-004</p>
+      <div class="pc-head">
+        <p class="pc-title">POST CARD</p>
+        <p class="pc-guide mono"><span>THIS SPACE FOR WRITING MESSAGES</span><span>THIS SPACE FOR ADDRESS ONLY</span></p>
       </div>
-      <div class="pc-body">
-        <p class="pc-msg"><i>Shoot me a message. If it's interesting, I'll respond.</i><span>Isaac</span></p>
-        <span class="pc-rule"></span>
-        <div class="pc-addr">
-          <span>Isaac Bythewood</span>
-          <span>{{ red "11em" "(b)(6)" }}</span>
-          <span>Elkin</span>
-          <span>North Carolina</span>
-          <span class="mono">USA</span>
-        </div>
+      <div class="pc-stamp"><div class="pc-stamp-in"><img src="{{ .PlateSrc }}" alt="" width="480" height="370" loading="lazy" decoding="async" /><span class="mono"><b>PLATE V</b><span>2&#162;</span></span></div></div>
+      <svg class="pc-postmark" aria-hidden="true" viewBox="0 0 260 110">
+        <defs><path id="pm" d="M55,55 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0"/></defs>
+        <g fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="55" cy="55" r="46"/><circle cx="55" cy="55" r="28" stroke-width="1"/><path d="M108 30q12-6 24 0t24 0 24 0 24 0 24 0 24 0M108 44q12-6 24 0t24 0 24 0 24 0 24 0 24 0M108 58q12-6 24 0t24 0 24 0 24 0 24 0 24 0M108 72q12-6 24 0t24 0 24 0 24 0 24 0 24 0M108 86q12-6 24 0t24 0 24 0 24 0 24 0 24 0"/></g>
+        <text font-family="IBM Plex Mono" font-size="9" letter-spacing="1.6" fill="currentColor"><textPath href="#pm">ELKIN &#183; N.C. &#183; 28621 &#183; ELKIN &#183; N.C. &#183;</textPath></text>
+        <text x="55" y="59" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="currentColor">MMXXVI</text>
+      </svg>
+      <p class="pc-msg">Shoot me a message. If it's interesting, I'll respond.<span>Isaac</span></p>
+      <span class="pc-rule" aria-hidden="true"></span>
+      <div class="pc-addr">
+        <span>Isaac Bythewood</span>
+        <span>{{ red "9em" "(b)(6)" }}</span>
+        <span>Elkin</span>
+        <span>North Carolina <i>28621</i></span>
       </div>
     </div>
 
