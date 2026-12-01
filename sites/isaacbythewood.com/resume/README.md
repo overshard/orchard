@@ -23,7 +23,8 @@ That writes the PDF and the thumbnail into `frontend/public/pdfs/`, which Vite
 copies into the bundle. Both are gitignored, and in the image they come from a
 build stage, so no compiler ships at runtime. `make resume` skips with a
 warning when typst or fonttools is missing. Debian has fonttools as
-`python3-fonttools`, and it needs `python3-brotli` to read woff2. Without
+`python3-fonttools` with no command of its own, so the image runs it as
+`python3 -m fontTools`, and it needs `python3-brotli` to read woff2. Without
 either, `make resume FONTTOOLS="uvx --from fonttools[woff] fonttools"` works.
 
 ## Things to know before editing it

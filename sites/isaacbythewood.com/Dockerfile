@@ -32,7 +32,7 @@ RUN apt-get update && \
 COPY --from=deps /src/node_modules/@fontsource-variable /mods/@fontsource-variable
 COPY --from=deps /src/node_modules/@fontsource/ibm-plex-mono /mods/@fontsource/ibm-plex-mono
 COPY resume/ /resume/
-RUN sh /resume/fonts.sh /mods /fonts && \
+RUN FONTTOOLS="python3 -m fontTools" sh /resume/fonts.sh /mods /fonts && \
     typst compile --ignore-system-fonts --font-path /fonts --root /resume --format png --ppi 150 /resume/seal.typ /resume/seal.png && \
     typst compile --ignore-system-fonts --font-path /fonts --root /resume /resume/resume.typ /resume-isaac-bythewood.pdf && \
     typst compile --ignore-system-fonts --font-path /fonts --root /resume --input web=1 --format png --ppi 40 /resume/resume.typ /resume-isaac-bythewood.png
