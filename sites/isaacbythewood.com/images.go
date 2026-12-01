@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"log/slog"
 	"os"
 	"strconv"
@@ -23,6 +24,7 @@ type imageSpec struct {
 	CardWidths    []int          `json:"cardWidths"`
 	LightboxWidth int            `json:"lightboxWidth"`
 	HeroWidth     int            `json:"heroWidth"`
+	ZoomWidth     int            `json:"zoomWidth"`
 	Quality       map[string]int `json:"quality"`
 	Avatar        struct {
 		Width   int `json:"width"`
@@ -44,7 +46,7 @@ func loadImageSpec() imageSpec {
 	}
 	// Every width the templates can ask for needs a quality, since the
 	// generator reads the same map and would skip it silently.
-	for _, w := range append(append([]int{}, s.CardWidths...), s.LightboxWidth, s.HeroWidth) {
+	for _, w := range append(append([]int{}, s.CardWidths...), s.LightboxWidth, s.HeroWidth, s.ZoomWidth) {
 		if _, ok := s.Quality[strconv.Itoa(w)]; !ok {
 			slog.Error("images.json: no quality for width", slog.Any("width", w))
 			os.Exit(1)
@@ -75,4 +77,31 @@ func heroURL() string {
 
 func avatarURL() string {
 	return fmt.Sprintf("/static/images/avatar.%s", images.Format)
+}
+
+// Swatch is one colour in a pour's key, with the share of the pour it covers.
+type Swatch struct {
+	Hex   string  `json:"hex"`
+	Share float64 `json:"share"`
+}
+
+// PourMeta is what the image step measured from each scan.
+type PourMeta struct {
+	W       int      `json:"w"`
+	H       int      `json:"h"`
+	Palette []Swatch `json:"palette"`
+}
+
+// loadPourMeta reads pours.json from the build. A missing file only costs the
+// colour keys and scan sizes, so it's logged instead of stopping the site.
+func loadPourMeta(dist fs.FS) map[string]PourMeta {
+	meta := map[string]PourMeta{}
+	b, err := fs.ReadFile(dist, "images/art/acrylic-pours/pours.json")
+	if err == nil {
+		err = json.Unmarshal(b, &meta)
+	}
+	if err != nil {
+		slog.Info("pour metadata", slog.Any("err", err))
+	}
+	return meta
 }

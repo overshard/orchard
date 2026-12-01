@@ -5,7 +5,7 @@
 // The width ladder lives in ../../images.json so this and images.go read the
 // same numbers.
 
-import { mkdir, readdir, rm, copyFile, stat, readFile } from "node:fs/promises";
+import { mkdir, readdir, rm, copyFile, stat, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -21,7 +21,7 @@ const spec = JSON.parse(await readFile(resolve(HERE, "..", "images.json"), "utf8
 const EFFORT = 4;
 
 const widthsFor = (name) => {
-  const w = [...spec.cardWidths, spec.lightboxWidth];
+  const w = [...spec.cardWidths, spec.lightboxWidth, spec.zoomWidth];
   if (name === spec.hero) w.push(spec.heroWidth);
   return w;
 };
@@ -58,6 +58,50 @@ await mkdir(poursDst, { recursive: true });
 const originals = (await readdir(poursSrc)).filter((f) => f.endsWith(".webp")).sort();
 if (originals.length === 0) throw new Error(`no sources in ${poursSrc}`);
 
+// The main colours of a pour, biggest first. Pixels are bucketed on a coarse
+// grid, and a bucket too close to one already kept is skipped so the key shows
+// distinct colours instead of six browns.
+const paletteOf = async (file, n = 6) => {
+  const { data } = await sharp(file).resize({ width: 120 }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const buckets = new Map();
+  for (let i = 0; i < data.length; i += 3) {
+    const key = (data[i] >> 5) * 64 + (data[i + 1] >> 5) * 8 + (data[i + 2] >> 5);
+    const b = buckets.get(key) || { r: 0, g: 0, b: 0, n: 0 };
+    b.r += data[i];
+    b.g += data[i + 1];
+    b.b += data[i + 2];
+    b.n += 1;
+    buckets.set(key, b);
+  }
+  const all = [...buckets.values()].map((b) => ({ r: b.r / b.n, g: b.g / b.n, b: b.b / b.n, n: b.n })).sort((a, b) => b.n - a.n);
+  const kept = [];
+  for (const c of all) {
+    if (kept.length === n) break;
+    if (kept.every((k) => Math.abs(k.r - c.r) + Math.abs(k.g - c.g) + Math.abs(k.b - c.b) > 70)) kept.push(c);
+  }
+  // Every pixel then counts toward its nearest kept colour, so a share is how
+  // much of the pour looks like that colour and not one bucket's size.
+  const counts = kept.map(() => 0);
+  for (let i = 0; i < data.length; i += 3) {
+    let best = 0;
+    let bestD = Infinity;
+    kept.forEach((k, j) => {
+      const d = (k.r - data[i]) ** 2 + (k.g - data[i + 1]) ** 2 + (k.b - data[i + 2]) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = j;
+      }
+    });
+    counts[best] += 1;
+  }
+  const total = data.length / 3;
+  const hex = (v) => Math.round(v).toString(16).padStart(2, "0");
+  return kept
+    .map((c, j) => ({ hex: "#" + hex(c.r) + hex(c.g) + hex(c.b), share: Math.round((counts[j] / total) * 1000) / 1000 }))
+    .sort((a, b) => b.share - a.share);
+};
+
+const meta = {};
 const started = Date.now();
 let total = 0;
 let count = 0;
@@ -88,8 +132,13 @@ for (const file of originals) {
     count += 1;
     line += ` hero ${spec.lightboxWidth}w ${kb(size)}`;
   }
+  const { width: w, height: h } = await sharp(join(poursSrc, file)).metadata();
+  meta[name] = { w, h, palette: await paletteOf(join(poursSrc, file)) };
   console.log(line);
 }
+
+// The page prints each pour's scan size and colour key from this.
+await writeFile(join(poursDst, "pours.json"), JSON.stringify(meta));
 
 const { size: avatarSize } = await encode(
   sharp(join(SRC, "avatar.webp")).resize({ width: spec.avatar.width, withoutEnlargement: true }),
