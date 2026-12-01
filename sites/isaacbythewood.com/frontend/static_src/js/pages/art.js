@@ -76,6 +76,17 @@ const initCanvases = () => {
       else still();
     });
     io.observe(cvs);
+
+    // A resize wipes a canvas, so one that's holding a still makes a new one.
+    let wait = 0;
+    let size = "";
+    window.addEventListener("resize", () => {
+      const now = cvs.offsetWidth + "x" + cvs.offsetHeight;
+      if (!running.has(name) || active === name || now === size) return;
+      size = now;
+      clearTimeout(wait);
+      wait = setTimeout(still, 300);
+    });
   });
 };
 
