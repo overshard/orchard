@@ -341,8 +341,9 @@ html:not([data-js]) .co {
     position: relative;
     top: auto;
     right: auto;
+    order: 1;
     width: auto;
-    margin: 20px var(--gut) 0;
+    margin: 0 var(--gut) 32px;
   }
 }
 
