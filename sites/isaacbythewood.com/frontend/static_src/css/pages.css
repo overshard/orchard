@@ -837,7 +837,115 @@ html[data-js] .feat:not(.is-in) .msg {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 36px;
-  align-items: end;
+  align-items: stretch;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ink);
+  background: var(--fig);
+}
+.sheet-bar {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 11px var(--mono);
+  letter-spacing: 0.14em;
+}
+.sheet-in {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 20px 20px;
+}
+.sheet-title {
+  margin: 0;
+  font: 700 36px/1 var(--sans);
+  letter-spacing: -0.03em;
+}
+.sheet-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 18px;
+}
+.sheet-fields div {
+  min-width: 0;
+  border-bottom: 1px solid var(--ink);
+}
+.sheet-fields .wide {
+  grid-column: 1 / -1;
+}
+.sheet-fields dt,
+.key-label {
+  font: 500 9px var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--mute);
+}
+.sheet-fields dd {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.7;
+}
+.key-label {
+  margin: 0 0 6px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.sw {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.sw i {
+  aspect-ratio: 1;
+  border: 1px solid var(--ink);
+}
+.sw span {
+  overflow: hidden;
+  font: 500 9px var(--mono);
+  color: var(--mute);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.sheet-open {
+  margin: auto 0 0;
+  font-size: 15px;
+  font-style: italic;
+  color: var(--mute);
+}
+.sheet-open .mono {
+  margin-right: 6px;
+  font-style: normal;
+}
+.plate figcaption {
+  display: flex;
+  flex-direction: column;
+}
+.ck {
+  display: flex;
+  height: 10px;
+  margin-top: 10px;
+  border: 1px solid var(--ink);
+}
+.ck i {
+  display: block;
+}
+.ck-l {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font: 500 9px var(--mono);
+  letter-spacing: 0.08em;
+  color: var(--mute);
+  text-transform: uppercase;
 }
 .plates .plate:not(.lead) img {
   aspect-ratio: 4 / 3;
@@ -846,9 +954,6 @@ html[data-js] .feat:not(.is-in) .msg {
 .plate.lead img {
   aspect-ratio: 16 / 10;
   object-fit: cover;
-}
-.plate.lead figcaption .cap {
-  font-size: 12px;
 }
 .canvases {
   margin-top: 32px;
