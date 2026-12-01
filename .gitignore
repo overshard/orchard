@@ -64,3 +64,6 @@ docker-compose.local.yml
 # The go command writes this beside go.work, which is committed for editors
 # alone, and it is noise in a diff.
 go.work.sum
+
+# Compiled from seal.typ by the portfolio's resume build.
+/sites/isaacbythewood.com/resume/seal.png

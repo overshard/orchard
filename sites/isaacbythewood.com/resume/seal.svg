@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" color="#17161a">
+<defs>
+<path id="seal-t" d="M28,90 A62,62 0 0,1 152,90"/>
+<path id="seal-b" d="M20,90 A70,70 0 0,0 160,90"/>
+<pattern id="seal-h" width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3.5" stroke="currentColor" stroke-width="1.3"/></pattern>
+</defs>
+<g fill="none" stroke="currentColor">
+<circle cx="90" cy="90" r="87" stroke-width="3.5"/>
+<circle cx="90" cy="90" r="82" stroke-width="1.2"/>
+<circle cx="90" cy="90" r="56" stroke-width="1.2"/>
+<circle cx="90" cy="90" r="52" stroke-width="2.8"/>
+<text stroke="none" fill="currentColor" font-family="IBM Plex Mono" font-weight="600" font-size="13" letter-spacing="2.6" text-anchor="middle"><textPath href="#seal-t" startOffset="50%">ISAAC BYTHEWOOD</textPath></text>
+<text stroke="none" fill="currentColor" font-family="IBM Plex Mono" font-weight="600" font-size="11" letter-spacing="2.2" text-anchor="middle"><textPath href="#seal-b" startOffset="50%">ELKIN · NORTH CAROLINA</textPath></text>
+<path stroke="none" fill="currentColor" d="M0 -6 L1.8 -1.9 6 -1.9 2.6 0.8 3.9 5 0 2.5 -3.9 5 -2.6 0.8 -6 -1.9 -1.8 -1.9Z" transform="translate(24 92)"/>
+<path stroke="none" fill="currentColor" d="M0 -6 L1.8 -1.9 6 -1.9 2.6 0.8 3.9 5 0 2.5 -3.9 5 -2.6 0.8 -6 -1.9 -1.8 -1.9Z" transform="translate(156 92)"/>
+<line x1="60" y1="118" x2="120" y2="118" stroke-width="1.6"/>
+<line x1="66" y1="122" x2="114" y2="122" stroke-width="0.9"/>
+<path d="M87 118 L88 98 L84 92 M88 98 L92 90 M90 118 L91 99 L96 93" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="75" cy="85" r="13" fill="url(#seal-h)" stroke-width="1.6"/>
+<circle cx="105" cy="85" r="13" fill="url(#seal-h)" stroke-width="1.6"/>
+<circle cx="90" cy="72" r="17" fill="url(#seal-h)" stroke-width="1.6"/>
+<circle cx="83" cy="80" r="2.4" fill="currentColor" stroke="none"/>
+<circle cx="99" cy="70" r="2.4" fill="currentColor" stroke="none"/>
+<circle cx="108" cy="88" r="2.4" fill="currentColor" stroke="none"/>
+<circle cx="72" cy="90" r="2.4" fill="currentColor" stroke="none"/>
+</g>
+</svg>

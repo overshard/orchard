@@ -1,218 +1,159 @@
-// The resume, as Typst.
-//
-// It replaces a Chromium: the Next.js era rendered an HTML template through
-// headless Playwright and printed it to PDF, which meant a browser, a Markdown
-// parser and two npm parsing libraries in the build path of a one page
-// document. Every other PDF in this repo is already Typst, so this is the one
-// that was out of step.
-//
-// The design is a port, not a redesign. Every number below is the old
-// stylesheet's, converted once: CSS pixels are 1/96in and Typst points are
-// 1/72in, so a CSS px is 0.75pt and that factor is the whole translation. The
-// original PDF embedded Liberation Sans, because "Helvetica Neue, Helvetica,
-// Arial" resolved to it on the machine that generated it, so naming Liberation
-// Sans directly is what keeps the metrics identical rather than merely close.
+// The resume, one Letter page. Every word is in content.json, which the
+// /resume page renders too, so the two can't disagree.
 
-#let data = yaml("content.yml")
+#let data = json("content.json")
 
-// One CSS pixel. Kept as a function so the stylesheet's numbers can be
-// transcribed as they were written instead of pre-multiplied by hand.
+// `--input web=1` leaves the phone off, for the About page thumbnail.
+#let web = sys.inputs.at("web", default: "0") == "1"
+
+// The web design is laid out in CSS pixels on an 816px sheet, and a CSS px is
+// 0.75pt, so numbers here read the same as the stylesheet's.
 #let px(n) = n * 0.75pt
 
-// Liberation Sans, in em above and below the baseline. These are the font's
-// own metrics and they are what makes the line maths below exact rather than
-// tuned by eye.
-#let ascent = 0.9053
-#let descent = 0.2119
+#let ink = rgb("#17161a")
+#let mute = rgb("#5b5852")
+#let rule = rgb("#d8d3c8")
+#let accent = rgb("#a3361f")
 
-// CSS `line-height`, reproduced.
-//
-// This is the one place the two systems genuinely disagree and it is why a
-// first attempt at this port came out vertically cramped on every line. A CSS
-// line box is `line-height` tall and the glyphs sit in the middle of it, with
-// the leftover split evenly above and below (half-leading). Typst's line box
-// is the font's own ascender-to-descender extent, and `leading` adds space
-// only BETWEEN lines, never above the first or below the last.
-//
-// So block heights came out short by the half-leading at both ends, and every
-// margin measured from a block edge landed too tight. Setting the text edges
-// to include the half-leading makes a Typst line box the same height as a CSS
-// one, which lets `leading` go to zero and every margin below be the
-// stylesheet's number unmodified.
-#let line-box(line-height) = (
-  top-edge: (ascent + (line-height - ascent - descent) / 2) * 1em,
-  bottom-edge: -(descent + (line-height - ascent - descent) / 2) * 1em,
+#let sans = "Schibsted Grotesk"
+#let serif = "Newsreader 16pt"
+#let mono = "IBM Plex Mono"
+
+#set document(title: data.name + ", " + data.titles.at(0), author: data.name)
+// seal.png comes from seal.typ, see the Makefile.
+#set page(
+  paper: "us-letter",
+  margin: (top: px(30), bottom: px(18), x: px(46)),
+  foreground: place(top + right, dx: px(-46), dy: px(30), rotate(-6deg, image("seal.png", width: px(100)))),
+)
+// A CSS line box is line-height tall with the glyphs centred in it. Typst's
+// is the glyph extent with leading between lines, so these edges put the CSS
+// box back and leading goes to zero.
+#let line-box(h) = (top-edge: (0.8 + (h - 1) / 2) * 1em, bottom-edge: -(0.2 + (h - 1) / 2) * 1em)
+
+#set text(font: serif, size: px(12.3), fill: ink, hyphenate: false, ..line-box(1.4))
+#set par(leading: 0pt, spacing: 0pt, justify: false)
+
+#let label-text(body, fill: mute, size: px(10), weight: 500, tracking: px(0.8)) = text(
+  font: mono, size: size, weight: weight, fill: fill, tracking: tracking, body,
 )
 
-#let ink = rgb("#1a1a1a")
-#let heading-ink = rgb("#111111")
-#let summary-ink = rgb("#444444")
-#let meta-ink = rgb("#666666")
-#let bullet-ink = rgb("#333333")
-#let accent = rgb("#2563eb")
-#let sidebar-bg = rgb("#1e293b")
-#let sidebar-ink = rgb("#e2e8f0")
-#let sidebar-muted = rgb("#cbd5e1")
-#let sidebar-label = rgb("#94a3b8")
-#let sidebar-rule = rgb("#334155")
-#let link-ink = rgb("#93c5fd")
-#let contact-muted = rgb("#dbeafe")
+#let heading-rule(title) = block(above: px(12), below: px(7), grid(
+  columns: (auto, 1fr),
+  column-gutter: px(10),
+  align: horizon,
+  label-text(upper(title), fill: accent, weight: 600, tracking: px(1.6)),
+  line(length: 100%, stroke: px(1) + rule),
+))
 
-#let sidebar-width = px(240)
-#let page-width = px(816)
-#let page-height = px(1056)
-
-#set document(
-  title: data.name + ", " + data.title,
-  author: data.name,
-  keywords: ("resume", data.title),
+#let role-head(org, title, dates) = grid(
+  columns: (1fr, auto),
+  align: (left + bottom, right + bottom),
+  text(font: sans, size: px(15), weight: 700, ..line-box(1.2), org) + h(px(4)) + text(style: "italic", size: px(14), title),
+  label-text(dates, size: px(10), tracking: px(0.8)),
 )
-#set page(width: page-width, height: page-height, margin: 0pt)
-#set text(
-  font: "Liberation Sans",
-  size: 9.5pt,
-  fill: ink,
-  // The stylesheet never hyphenated, because browsers do not unless asked.
-  // Typst does, so leaving it on breaks words in the narrow right column that
-  // the reference PDF keeps whole.
-  hyphenate: false,
-  ..line-box(1.35),
-)
-// Zero, because line-box above already carries the full line height. Anything
-// here would be added on top of it.
-#set par(leading: 0pt, spacing: 0pt)
-#show link: it => it
 
-// A sidebar section: a muted uppercase label over a hairline, then content.
-#let sidebar-section(label, body) = block(width: 100%)[
-  #block(below: px(3))[
-    #block(below: px(3))[
-      #text(size: 9.5pt, weight: "bold", tracking: px(0.5), fill: sidebar-label)[
-        #upper(label)
-      ]
+// Header: name, titles and contact on the left, the seal on the right.
+#grid(
+  columns: (1fr, px(104)),
+  column-gutter: px(20),
+  [
+    #text(font: sans, size: px(46), weight: 800, tracking: px(-1.4), ..line-box(0.95), data.name)
+    #v(px(8))
+    #text(font: sans, size: px(14), weight: 600, ..line-box(1.35))[
+      #data.titles.join(text(fill: accent, weight: 800)[#h(px(5))·#h(px(5))])
     ]
-    #line(length: 100%, stroke: px(1) + sidebar-rule)
-  ]
-  #body
-]
-
-// The dark right column. Placed rather than laid out in the flow, because it
-// is full bleed to three edges and the main column has to sit beside it, which
-// is what `position: absolute` bought in the stylesheet.
-#place(
-  top + right,
-  block(width: sidebar-width, height: page-height, fill: sidebar-bg)[
-    // `place(right)` sets the alignment for everything inside it too, so
-    // without this every line in the column is flush right.
-    #set align(left)
-    #block(
-      width: 100%,
-      fill: accent,
-      inset: (top: px(36), right: px(24), bottom: px(20), left: px(24)),
-    )[
-      #block(below: px(4))[
-        #text(size: 11pt, weight: "bold", fill: sidebar-ink)[#data.title]
-      ]
-      #block(below: px(8))[
-        #text(size: 9pt, fill: contact-muted)[#data.location]
-      ]
-      #block(below: px(2))[
-        #text(size: 9pt, weight: "bold", fill: white)[#data.phone]
-      ]
-      #text(size: 9pt, fill: white)[
-        #link("mailto:" + data.email)[#data.email]
-      ]
-    ]
-
-    #block(inset: (x: px(24), y: px(14)), width: 100%)[
-      // The stylesheet used flex `gap: 12px`, which is space between children
-      // and not after the last one.
-      #let sections = (
-        sidebar-section("Links")[
-          #for l in data.links [
-            #block(below: px(1))[
-              #text(size: 9pt, fill: link-ink)[#link(l.url)[#l.label]]
-            ]
-          ]
-        ],
-        sidebar-section("Skills")[
-          #for s in data.skills [
-            #block(below: px(1))[#text(size: 9pt, fill: sidebar-muted)[#s]]
-          ]
-        ],
-        // Inline and comma joined, which the stylesheet did with
-        // `display: inline` plus an `::after` comma on all but the last.
-        sidebar-section("Technologies")[
-          #text(size: 9pt, fill: sidebar-muted)[#data.technologies.join(", ")]
-        ],
-        sidebar-section("Education")[
-          #for e in data.education [
-            #text(size: 9pt, fill: sidebar-muted)[
-              #text(weight: "bold", fill: sidebar-ink)[#e.institution,]
-              #e.years \
-              #e.degree
-            ]
-          ]
-        ],
-      )
-      #for (i, s) in sections.enumerate() [
-        #block(below: if i + 1 == sections.len() { 0pt } else { px(12) })[#s]
-      ]
-    ]
+    #v(px(8))
+    #{
+      let items = (data.location,)
+      if not web { items.push(data.phone) }
+      items.push(link("mailto:" + data.email, data.email))
+      for l in data.links { items.push(link(l.url, l.label)) }
+      text(font: mono, size: px(10), fill: ink, ..line-box(1.5), items.join(h(px(18))))
+    }
   ],
+  [],
 )
 
-// The main column. `margin-right: 240px` in the stylesheet, so its box is the
-// page less the sidebar and its own padding sits inside that.
+#heading-rule("Summary")
+#text(size: px(12.8), ..line-box(1.5), data.summary)
+
+// The range strip: a line from legacy to bleeding edge, one stop per column.
+#v(px(12))
+#{
+  let n = data.range.len()
+  block(width: 100%, {
+    place(top + left, dy: px(3), line(length: 100% - px(8), stroke: px(2) + gradient.linear(mute, ink, accent)))
+    place(top + right, dy: px(-0.5), polygon(fill: accent, (0pt, 0pt), (px(9), px(4.5)), (0pt, px(9))))
+    grid(
+      columns: (1fr,) * n,
+      ..data.range.enumerate().map(((i, stop)) => {
+        let last = i == n - 1
+        box(inset: (right: px(2)), stack(
+          circle(radius: px(4), fill: if last { accent } else { white }, stroke: px(1.5) + if last { accent } else { ink }),
+          v(px(5)),
+          text(font: sans, size: px(11), weight: 600, ..line-box(1.2), stop.title),
+          v(px(2)),
+          label-text(stop.detail, size: px(9.4), weight: 400, tracking: 0pt),
+        ))
+      }),
+    )
+  })
+  v(px(3))
+  grid(
+    columns: (1fr, 1fr),
+    label-text("LEGACY", size: px(9), weight: 600, tracking: px(1.4)),
+    align(right, label-text("BLEEDING EDGE", fill: accent, size: px(9), weight: 600, tracking: px(1.4))),
+  )
+}
+
+// Four figures between two ink rules.
+#v(px(12))
 #block(
-  width: page-width - sidebar-width,
-  inset: (top: px(36), right: px(32), bottom: px(36), left: px(38)),
-)[
-  #block(below: px(5))[
-    #text(size: 26pt, weight: "bold", fill: heading-ink, ..line-box(1.1))[
-      #data.name
-    ]
-  ]
+  width: 100%,
+  stroke: (top: px(1) + ink, bottom: px(1) + ink),
+  grid(
+    columns: (1fr,) * data.impact.len(),
+    stroke: (x, y) => if x > 0 { (left: px(1) + rule) },
+    inset: (x, y) => (
+      top: px(7), bottom: px(8),
+      left: if x == 0 { 0pt } else { px(10) },
+      right: if x == data.impact.len() - 1 { 0pt } else { px(10) },
+    ),
+    ..data.impact.map(t => [
+      #text(font: mono, size: px(17), weight: 600, tracking: px(-0.5), ..line-box(1.1), t.figure)
+      #v(px(3))
+      #text(size: px(10.8), fill: mute, ..line-box(1.28), t.label)
+    ]),
+  ),
+)
 
-  #block(below: px(14))[
-    #text(size: 9.5pt, fill: summary-ink, ..line-box(1.4))[#data.summary]
-  ]
+#heading-rule("Experience")
+#for (i, role) in data.roles.enumerate() {
+  block(above: if i == 0 { 0pt } else { px(9) }, below: 0pt, {
+    role-head(role.org, role.title, role.dates)
+    v(px(3))
+    if "bullets" in role {
+      for b in role.bullets {
+        block(above: px(3.5), below: 0pt, grid(
+          columns: (px(13), 1fr),
+          box(inset: (top: px(4.5)), rect(width: px(5), height: px(5), fill: accent)),
+          [#text(font: sans, size: px(12), weight: 700, b.label + ".") #b.text],
+        ))
+      }
+    } else {
+      role.text
+    }
+  })
+}
 
-  #for (i, section) in data.sections.enumerate() [
-    // `margin-top: 12px`, except on the first heading.
-    #block(above: if i == 0 { 0pt } else { px(12) }, below: px(8))[
-      #block(below: px(2))[
-        #text(size: 10.5pt, weight: "bold", tracking: px(0.5), fill: accent)[
-          #upper(section.heading)#if "note" in section {
-            text(size: 8.5pt, weight: "regular", tracking: 0pt)[ — #section.note]
-          }
-        ]
-      ]
-      #line(length: 100%, stroke: px(1) + accent)
-    ]
-
-    #for entry in section.entries [
-      #block(below: px(8), width: 100%)[
-        #block(below: px(1))[
-          #text(size: 10.5pt, fill: heading-ink)[
-            #text(weight: "bold")[#entry.org —]
-            #text(weight: "regular", style: "italic")[#entry.role]
-          ]
-        ]
-        #block(below: px(3))[
-          #text(size: 8.5pt, fill: meta-ink)[#entry.meta]
-        ]
-        #set text(size: 9pt, fill: bullet-ink)
-        #list(
-          // `ul { padding-left: 16px }` with an outside marker, so the body
-          // edge is 16px in and the disc hangs back into that space.
-          indent: px(3),
-          body-indent: px(6),
-          spacing: px(1),
-          marker: text(size: 9pt)[•],
-          ..entry.bullets,
-        )
-      ]
-    ]
-  ]
-]
+#heading-rule("Skills and education")
+#grid(
+  columns: (px(136), 1fr),
+  column-gutter: px(12),
+  row-gutter: px(5),
+  ..data.skills.map(s => (
+    label-text(upper(s.label), fill: ink, size: px(9.6), weight: 600, tracking: px(1)),
+    s.text,
+  )).flatten(),
+)
