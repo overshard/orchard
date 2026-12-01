@@ -35,7 +35,7 @@ COPY resume/ /resume/
 RUN FONTTOOLS="python3 -m fontTools" sh /resume/fonts.sh /mods /fonts && \
     typst compile --ignore-system-fonts --font-path /fonts --root /resume --format png --ppi 150 /resume/seal.typ /resume/seal.png && \
     typst compile --ignore-system-fonts --font-path /fonts --root /resume /resume/resume.typ /resume-isaac-bythewood.pdf && \
-    typst compile --ignore-system-fonts --font-path /fonts --root /resume --input web=1 --format png --ppi 40 /resume/resume.typ /resume-isaac-bythewood.png
+    typst compile --ignore-system-fonts --font-path /fonts --root /resume --format png --ppi 40 /resume/resume.typ /resume-isaac-bythewood.png
 
 # PNG, not SVG, since no social platform accepts image/svg+xml for og:image.
 # Geist comes out of the bun install because @fontsource ships woff2 only and
