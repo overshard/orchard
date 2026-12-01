@@ -73,7 +73,7 @@
     <figure class="cv" data-rise>
       <div class="cv-frame">
         <canvas class="canvas" data-art-canvas="{{ $g.Slug }}"></canvas>
-        <button class="cv-play" type="button" data-art-toggle="{{ $g.Slug }}" data-active="false" {{ if $g.Autoplay }}data-autoplay="true"{{ end }} aria-label="Play or pause {{ $g.Title }}">PLAY</button>
+        <button class="cv-tag" type="button" data-art-toggle="{{ $g.Slug }}" data-active="false" {{ if $g.Autoplay }}data-autoplay="true"{{ end }} aria-label="Run or stop {{ $g.Title }}"><i aria-hidden="true"></i><span>STILL</span></button>
       </div>
       <figcaption>
         <span class="cap">FIG. 3.2.{{ inc $i }} &#183; {{ $g.Title }}</span>
