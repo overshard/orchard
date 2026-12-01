@@ -3,9 +3,6 @@
 
 #let data = json("content.json")
 
-// `--input web=1` leaves the phone off, for the About page thumbnail.
-#let web = sys.inputs.at("web", default: "0") == "1"
-
 // The web design is laid out in CSS pixels on an 816px sheet, and a CSS px is
 // 0.75pt, so numbers here read the same as the stylesheet's.
 #let px(n) = n * 0.75pt
@@ -66,7 +63,6 @@
     #v(px(8))
     #{
       let items = (data.location,)
-      if not web { items.push(data.phone) }
       items.push(link("mailto:" + data.email, data.email))
       for l in data.links { items.push(link(l.url, l.label)) }
       text(font: mono, size: px(10), fill: ink, ..line-box(1.5), items.join(h(px(18))))

@@ -18,14 +18,12 @@ type Resume struct {
 	Revised  string
 	Titles   []string
 	Location string
-	// The page leaves the phone off and only the PDF carries it.
-	Phone   string
-	Email   string
-	Links   []struct{ Label, URL string }
-	Summary string
-	Range   []struct{ Title, Detail string }
-	Impact  []struct{ Figure, Label string }
-	Roles   []struct {
+	Email    string
+	Links    []struct{ Label, URL string }
+	Summary  string
+	Range    []struct{ Title, Detail string }
+	Impact   []struct{ Figure, Label string }
+	Roles    []struct {
 		Org, Title, Dates, Text string
 		Bullets                 []struct{ Label, Text string }
 	}

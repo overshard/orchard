@@ -39,7 +39,7 @@ resume:
 	  typst compile --ignore-system-fonts --font-path $(RESUME_FONTS) --root $(RESUME_DIR) --format png --ppi 150 $(RESUME_DIR)/seal.typ $(RESUME_DIR)/seal.png && \
 	  mkdir -p $(dir $(RESUME_OUT)) && \
 	  typst compile --ignore-system-fonts --font-path $(RESUME_FONTS) --root $(RESUME_DIR) $(RESUME_DIR)/resume.typ $(RESUME_OUT).pdf && \
-	  typst compile --ignore-system-fonts --font-path $(RESUME_FONTS) --root $(RESUME_DIR) --input web=1 --format png --ppi 40 $(RESUME_DIR)/resume.typ $(RESUME_OUT).png && \
+	  typst compile --ignore-system-fonts --font-path $(RESUME_FONTS) --root $(RESUME_DIR) --format png --ppi 40 $(RESUME_DIR)/resume.typ $(RESUME_OUT).png && \
 	  echo "resume -> $(RESUME_OUT).pdf and .png"; \
 	else \
 	  echo "typst or fonttools not installed, skipping the resume"; \

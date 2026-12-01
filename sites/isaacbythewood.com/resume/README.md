@@ -29,9 +29,9 @@ either, `make resume FONTTOOLS="uvx --from fonttools[woff] fonttools"` works.
 
 ## Things to know before editing it
 
-**The phone number is in the PDF only.** The page is public and indexed, so
-`resume.html` leaves it off, the thumbnail is compiled with `--input web=1`, and
-a test fails if the page shows it.
+**No phone number, anywhere.** The page, the PDF and the thumbnail are all
+public, so the email is the only contact, and a test fails if a phone number
+comes back into content.json or a tel: link onto the page.
 
 **One page, always.** Any added line needs one cut somewhere else. Check with
 `pdfinfo` after a change.

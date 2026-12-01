@@ -44,13 +44,16 @@ func TestEarlyScriptMatchesItsHash(t *testing.T) {
 	}
 }
 
-// The page is public and indexed, so the phone number stays in the PDF only.
-func TestResumePageLeavesPhoneOff(t *testing.T) {
+// The phone number is on nothing public, the page, the PDF or its thumbnail.
+func TestResumeHasNoPhone(t *testing.T) {
+	if strings.Contains(strings.ToLower(string(resumeJSON)), "phone\"") || strings.Contains(string(resumeJSON), "tel:") {
+		t.Fatal("content.json carries a phone number")
+	}
 	cv, err := loadResume()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cv.Phone == "" || len(cv.Roles) == 0 || cv.Roles[0].Bullets == nil {
+	if len(cv.Roles) == 0 || cv.Roles[0].Bullets == nil {
 		t.Fatal("content.json parsed into an empty resume")
 	}
 	templates, err := fs.Sub(templateFS, "templates")
@@ -68,8 +71,8 @@ func TestResumePageLeavesPhoneOff(t *testing.T) {
 		if !strings.Contains(body, cv.Revised) {
 			t.Errorf("%s did not render the resume", page)
 		}
-		if strings.Contains(body, cv.Phone) || strings.Contains(body, "tel:") {
-			t.Errorf("%s shows the phone number", page)
+		if strings.Contains(body, "tel:") {
+			t.Errorf("%s links a phone number", page)
 		}
 	}
 }
