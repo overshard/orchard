@@ -1,22 +1,28 @@
-// The daily chart a market card opens into. It reads /api/chart, draws a year
-// of closes with the explained moves marked on it, and refetches every few
-// minutes while it's open so a new spike shows up without a reload.
+// The chart a market card opens into. 1D and 5D draw five minute closes from
+// 4am to 8pm with each spike shaded where it happened, the longer ranges draw
+// daily closes, and a big day on those opens into its own five minute day.
 
 const NS = "http://www.w3.org/2000/svg";
 const REFRESH_MS = 5 * 60 * 1000;
-const RANGES = { "3M": 63, "6M": 126, "1Y": 1e9 };
+const RANGES = ["1D", "5D", "1M", "3M", "6M", "1Y"];
+const DAYS = { "1M": 21, "3M": 63, "6M": 126, "1Y": 1e9 };
+const REACH_DAYS = 59;
 
 const nyDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
 const dayName = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+const weekday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric" });
 const monthName = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short" });
 const clock = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+const hourOf = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" });
 
-let view = null;
+// The daily view and each five minute view are kept apart, since switching
+// between them shouldn't refetch either.
+let views = {};
 let key = null;
-let range = "1Y";
+let range = "5D";
+let day = null;
 let sel = null;
 let hover = null;
-let fetchedAt = 0;
 let loading = false;
 let lastFocus = null;
 
@@ -31,17 +37,15 @@ root.innerHTML = `
     <div class="ch-px"><span class="ch-big" data-ch-price></span><span class="ch-mv" data-ch-move></span></div>
     <div class="ch-head-r">
       <div class="ch-seg" role="group" aria-label="Range">
-        <button type="button" data-ch-range="3M" aria-pressed="false">3M</button>
-        <button type="button" data-ch-range="6M" aria-pressed="false">6M</button>
-        <button type="button" data-ch-range="1Y" aria-pressed="true">1Y</button>
+        ${RANGES.map((r) => `<button type="button" data-ch-range="${r}" aria-pressed="${r === range}">${r}</button>`).join("")}
       </div>
       <button class="ch-x" type="button" aria-label="Close" data-ch-close>&times;</button>
     </div>
   </header>
   <div class="ch-main">
     <div class="ch-chartbox">
-      <div class="ch-legend" data-ch-legend><span><i></i>BIG DAY, 1.5% OR MORE</span><span><i class="sp"></i>SPIKE, HALF A PERCENT INSIDE HALF AN HOUR</span></div>
-      <svg class="ch-chart" role="img" aria-label="Daily closes with market moves marked"></svg>
+      <div class="ch-legend" data-ch-legend><span data-ch-daylegend><i></i>BIG DAY, 1.5% OR MORE</span><span><i class="sp"></i>SPIKE, HALF A PERCENT INSIDE HALF AN HOUR</span><span class="ch-hint" data-ch-hint></span></div>
+      <svg class="ch-chart" role="img" aria-label="Closes with market moves marked"></svg>
       <div class="ch-tip" hidden></div>
       <p class="ch-msg" hidden></p>
     </div>
@@ -50,7 +54,7 @@ root.innerHTML = `
       <ul class="ch-moves" data-ch-moves></ul>
     </aside>
   </div>
-  <p class="ch-foot">Moves are read off the S&amp;P 500 and explained from the news, the president's posts and the White House, then a web search when those don't say. A line only names what its sources do, and a move the news can't explain says so. None of this is advice.</p>
+  <p class="ch-foot">Moves are read off the S&amp;P 500 and explained from the news, the president's posts and the White House, then a web search when those don't say. A line only names what its sources do, and a move the news can't explain says so. The index cards draw their futures on 1D and 5D, since the cash index stops at the bell. None of this is advice.</p>
 </section>`;
 document.body.append(root);
 
@@ -59,9 +63,15 @@ const svg = $(".ch-chart");
 const box = $(".ch-chartbox");
 const tip = $(".ch-tip");
 
-const fmt = (x) => x.toLocaleString("en-US", { minimumFractionDigits: view?.decimals ?? 2, maximumFractionDigits: view?.decimals ?? 2 });
+const intraday = () => day !== null || range === "1D" || range === "5D";
+const viewKey = () => (day ? `day:${day}` : intraday() ? "5d" : "daily");
+const current = () => views[viewKey()];
+const decimals = () => current()?.decimals ?? 2;
+const fmt = (x) => x.toLocaleString("en-US", { minimumFractionDigits: decimals(), maximumFractionDigits: decimals() });
 const signed = (p) => (p >= 0 ? "+" : "−") + Math.abs(p).toFixed(2) + "%";
 const dirOf = (p) => (p >= 0 ? "up" : "down");
+const ageDays = (d) => (Date.now() - new Date(d + "T12:00:00Z").getTime()) / 86400000;
+const reachable = (d) => ageDays(d) <= REACH_DAYS;
 
 function el(tag, attrs, parent) {
   const e = document.createElementNS(NS, tag);
@@ -78,9 +88,17 @@ function niceStep(span, n) {
 }
 
 function shown() {
-  const pts = view.points.slice(-RANGES[range]);
-  const first = pts[0].day;
-  return { pts, moves: view.moves.filter((m) => m.day >= first) };
+  const v = current();
+  let pts = v.points;
+  if (!intraday()) pts = pts.slice(-DAYS[range]);
+  else if (!day && range === "1D") {
+    const last = pts[pts.length - 1].day;
+    pts = pts.filter((p) => p.day === last);
+  }
+  const days = new Set(pts.map((p) => p.day));
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+  const moves = v.moves.filter((m) => (m.kind === "spike" && intraday() ? m.end >= t0 - 300 && m.start <= t1 + 300 : days.has(m.day)));
+  return { v, pts, moves };
 }
 
 function moveLabel(m) {
@@ -95,68 +113,115 @@ function stateLine(m) {
   return "";
 }
 
+// nearest is the index of the bar closest to t, for placing a move on the line.
+function nearest(pts, t) {
+  let best = 0;
+  for (let i = 0; i < pts.length; i++) if (Math.abs(pts[i].t - t) < Math.abs(pts[best].t - t)) best = i;
+  return best;
+}
+
 function render() {
-  if (!view || !view.points.length) return;
+  const v = current();
+  if (!v || !v.points.length) return;
   hover = null;
+  tip.hidden = true;
   const { pts, moves } = shown();
   const W = Math.max(320, box.clientWidth - 22);
   const H = Math.round(Math.min(440, Math.max(260, W * 0.5)));
-  const L = 6, R = 62, T = 12, B = 24;
+  const L = 6, R = 62, T = 14, B = 24;
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.setAttribute("height", H);
   svg.textContent = "";
 
   const lo = Math.min(...pts.map((p) => p.c)), hi = Math.max(...pts.map((p) => p.c));
-  const pad = (hi - lo) * 0.06 || hi * 0.01;
+  const pad = (hi - lo) * 0.08 || hi * 0.002;
   const y0 = lo - pad, y1 = hi + pad;
   const x = (i) => L + (i / Math.max(1, pts.length - 1)) * (W - L - R);
-  const y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+  const y = (val) => T + (1 - (val - y0) / (y1 - y0)) * (H - T - B);
 
   const step = niceStep(y1 - y0, 5);
-  for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) {
-    el("line", { class: "grid", x1: L, x2: W - R, y1: y(v), y2: y(v) }, svg);
-    el("text", { class: "tick", x: W - R + 6, y: y(v) + 3.5 }, svg).textContent = fmt(v).replace(/\.\d+$/, "");
+  for (let val = Math.ceil(y0 / step) * step; val <= y1; val += step) {
+    el("line", { class: "grid", x1: L, x2: W - R, y1: y(val), y2: y(val) }, svg);
+    el("text", { class: "tick", x: W - R + 6, y: y(val) + 3.5 }, svg).textContent = fmt(val).replace(/\.\d+$/, "");
   }
-  let lastMonth = "";
-  pts.forEach((p, i) => {
-    const m = monthName.format(new Date(p.t * 1000));
-    if (m !== lastMonth) {
-      if (lastMonth) el("text", { class: "tick", x: x(i), y: H - 6, "text-anchor": "middle" }, svg).textContent = m.toUpperCase();
-      lastMonth = m;
+
+  // Spikes are bands across the minutes they happened, drawn under the line.
+  const marks = [];
+  for (const m of moves) {
+    if (m.kind === "spike" && intraday()) {
+      const a = nearest(pts, m.start), b = nearest(pts, m.end);
+      const band = el("rect", { class: `band ${m.pct >= 0 ? "up" : "dn"}${sel === m.id ? " on" : ""}`, x: x(a), y: T, width: Math.max(3, x(b) - x(a)), height: H - T - B }, svg);
+      band.addEventListener("click", () => select(m.id, true));
+      marks.push({ m, i: b, cy: y(pts[b].c) + (m.pct >= 0 ? -12 : 12) });
+    } else if (m.kind === "spike") {
+      const i = pts.findIndex((p) => p.day === m.day);
+      if (i >= 0) marks.push({ m, i, cy: y(pts[i].c) + (m.pct >= 0 ? -12 : 12) });
+    } else {
+      let i = pts.findIndex((p) => p.day === m.day);
+      if (intraday()) i = nearest(pts, m.end);
+      if (i >= 0) marks.push({ m, i, cy: y(pts[i].c) });
     }
-  });
+  }
+
+  if (intraday()) {
+    // Sunday evening's futures are a sliver beside Monday, so a label too close
+    // to the last one is skipped.
+    let last = "", lastX = -99;
+    pts.forEach((p, i) => {
+      if (p.day !== last) {
+        if (last) el("line", { class: "daysep", x1: x(i), x2: x(i), y1: T, y2: H - B }, svg);
+        if (!(range === "1D" || day) && x(i) - lastX > 48) {
+          el("text", { class: "tick", x: x(i) + 4, y: H - 6 }, svg).textContent = weekday.format(new Date(p.t * 1000)).toUpperCase();
+          lastX = x(i);
+        }
+        last = p.day;
+      }
+    });
+    if (range === "1D" || day) {
+      let lastHour = -1;
+      pts.forEach((p, i) => {
+        const h = +hourOf.format(new Date(p.t * 1000));
+        if (h !== lastHour && h % 2 === 0 && i > 0) el("text", { class: "tick", x: x(i), y: H - 6, "text-anchor": "middle" }, svg).textContent = clock.format(new Date(p.t * 1000)).replace(":00", "");
+        lastHour = h;
+      });
+    }
+  } else {
+    let lastMonth = "";
+    pts.forEach((p, i) => {
+      const m = monthName.format(new Date(p.t * 1000));
+      if (m !== lastMonth) {
+        if (lastMonth || DAYS[range] <= 21) el("text", { class: "tick", x: x(i), y: H - 6, "text-anchor": "middle" }, svg).textContent = DAYS[range] <= 21 ? dayName.format(new Date(p.t * 1000)).toUpperCase() : m.toUpperCase();
+        lastMonth = m;
+      }
+    });
+  }
 
   const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.c).toFixed(1)}`).join("");
   el("path", { class: "area", d: `${line}L${x(pts.length - 1)},${H - B}L${x(0)},${H - B}Z` }, svg);
   el("path", { class: "line", d: line }, svg);
-
   const cross = el("line", { class: "cross", x1: 0, x2: 0, y1: T, y2: H - B, visibility: "hidden" }, svg);
 
-  const index = new Map(pts.map((p, i) => [p.day, i]));
-  for (const m of moves) {
-    const i = index.get(m.day);
-    if (i == null) continue;
+  for (const { m, i, cy } of marks) {
     const cls = `mk ${m.pct >= 0 ? "up" : "dn"}${m.state === "pending" ? " wait" : ""}${sel === m.id ? " on" : ""}`;
     const g = el("g", { class: cls, tabindex: 0, role: "button", "aria-label": `${dayName.format(new Date(m.end * 1000))} ${signed(m.pct)}` }, svg);
     const cx = x(i);
-    if (m.kind === "day") {
-      el("circle", { cx, cy: y(pts[i].c), r: 4.5 }, g);
-    } else {
-      const cy = y(pts[i].c) + (m.pct >= 0 ? -12 : 12);
-      el("rect", { x: cx - 3.5, y: cy - 3.5, width: 7, height: 7, transform: `rotate(45 ${cx} ${cy})` }, g);
-    }
-    g.addEventListener("click", () => select(m.id, true));
+    if (m.kind === "day") el("circle", { cx, cy, r: 4.5 }, g);
+    else el("rect", { x: cx - 3.5, y: cy - 3.5, width: 7, height: 7, transform: `rotate(45 ${cx} ${cy})` }, g);
+    const act = () => (!intraday() && reachable(m.day) ? drill(m.day, m.id) : select(m.id, true));
+    g.addEventListener("click", act);
     g.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        select(m.id, true);
+        act();
       }
     });
-    g.addEventListener("pointerenter", () => showTip(m, cx, y(pts[i].c), W));
+    g.addEventListener("pointerenter", () => showTip(m, cx, cy, W));
     g.addEventListener("pointerleave", () => (tip.hidden = true));
   }
   svg._geo = { x, pts, cross, L, R, W };
 
+  $("[data-ch-daylegend]").hidden = intraday();
+  $("[data-ch-hint]").textContent = !intraday() ? "CLICK A MARK TO SEE THAT DAY IN FIVE MINUTE BARS" : day ? dayName.format(new Date(pts[0].t * 1000)).toUpperCase() + ", 4AM TO 8PM ET" : "";
   renderHead(pts);
   renderMoves(moves);
 }
@@ -166,7 +231,7 @@ function showTip(m, cx, cy, W) {
   const th = document.createElement("div");
   th.className = "th";
   th.innerHTML = `<span></span><span data-dir="${dirOf(m.pct)}"></span>`;
-  th.children[0].textContent = dayName.format(new Date(m.end * 1000));
+  th.children[0].textContent = m.kind === "spike" ? `${dayName.format(new Date(m.end * 1000))}, ${clock.format(new Date(m.start * 1000))}` : dayName.format(new Date(m.end * 1000));
   th.children[1].textContent = signed(m.pct);
   const p = document.createElement("p");
   p.textContent = m.text || stateLine(m);
@@ -181,28 +246,31 @@ function showTip(m, cx, cy, W) {
 }
 
 function renderHead(pts) {
-  $("[data-ch-sym]").textContent = view.symbol;
-  $("[data-ch-label]").textContent = view.label;
+  const v = current();
+  $("[data-ch-sym]").textContent = v.symbol;
+  $("[data-ch-label]").textContent = v.label;
   const last = pts[pts.length - 1], first = pts[0];
   const at = hover != null && pts[hover] ? pts[hover] : last;
   $("[data-ch-price]").textContent = fmt(at.c);
   const mv = $("[data-ch-move]");
   if (hover != null && pts[hover]) {
-    mv.textContent = `${dayName.format(new Date(at.t * 1000)).toUpperCase()}`;
+    const d = new Date(at.t * 1000);
+    mv.textContent = (intraday() ? `${weekday.format(d)} ${clock.format(d)}` : dayName.format(d)).toUpperCase();
     mv.removeAttribute("data-dir");
   } else {
     const p = (last.c / first.c - 1) * 100;
-    mv.textContent = `${signed(p)} ${range}`;
+    mv.textContent = `${signed(p)} ${day ? "ON THE DAY" : range}`;
     mv.dataset.dir = dirOf(p);
   }
 }
 
 function renderMoves(moves) {
+  const v = current();
   const ul = $("[data-ch-moves]");
   $("[data-ch-count]").textContent = moves.length;
-  $("[data-ch-legend]").hidden = !view.marked;
+  $("[data-ch-legend]").hidden = !v.marked;
   ul.textContent = "";
-  if (!view.marked) {
+  if (!v.marked) {
     ul.innerHTML = `<li class="ch-empty">Moves are read off the S&amp;P 500, so they're marked on the index cards and the VIX and not here.</li>`;
     return;
   }
@@ -240,22 +308,31 @@ function renderMoves(moves) {
       s.textContent = st;
       li.append(s);
     }
-    if (m.links?.length) {
-      const src = document.createElement("div");
-      src.className = "src";
-      for (const l of m.links) {
-        const a = document.createElement("a");
-        a.href = l.url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = l.source + " ↗";
-        a.title = l.title;
-        src.append(a);
-      }
-      li.append(src);
+    const src = document.createElement("div");
+    src.className = "src";
+    for (const l of m.links || []) {
+      const a = document.createElement("a");
+      a.href = l.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = l.source + " ↗";
+      a.title = l.title;
+      src.append(a);
     }
+    if (!intraday() && reachable(m.day)) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "drill";
+      b.textContent = "SEE THE DAY";
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        drill(m.day, m.id);
+      });
+      src.append(b);
+    }
+    if (src.children.length) li.append(src);
     li.addEventListener("click", (e) => {
-      if (!e.target.closest("a")) select(sel === m.id ? null : m.id, false);
+      if (!e.target.closest("a, button")) select(sel === m.id ? null : m.id, false);
     });
     ul.append(li);
   }
@@ -267,45 +344,79 @@ function select(id, fromChart) {
   if (fromChart && id) root.querySelector(`.ch-moves li[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
+function pressRange() {
+  root.querySelectorAll("[data-ch-range]").forEach((x) => x.setAttribute("aria-pressed", !day && x.dataset.chRange === range));
+}
+
+function drill(d, id) {
+  day = d;
+  sel = id || null;
+  pressRange();
+  show();
+}
+
 function message(text) {
   const m = $(".ch-msg");
   m.textContent = text || "";
   m.hidden = !text;
 }
 
-async function load() {
+function url() {
+  const base = `/api/chart/${encodeURIComponent(key)}`;
+  if (day) return `${base}?day=${day}`;
+  return intraday() ? `${base}?range=5d` : base;
+}
+
+async function load(want) {
   if (!key || loading) return;
   loading = true;
-  const want = key;
-  if (!view) message("Loading the chart…");
+  const forKey = key;
+  if (!views[want]) {
+    svg.textContent = "";
+    message("Loading the chart…");
+  }
   try {
-    const res = await fetch(`/api/chart/${encodeURIComponent(key)}`, { headers: { Accept: "application/json" } });
+    const res = await fetch(url(), { headers: { Accept: "application/json" } });
     const body = await res.json();
-    if (want !== key) return;
+    if (forKey !== key) return;
     if (!res.ok) throw new Error(body.error || "The chart didn't load");
-    view = body;
-    view.points = view.points.map(([t, c]) => ({ t, c, day: nyDay.format(new Date(t * 1000)) }));
-    fetchedAt = Date.now();
-    if (!view.points.length) throw new Error("No closes yet");
-    message("");
-    render();
+    body.points = body.points.map(([t, c]) => ({ t, c, day: nyDay.format(new Date(t * 1000)) }));
+    if (!body.points.length) throw new Error("No closes yet");
+    body.fetchedAt = Date.now();
+    views[want] = body;
+    if (want === viewKey()) {
+      message("");
+      render();
+    }
   } catch (err) {
-    message(view ? "" : err.message || "The chart didn't load, try again in a minute.");
+    if (want === viewKey()) message(views[want] ? "" : err.message || "The chart didn't load, try again in a minute.");
   } finally {
     loading = false;
   }
 }
 
+// show draws what's cached and fetches when there's nothing or it's stale.
+function show() {
+  const want = viewKey();
+  const v = views[want];
+  if (v) {
+    message("");
+    render();
+  }
+  if (!v || Date.now() - v.fetchedAt >= REFRESH_MS) load(want);
+}
+
 function open(k) {
   if (key !== k) {
-    view = null;
+    views = {};
     sel = null;
-    hover = null;
+    day = null;
     svg.textContent = "";
     $("[data-ch-moves]").textContent = "";
     $("[data-ch-label]").textContent = "";
     $("[data-ch-price]").textContent = "";
     $("[data-ch-move]").textContent = "";
+    pressRange();
   }
   key = k;
   lastFocus = document.activeElement;
@@ -313,7 +424,7 @@ function open(k) {
   document.documentElement.classList.add("ch-locked");
   if (location.hash !== "#" + k) history.pushState(null, "", "#" + k);
   $(".ch-x").focus({ preventScroll: true });
-  load();
+  show();
 }
 
 function close() {
@@ -358,15 +469,15 @@ window.addEventListener("hashchange", () => {
 root.querySelectorAll("[data-ch-range]").forEach((b) =>
   b.addEventListener("click", () => {
     range = b.dataset.chRange;
-    root.querySelectorAll("[data-ch-range]").forEach((x) => x.setAttribute("aria-pressed", x === b));
-    hover = null;
-    render();
+    day = null;
+    pressRange();
+    show();
   }),
 );
 
 svg.addEventListener("pointermove", (e) => {
   const g = svg._geo;
-  if (!view || !g) return;
+  if (!current() || !g) return;
   const r = svg.getBoundingClientRect();
   const px = ((e.clientX - r.left) / r.width) * g.W;
   const i = Math.round(((px - g.L) / (g.W - g.L - g.R)) * (g.pts.length - 1));
@@ -382,11 +493,12 @@ svg.addEventListener("pointerleave", (e) => {
   svg._geo.cross.setAttribute("visibility", "hidden");
   renderHead(svg._geo.pts);
 });
-new ResizeObserver(() => !root.hidden && render()).observe(box);
+new ResizeObserver(() => !root.hidden && current() && render()).observe(box);
 
 // live.js fires this on every market frame, which is the strip's own clock.
 document.addEventListener("dash:market", () => {
-  if (!root.hidden && Date.now() - fetchedAt >= REFRESH_MS) load();
+  const v = current();
+  if (!root.hidden && v && Date.now() - v.fetchedAt >= REFRESH_MS) load(viewKey());
 });
 
 const start = location.hash.slice(1);

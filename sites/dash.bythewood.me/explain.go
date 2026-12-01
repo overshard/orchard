@@ -47,6 +47,12 @@ type moveModel interface {
 	Search(ctx context.Context, query string, domains []string) ([]Hit, error)
 }
 
+// fresh is a spike the news may still be catching up on. Anything older is
+// backfill, which goes at the backfill's pace and gets one look.
+func fresh(m Move, now time.Time) bool {
+	return m.Kind == "spike" && now.Sub(time.Unix(m.End, 0)) < 6*time.Hour
+}
+
 type Explainer struct {
 	store   *Store
 	guard   *Guard
@@ -73,10 +79,10 @@ func (x *Explainer) Run(ctx context.Context) {
 			return
 		case now := <-t.C:
 			m, ok := x.book.next(now)
-			if !ok || m.Kind == "day" && now.Sub(lastDay) < dayGap {
+			if !ok || !fresh(m, now) && now.Sub(lastDay) < dayGap {
 				continue
 			}
-			if m.Kind == "day" {
+			if !fresh(m, now) {
 				lastDay = now
 			}
 			x.explain(ctx, m, now)
@@ -170,7 +176,7 @@ func (x *Explainer) explain(ctx context.Context, m Move, now time.Time) {
 		if ans.Verdict == "unclear" {
 			e.Text, e.Links = "", []Link{}
 		}
-		if ans.Verdict != "clear" && e.Kind == "spike" && e.Tries < spikeTries {
+		if ans.Verdict != "clear" && fresh(*e, now) && e.Tries < spikeTries {
 			e.Next = now.Add(time.Duration(e.Tries) * retryGap).Unix()
 			return
 		}
@@ -210,7 +216,7 @@ func (x *Explainer) archived(m Move) []evidence {
 func (x *Explainer) feeds(ctx context.Context, m Move, now time.Time) []evidence {
 	start, end := time.Unix(m.Start, 0), time.Unix(m.End, 0)
 	var out []evidence
-	if m.Kind == "spike" && now.Sub(end) < 6*time.Hour {
+	if fresh(m, now) {
 		for _, s := range gather(ctx, x.guard, marketFeeds, start.Add(-3*time.Hour), now) {
 			if s.at.Before(end.Add(30 * time.Minute)) {
 				out = append(out, evidence{outlet: s.source, title: s.title, text: s.desc, url: s.url, at: s.at})

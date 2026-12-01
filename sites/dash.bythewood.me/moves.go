@@ -118,6 +118,45 @@ func findSpike(closes []float64, times []int64, now int64, threshold float64) (i
 	return bi, bj, best > 0
 }
 
+// spikesIn is every spike in a run of bars, overlapping ones and all, for
+// addSpike to fold together.
+func spikesIn(closes []float64, times []int64, threshold func(t int64) float64) [][2]int {
+	var out [][2]int
+	for j := range closes {
+		best, bi := 0.0, -1
+		for i := j - 1; i >= 0 && times[j]-times[i] <= spikeSpan; i-- {
+			if closes[i] == 0 {
+				continue
+			}
+			if p := math.Abs(closes[j]/closes[i]-1) * 100; p >= threshold(times[j]) && p > best {
+				best, bi = p, i
+			}
+		}
+		if bi >= 0 {
+			out = append(out, [2]int{bi, j})
+		}
+	}
+	return out
+}
+
+// backfillSpikes books the spikes in the five minute bars Yahoo still has, on
+// the futures since they cover the whole 4am to 8pm day. Today is left to watch.
+func (b *moveBook) backfillSpikes(d daySeries, vix daySeries, now time.Time) {
+	vixOn := map[string]float64{}
+	for i, t := range vix.times {
+		vixOn[nyDay(t)] = vix.closes[i]
+	}
+	today := nyDay(now.Unix())
+	threshold := func(t int64) float64 { return spikeThreshold(vixOn[nyDay(t)]) }
+	for _, s := range spikesIn(d.closes, d.times, threshold) {
+		i, j := s[0], s[1]
+		if nyDay(d.times[j]) == today || nyDay(d.times[i]) != nyDay(d.times[j]) {
+			continue
+		}
+		b.addSpike(Move{Symbol: "ES=F", Start: d.times[i], End: d.times[j], From: d.closes[i], To: d.closes[j]}, now)
+	}
+}
+
 // watch reads the S&P the strip just fetched, the cash index in the session and
 // the future outside it.
 func (b *moveBook) watch(quotes map[string]Quote, now time.Time) {
