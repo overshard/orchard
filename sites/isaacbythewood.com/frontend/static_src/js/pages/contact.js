@@ -68,6 +68,35 @@ const cableText = (text) => {
   return p;
 };
 
+// One Morse unit in ms. Real keying at 20 words a minute would take about a
+// minute a cable, so this runs far faster and keeps the rhythm.
+const UNIT = 6;
+
+const tokens = (text) => {
+  const out = [];
+  text.toUpperCase().split(/(\s+)/).forEach((tok) => {
+    if (!tok) return;
+    if (/^\s+$/.test(tok)) return out.push({ space: true });
+    const m = tok.match(/^(.*?)([.!?,]+)$/);
+    const word = m && !tok.includes("@") ? m[1] : tok;
+    [...word].forEach((ch) => out.push({ ch }));
+    if (m && !tok.includes("@")) out.push({ mark: m[2].includes(",") ? "COMMA" : "STOP" });
+  });
+  return out;
+};
+
+// A sentence as the strip of tape a clerk would cut off and glue to the form.
+const strip = (text) => {
+  const s = el("p", "tg-strip");
+  s.setAttribute("aria-hidden", "true");
+  tokens(text).forEach((t) => {
+    if (t.space) s.append(" ");
+    else if (t.ch) s.append(t.ch);
+    else s.append(el("span", t.mark === "COMMA" ? "tg-comma" : "tg-stop", t.mark));
+  });
+  return s;
+};
+
 export const initContact = () => {
   const root = document.querySelector("[data-telegraph]");
   if (!root) return;
@@ -103,7 +132,66 @@ export const initContact = () => {
     tally.textContent = seen.size + " OF " + KEYS.length + " STAMPS";
   };
 
-  const cable = (key) => {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let rushing = false;
+  let run = 0;
+  let current = Promise.resolve();
+  const wait = (ms) => (rushing ? Promise.resolve() : new Promise((r) => setTimeout(r, ms)));
+
+  // Keys one character and hands each dot or dash to onSym as it sounds.
+  const keyChar = async (ch, onSym) => {
+    for (const c of MORSE[ch] || "") {
+      if (rushing) return;
+      onSym(c);
+      await wait(c === "." ? UNIT * 2 : UNIT * 4);
+    }
+    await wait(UNIT * 2);
+  };
+
+  const follow = (node) => {
+    const bottom = node.offsetTop + node.offsetHeight + 16;
+    if (bottom > log.scrollTop + log.clientHeight) log.scrollTop = bottom - log.clientHeight;
+  };
+
+  // The tape runs across the slip as the cable comes in, and each finished
+  // sentence is cut off and pasted below it.
+  const receive = async (slip, lines, my) => {
+    const feed = el("div", "tg-feed");
+    feed.setAttribute("aria-hidden", "true");
+    const reel = el("div", "tg-reel");
+    feed.append(reel);
+    const pasted = el("div", "tg-pasted");
+    slip.append(feed, pasted);
+    for (const line of lines) {
+      const tape = el("span", "tg-tape");
+      reel.replaceChildren(tape);
+      for (const t of tokens(line)) {
+        if (rushing || my !== run) break;
+        if (t.space) {
+          tape.append(el("span", "tg-cell sp"));
+          await wait(UNIT * 4);
+          continue;
+        }
+        for (const ch of t.ch || t.mark) {
+          const cell = el("span", "tg-cell");
+          const marks = el("span", "tg-m");
+          const letter = el("span");
+          cell.append(marks, letter);
+          tape.append(cell);
+          await keyChar(ch, (c) => marks.append(el(c === "." ? "i" : "b")));
+          letter.textContent = ch;
+        }
+      }
+      if (my !== run) return false;
+      pasted.append(strip(line));
+      follow(pasted.lastElementChild);
+      await wait(UNIT * 20);
+    }
+    feed.remove();
+    return my === run;
+  };
+
+  const cable = async (key) => {
     const n = TREE[key];
     count++;
     lastRef = "004." + String(KEYS.indexOf(key) + 1).padStart(2, "0") + "." + String(count).padStart(2, "0");
@@ -117,7 +205,10 @@ export const initContact = () => {
       grid.append(s);
     });
     slip.append(grid);
-    n.m.forEach((t) => slip.append(cableText(t)));
+    slip.setAttribute("aria-label", n.m.join(" "));
+    log.append(slip);
+    if (still) n.m.forEach((t) => slip.append(cableText(t)));
+    else if (!(await receive(slip, n.m, run))) return;
     slip.append(morse(n.k));
     if (n.l) {
       const links = el("div", "tg-links");
@@ -132,14 +223,23 @@ export const initContact = () => {
       });
       slip.append(links);
     }
-    log.append(slip);
+    follow(slip);
   };
 
-  const reply = (label, code) => {
+  const reply = async (label, code) => {
     const box = el("div", "tg-you");
-    box.append(el("span", "tg-label", "REPLY TO " + lastRef), el("p", null, "YOU · " + label.toUpperCase()), morse(code));
+    box.append(el("span", "tg-label", "REPLY TO " + lastRef), el("p", null, "YOU · " + label.toUpperCase()));
+    const sent = morse(code);
+    box.append(sent);
     log.append(box);
-    return box;
+    log.scrollTo({ top: box.offsetTop - 12, behavior: still ? "auto" : "smooth" });
+    if (still) return;
+    const row = sent.querySelector(".tg-m");
+    row.replaceChildren();
+    for (const [i, ch] of [...code].entries()) {
+      if (i) row.append(el("u"));
+      await keyChar(ch, (c) => row.append(el(c === "." ? "i" : "b")));
+    }
   };
 
   const drawKeys = () => {
@@ -158,11 +258,12 @@ export const initContact = () => {
       b.type = "button";
       b.append(el("b", null, "↺"), left > 0 ? "Send another, " + left + " stamps left" : "Every stamp found. Send another anyway");
       b.addEventListener("click", () => {
+        run++;
         at = "start";
         log.replaceChildren();
         log.scrollTop = 0;
         count = 0;
-        cable("start");
+        current = cable("start");
         drawStamps();
         drawKeys();
       });
@@ -170,21 +271,31 @@ export const initContact = () => {
     }
   };
 
-  const go = (label, next, code) => {
-    const sent = reply(label, code);
+  // A reply sent while a cable is still coming in finishes that cable first.
+  const go = async (label, next, code) => {
+    rushing = true;
+    await current;
+    rushing = false;
     at = next;
     const fresh = seen.has(next) ? null : next;
     seen.add(next);
-    cable(next);
     drawStamps(fresh);
     drawKeys();
     const first = keys.querySelector("button");
     if (first) first.focus({ preventScroll: true });
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    log.scrollTo({ top: sent.offsetTop - 12, behavior: still ? "auto" : "smooth" });
+    const my = run;
+    current = reply(label, code).then(() => (my === run ? cable(next) : null));
   };
 
-  cable("start");
   drawStamps();
   drawKeys();
+  // The first cable waits until the office is on screen.
+  if ("IntersectionObserver" in window && !still) {
+    const io = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      io.disconnect();
+      current = cable("start");
+    });
+    io.observe(root);
+  } else current = cable("start");
 };
