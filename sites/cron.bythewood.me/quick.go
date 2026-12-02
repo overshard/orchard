@@ -1030,7 +1030,7 @@ func (q *quickParser) category(marks map[string][][]int) string {
 		return "todo"
 	case len(marks["birthday"]) > 0:
 		return "birthday"
-	case len(marks["partner"]) > 0:
+	case q.partnerLeads(marks["partner"]):
 		return "partner"
 	}
 	for _, m := range marks["off"] {
@@ -1044,6 +1044,18 @@ func (q *quickParser) category(marks map[string][][]int) string {
 		}
 	}
 	return "event"
+}
+
+// partnerLeads is her name opening the phrase as the one working, so "partner's
+// dad over sunday" is an ordinary event and not one of her shifts.
+func (q *quickParser) partnerLeads(marks [][]int) bool {
+	for _, m := range marks {
+		rest := string(q.mask[m[1]:])
+		if q.leads(m[0]) && !strings.HasPrefix(rest, "'") && !strings.HasPrefix(rest, "’") {
+			return true
+		}
+	}
+	return false
 }
 
 func (q *quickParser) result() Parsed {
