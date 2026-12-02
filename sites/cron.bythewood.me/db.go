@@ -350,16 +350,9 @@ func (s *Store) Update(j Job) error {
 	return err
 }
 
-// Reschedule sets a job's next run and how its last one went, whatever was
-// changed since it was read. The scheduler uses rescheduleIf instead.
-func (s *Store) Reschedule(id int64, next time.Time, failures int, ran time.Time, errText string) error {
-	_, err := s.db.Exec(`UPDATE jobs SET next_run=?, failures=?, last_run=?, last_err=? WHERE id=?`,
-		unix(next), failures, unix(ran), errText, id)
-	return err
-}
-
-// rescheduleIf is Reschedule for a job still as it was when read, so an edit
-// made while it ran is never written over.
+// rescheduleIf sets a job's next run and how its last one went, only while the
+// job is still as it was when read, so an edit made while it ran is never
+// written over.
 func (s *Store) rescheduleIf(j Job, next time.Time, failures int, ran time.Time, errText string) error {
 	_, err := s.db.Exec(`UPDATE jobs SET next_run=?, failures=?, last_run=?, last_err=? WHERE id=? AND updated_at=?`,
 		unix(next), failures, unix(ran), errText, j.ID, unix(j.Updated))

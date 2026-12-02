@@ -16,7 +16,11 @@ func TestSuiteStateFlagsAFailingJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.store.Reschedule(id, next, 1, time.Now(), "llm: timeout"); err != nil {
+	j, err := s.store.Job(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.rescheduleIf(j, next, 1, time.Now(), "llm: timeout"); err != nil {
 		t.Fatal(err)
 	}
 	st := s.suiteState(httptest.NewRequest("GET", "/suite/state", nil))
