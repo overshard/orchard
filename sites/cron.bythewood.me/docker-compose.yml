@@ -16,6 +16,7 @@ services:
       CRON_DB: /data/cron.db
       NTFY_TOKEN: ${NTFY_TOKEN:-}
       LLM_KEY: ${LLM_KEY:-}
+      CRON_PARTNER_WORDS: ${CRON_PARTNER_WORDS:-}
     volumes:
       - data:/data
     # Equal to the memory limit, so a container at its cap is killed and not swapped.

@@ -75,7 +75,7 @@ func (s *site) setEnabled(on bool) http.HandlerFunc {
 		if on {
 			did = "resumed"
 		}
-		http.Redirect(w, r, "/?"+did+"="+strconv.FormatInt(j.ID, 10), http.StatusSeeOther)
+		http.Redirect(w, r, "/jobs?"+did+"="+strconv.FormatInt(j.ID, 10), http.StatusSeeOther)
 	}
 }
 
@@ -92,5 +92,5 @@ func (s *site) jobBulk(w http.ResponseWriter, r *http.Request) {
 		}
 		_, _ = s.save(j, Input{Enabled: &on})
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/jobs", http.StatusSeeOther)
 }
