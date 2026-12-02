@@ -57,7 +57,7 @@
   </div>
   <a class="o-tile" href="/runs?result=quiet">
     <small>median took</small>
-    <b>{{printf "%.1f" .Act.TookWeek}}s</b>
+    <b>{{if .Act.TookWeek}}{{printf "%.1f" .Act.TookWeek}}s{{else}}-{{end}}</b>
     <span class="o-delta">checks only, 7d</span>
     {{sparkT "flat" .Act.Took .Act.Labels}}
   </a>

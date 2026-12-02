@@ -44,7 +44,7 @@
       {{range .Keys}}
         <tr>
           <td>{{.Name}}</td>
-          <td><span class="o-chip{{if eq .Scope "all"}} brass{{end}}">{{.Scope}}</span></td>
+          <td><span class="o-chip{{if eq .Scope "all"}} warn{{end}}">{{.Scope}}</span></td>
           <td class="n o-muted">{{.Prefix}}&hellip;</td>
           <td class="n o-muted">{{ago .Created}}</td>
           <td class="n o-muted">{{ago .Used}}</td>
@@ -61,7 +61,7 @@
 </div>
 
 <section class="o-panel imp" data-import>
-  <div class="o-ph2"><h2>Import</h2><span class="o-lab">.ics</span></div>
+  <div class="o-ph2"><h2>Import</h2><span class="o-lab raw">.ics</span></div>
   <p class="o-muted" style="margin:0 0 10px">Export a calendar as .ics and bring it in here. It's read first and nothing is saved until you confirm, entries already here are matched by their uid and updated, and the whole import undoes as one under recent changes.</p>
   <form method="post" action="/import" enctype="multipart/form-data" class="o-form" data-import-form>
     <label class="o-field">
@@ -74,7 +74,7 @@
     </label>
     <input type="hidden" name="dry_run" value="1">
     <input type="hidden" name="retag" value="">
-    <div class="o-formbar full"><button type="submit" class="o-btn o-btn-p o-btn-sm">Read it</button><span class="o-muted small">Without scripting this shows the report as JSON.</span></div>
+    <div class="o-formbar full"><button type="submit" class="o-btn o-btn-p o-btn-sm">Read it</button></div>
   </form>
   <div class="impout" data-import-out aria-live="polite" hidden></div>
 </section>
