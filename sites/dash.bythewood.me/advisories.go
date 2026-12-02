@@ -476,8 +476,8 @@ func parseTracker(page, pkg string) trackerFix {
 
 var trackerCache = struct {
 	sync.Mutex
-	m map[string]steamLookup[trackerFix]
-}{m: map[string]steamLookup[trackerFix]{}}
+	m map[string]trackerFix
+}{m: map[string]trackerFix{}}
 
 // debianStatus fills in a row from the tracker, which is public, and returns
 // the host's own verdict, which isn't. A tracker page changes when a DSA lands,
@@ -489,12 +489,12 @@ func debianStatus(ctx context.Context, g *Guard, r *Advisory, pkg string, host h
 	if err == nil {
 		f = parseTracker(page, pkg)
 		trackerCache.Lock()
-		trackerCache.m[key] = steamLookup[trackerFix]{at: time.Now(), v: f}
+		trackerCache.m[key] = f
 		trackerCache.Unlock()
 	} else {
 		pollFailed(ctx, "debian tracker", "security", err)
 		trackerCache.Lock()
-		f = trackerCache.m[key].v
+		f = trackerCache.m[key]
 		trackerCache.Unlock()
 	}
 
