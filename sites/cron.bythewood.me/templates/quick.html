@@ -1,0 +1,44 @@
+{{template "head" .}}
+{{$p := .Preview}}
+<div class="o-ph">
+  <div>
+    <span class="o-lab">cron &middot; quick add</span>
+    <h1>{{if $p.OK}}Add <em>{{$p.Title}}</em>?{{else}}Not sure what that is <em class="bad">yet</em>.{{end}}</h1>
+    <p>{{if $p.OK}}This is what it read. Add it, or go back and say it another way.{{else}}{{$p.Error}}.{{end}}</p>
+  </div>
+</div>
+
+<section class="o-panel flush qp">
+  <div class="mir">{{range $p.Segs}}{{if .Kind}}<span class="tk {{.Kind}}" data-tip="{{.Kind}}">{{.Text}}</span>{{else}}{{.Text}}{{end}}{{end}}</div>
+  {{if $p.OK}}
+  <div class="pv">
+    <div><small>title</small>{{$p.Title}}</div>
+    <div><small>category</small><span class="sw2 c-{{$p.Category}}"></span>{{$p.Label}}</div>
+    <div><small>when</small>{{$p.When}}</div>
+    <div><small>repeats</small>{{$p.Repeat}}</div>
+    <div><small>alerts</small>{{$p.Alerts}}</div>
+  </div>
+  {{if $p.Next}}<div class="nx"><small>next</small>{{range $p.Next}}<span>{{.}}</span>{{end}}</div>{{end}}
+  {{end}}
+  {{if $p.Problems}}<div class="pr">{{range $p.Problems}}<span>{{.}}</span>{{end}}</div>{{end}}
+</section>
+
+<div class="o-formbar qbar">
+  <a class="o-btn o-btn-sm" href="{{.Back}}">Back</a>
+  {{if $p.OK}}
+  <form method="post" action="/events/quick">
+    <input type="hidden" name="q" value="{{.Q}}">
+    <input type="hidden" name="back" value="{{.Back}}">
+    <input type="hidden" name="confirm" value="1">
+    <button type="submit" class="o-btn o-btn-p o-btn-sm">Add it</button>
+  </form>
+  {{end}}
+</div>
+
+<form class="qa" method="post" action="/events/quick">
+  <span class="k" aria-hidden="true">+</span>
+  <input type="text" name="q" value="{{.Q}}" aria-label="Say it another way" autocomplete="off" spellcheck="false" required maxlength="300">
+  <input type="hidden" name="back" value="{{.Back}}">
+  <button class="o-btn o-btn-sm" type="submit">Read it again</button>
+</form>
+{{template "foot" .}}

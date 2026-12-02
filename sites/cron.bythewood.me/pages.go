@@ -33,6 +33,9 @@ func (s *site) loadTemplates() error {
 		"clip":     clip,
 		"ms":       ms,
 		"short":    s.short,
+		"calDay":   calDay,
+		"catLabel": catLabel,
+		"calPair":  func(e calEntry, back string) map[string]any { return map[string]any{"E": e, "Back": back} },
 		"minuteOf": func(t time.Time) int { t = t.In(s.loc); return t.Hour()*60 + t.Minute() },
 		"jobListed": func(jobs []Job, id int64) bool {
 			return slices.ContainsFunc(jobs, func(j Job) bool { return j.ID == id })
@@ -196,7 +199,7 @@ func comma(n int) string {
 
 func (s *site) root(w http.ResponseWriter, r *http.Request) {
 	if s.auth.Authenticated(r) {
-		s.home(w, r)
+		s.calendarHome(w, r)
 		return
 	}
 	s.render(w, 200, "landing.html", map[string]any{
@@ -205,21 +208,21 @@ func (s *site) root(w http.ResponseWriter, r *http.Request) {
 			Right: []suite.Seg{{Text: "sign in at auth.bythewood.me"}}},
 		"Ways": suite.Ways{
 			Host:     "cron.bythewood.me",
-			APITitle: "A small JSON API", APIText: "Add, change, run and remove jobs with a key from the Keys page, one key per caller.",
+			APITitle: "A small JSON API", APIText: "Add, change and undo events or jobs with a key from the Keys page, one key per caller and scoped to what it needs.",
 			API: `<span class="a">curl</span> -H <span class="g">"Authorization: Bearer cron-…"</span> \
-  cron.bythewood.me/api/jobs -d <span class="w">'{"name":…, "cron":…}'</span>`,
-			AgentTitle: "Ask in plain words", AgentText: "Give an agent its own key and it sets reminders mid conversation and says back the Eastern time it stored.",
+  cron.bythewood.me/api/events -d <span class="w">'{"title":…, "start_date":…}'</span>`,
+			AgentTitle: "Ask in plain words", AgentText: "Give an agent its own key and it adds events mid conversation and says back the dates it stored.",
 			Agent: `<span class="c">&gt;</span> <span class="w">remind me Saturday at 8am to water the plants</span>
-<span class="g">set for Sat Nov 21 8:00am Eastern</span>`,
+<span class="g">added for Sat Dec 5 8:00am Eastern</span>`,
 			RunText: "subscribe your phone to the topic.",
 		},
-		"Footer": suite.Footer{Tool: "cron", About: "Holds my reminders and scheduled checks and pushes them to my phone, with a snooze on every one.",
+		"Footer": suite.Footer{Tool: "cron", About: "Holds my calendar and scheduled checks and pushes them to my phone, with a snooze on every one.",
 			Source: sourceURL, Author: author, Year: time.Now().Year(), Pages: []suite.Tab{{Name: "Home", Href: "/"}}},
 	})
 }
 
 func (s *site) home(w http.ResponseWriter, r *http.Request) {
-	jobs, err := s.store.Jobs()
+	jobs, err := s.liveJobs()
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -288,7 +291,7 @@ func (s *site) runsPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), 500)
 		return
 	}
-	jobs, _ := s.store.Jobs()
+	jobs, _ := s.liveJobs()
 	jobName := ""
 	for _, j := range jobs {
 		if j.ID == f.Job {
@@ -359,16 +362,12 @@ func (s *site) jobForm(w http.ResponseWriter, code int, j Job, errText string, w
 	}
 	title := "New job"
 	if j.ID > 0 {
-		title = j.Name
+		title = "Job"
 	}
-	jobs, _ := s.store.Jobs()
-	on := "jobs"
-	if j.ID == 0 {
-		on = "new"
-	}
+	jobs, _ := s.liveJobs()
 	s.render(w, code, "job.html", map[string]any{
 		"Title": title, "Job": j, "Runs": runs, "Error": errText, "Priorities": priorities, "Upcoming": s.upcoming(j, 8),
-		"Repeat": j.Cron != "", "Kind": j.Kind, "Suite": s.chrome(on, jobs), "Ticks": ticks,
+		"Repeat": j.Cron != "", "Kind": j.Kind, "Suite": s.chrome("jobs", jobs), "Ticks": ticks,
 		"Snoozed": snoozes(jobs)[j.ID], "When": strings.Join(when, ""), "Examples": examples, "Now": time.Now().In(s.loc),
 	})
 }
@@ -415,7 +414,7 @@ func (s *site) jobCreate(w http.ResponseWriter, r *http.Request) {
 		s.jobForm(w, 400, j, err.Error(), r.FormValue("when"))
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/jobs", http.StatusSeeOther)
 }
 
 func (s *site) jobSave(w http.ResponseWriter, r *http.Request) {
@@ -427,7 +426,7 @@ func (s *site) jobSave(w http.ResponseWriter, r *http.Request) {
 		s.jobForm(w, 400, j, err.Error(), r.FormValue("when"))
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/jobs", http.StatusSeeOther)
 }
 
 func (s *site) jobRunNow(w http.ResponseWriter, r *http.Request) {
@@ -447,14 +446,14 @@ func (s *site) jobToggle(w http.ResponseWriter, r *http.Request) {
 		s.jobForm(w, 400, j, err.Error())
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	http.Redirect(w, r, "/jobs", http.StatusSeeOther)
 }
 
 func (s *site) jobDelete(w http.ResponseWriter, r *http.Request) {
 	if j, ok := s.pathJob(w, r); ok {
 		_ = s.store.Delete(j.ID)
 		s.sched.Wake()
-		http.Redirect(w, r, "/", http.StatusSeeOther)
+		http.Redirect(w, r, "/jobs", http.StatusSeeOther)
 	}
 }
 
@@ -473,13 +472,18 @@ func (s *site) keysPage(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: newKeyCookie, Path: "/keys", Secure: true, HttpOnly: true,
 			SameSite: http.SameSiteStrictMode, MaxAge: -1})
 	}
-	jobs, _ := s.store.Jobs()
+	jobs, _ := s.liveJobs()
 	head := template.HTML(template.HTMLEscapeString(spellNumber(len(keys))) + map[bool]string{true: " key", false: " keys"}[len(keys) == 1] + ", <em>one per caller</em>.")
-	s.render(w, 200, "keys.html", map[string]any{"Title": "Keys", "Keys": keys, "Fresh": fresh, "Headline": head, "Suite": s.chrome("keys", jobs)})
+	s.render(w, 200, "keys.html", map[string]any{"Title": "Keys & import", "Keys": keys, "Fresh": fresh, "Headline": head,
+		"Scopes": KeyScopes, "Suite": s.chrome("keys", jobs)})
 }
 
 func (s *site) keyCreate(w http.ResponseWriter, r *http.Request) {
-	secret, err := s.store.NewKey(r.FormValue("name"))
+	name, scope := strings.TrimSpace(r.FormValue("name")), r.FormValue("scope")
+	if scope != "" {
+		name += ":" + scope
+	}
+	secret, err := s.store.NewKey(name)
 	if err != nil {
 		http.Error(w, err.Error(), 400)
 		return

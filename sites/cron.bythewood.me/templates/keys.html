@@ -2,9 +2,9 @@
 
 <div class="o-ph">
   <div>
-    <span class="o-lab">cron &middot; keys</span>
+    <span class="o-lab">cron &middot; keys &amp; import</span>
     <h1>{{.Headline}}</h1>
-    <p>A key lets a script or an agent add, change and run jobs over the API.</p>
+    <p>A key lets a script or an agent reach the API, the jobs, the calendar or both. Import below brings in an .ics file from another calendar.</p>
   </div>
 </div>
 
@@ -24,6 +24,12 @@
         <span>What will use it</span>
         <input type="text" name="name" placeholder="claude" required maxlength="60" autocomplete="off">
       </label>
+      <label class="o-field">
+        <span>What it can reach</span>
+        <select name="scope">
+          {{range .Scopes}}<option value="{{.}}" {{if eq . "calendar"}}selected{{end}}>{{if eq . "all"}}jobs and the calendar{{else}}{{.}} only{{end}}</option>{{end}}
+        </select>
+      </label>
       <div class="o-formbar"><button type="submit" class="o-btn o-btn-p o-btn-sm">Make key</button></div>
     </form>
   </section>
@@ -33,11 +39,12 @@
     {{if .Keys}}
     <div class="o-scroll">
     <table class="o-tbl">
-      <thead><tr><th>Name</th><th>Key</th><th>Made</th><th>Last used</th><th></th></tr></thead>
+      <thead><tr><th>Name</th><th>Reaches</th><th>Key</th><th>Made</th><th>Last used</th><th></th></tr></thead>
       <tbody>
       {{range .Keys}}
         <tr>
           <td>{{.Name}}</td>
+          <td><span class="o-chip{{if eq .Scope "all"}} brass{{end}}">{{.Scope}}</span></td>
           <td class="n o-muted">{{.Prefix}}&hellip;</td>
           <td class="n o-muted">{{ago .Created}}</td>
           <td class="n o-muted">{{ago .Used}}</td>
@@ -53,11 +60,32 @@
   </section>
 </div>
 
+<section class="o-panel imp" data-import>
+  <div class="o-ph2"><h2>Import</h2><span class="o-lab">.ics</span></div>
+  <p class="o-muted" style="margin:0 0 10px">Export a calendar as .ics and bring it in here. It's read first and nothing is saved until you confirm, entries already here are matched by their uid and updated, and the whole import undoes as one under recent changes.</p>
+  <form method="post" action="/import" enctype="multipart/form-data" class="o-form" data-import-form>
+    <label class="o-field">
+      <span>The file</span>
+      <input type="file" name="ics" accept=".ics,text/calendar" required>
+    </label>
+    <label class="o-field">
+      <span>From <span class="hint">leave empty for everything, repeating ones are always kept</span></span>
+      <input type="date" name="from">
+    </label>
+    <input type="hidden" name="dry_run" value="1">
+    <input type="hidden" name="retag" value="">
+    <div class="o-formbar full"><button type="submit" class="o-btn o-btn-p o-btn-sm">Read it</button><span class="o-muted small">Without scripting this shows the report as JSON.</span></div>
+  </form>
+  <div class="impout" data-import-out aria-live="polite" hidden></div>
+</section>
+
 <section class="o-panel">
   <div class="o-ph2"><h2>Using it</h2><span class="o-lab">API</span></div>
-  <p class="o-muted" style="margin:0 0 10px">Send the key as a bearer token to <code>/api/jobs</code>. A job is a name, a kind of <code>notify</code>, <code>prompt</code> or <code>quote</code>, an <code>at</code> or a <code>cron</code>, and a message. A time with no offset is Eastern.</p>
-  <pre class="o-code"><span class="a">curl</span> -H <span class="g">"Authorization: Bearer $CRON_KEY"</span> https://cron.bythewood.me/api/jobs \
-  -d <span class="w">'{"name": "Recycling", "cron": "0 19 * * 2", "message": "Take the recycling out"}'</span></pre>
+  <p class="o-muted" style="margin:0 0 10px">Send the key as a bearer token. Events are under <code>/api/events</code> and need a calendar or all key, and <code>/api/events/parse</code> reads plain words the way the quick add box does. Jobs are under <code>/api/jobs</code> and need a jobs or all key, a name, a kind of <code>notify</code>, <code>prompt</code> or <code>quote</code>, an <code>at</code> or a <code>cron</code>, and a message. A time with no offset is Eastern.</p>
+  <pre class="o-code"><span class="a">curl</span> -H <span class="g">"Authorization: Bearer $CRON_KEY"</span> https://cron.bythewood.me/api/events \
+  -d <span class="w">'{"title": "Dentist", "start_date": "2026-12-10", "start_time": "14:30"}'</span>
+<span class="a">curl</span> -H <span class="g">"Authorization: Bearer $CRON_KEY"</span> https://cron.bythewood.me/api/jobs \
+  -d <span class="w">'{"name": "Price check", "kind": "prompt", "cron": "0 9 * * 1", "message": "Is the monitor under $600?"}'</span></pre>
 </section>
 
 {{template "foot" .}}

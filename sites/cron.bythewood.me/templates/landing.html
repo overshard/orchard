@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 {{template "suite-head"}}
-<title>cron &middot; reminders and checks that reach your phone</title>
-<meta name="description" content="Reminders and scheduled checks, pushed to your phone through your own ntfy, with a snooze on every one.">
+<title>cron &middot; a calendar that reaches your phone</title>
+<meta name="description" content="A calendar of events, todos and birthdays with alerts, plus scheduled checks, pushed to your phone through your own ntfy with a snooze on every one.">
 <script src="https://analytics.bythewood.me/static/collector.js" data-collector-id="035ab01b-5324-4b9e-96a5-b441d9b443f5" async></script>
 </head>
 <body class="o-body">
@@ -14,31 +14,31 @@
   <section class="o-wrap o-hero">
     <div>
       <span class="o-lab">cron &middot; ntfy &middot; self-hosted</span>
-      <h1>Reminders and checks that <em>reach your phone</em>.</h1>
-      <p class="o-lede">A job is a time or a cron line in Eastern and something to send. Reminders push fixed text. Checks ask a model to look something up and only push when the answer matters. Every push has a snooze button.</p>
+      <h1>A calendar that <em>reaches your phone</em>.</h1>
+      <p class="o-lede">Events, todos, birthdays and time off on a month, each with its own alerts that reach your phone over ntfy. Type one in plain words and it shows what it read before it saves. Checks ask a model to look something up on a schedule and only push when the answer matters, and every push has a snooze button.</p>
       <div class="o-ctas">
         <a class="o-btn o-btn-p" href="/login">Access dashboard &rarr;</a>
         <a class="o-btn" href="{{.Source}}" target="_blank" rel="noopener">Source</a>
       </div>
     </div>
-    <div class="o-win" aria-label="A staged picture of the jobs page">
+    <div class="o-win" aria-label="A staged picture of the calendar">
       <div class="o-win-bar"><i></i><i></i><i></i><span class="u">cron.bythewood.me</span><span class="o-staged">STAGED</span></div>
       <div class="o-win-body">
-        <span class="o-lab">jobs</span>
-        <div class="t" data-co>Four jobs, <em class="bad">one check failing</em>.</div>
+        <span class="o-lab">calendar</span>
+        <div class="t" data-co>December, <em class="bad">one todo overdue</em>.</div>
         <div>
-          <div class="o-rw" data-co><span class="o-dot bad"></span><span class="n">Price check, 27in monitor</span><span class="o-chip brass">check</span><span class="m">tomorrow 8:00am</span></div>
-          <div class="o-rw"><span class="o-dot"></span><span class="n">Take the recycling out</span><span class="o-chip">reminder</span><span class="m">Tue 7:00pm</span></div>
-          <div class="o-rw"><span class="o-dot"></span><span class="n">Renew the domain</span><span class="o-chip">reminder</span><span class="m">Mar 2 9:00am</span></div>
+          <div class="o-rw" data-co><span class="o-dot bad"></span><span class="n">Renew the domain</span><span class="o-chip">todo</span><span class="m">from Mon Nov 30</span></div>
+          <div class="o-rw"><span class="o-dot"></span><span class="n">Dentist</span><span class="o-chip">event</span><span class="m">Thu 2:30p</span></div>
+          <div class="o-rw"><span class="o-dot"></span><span class="n">Office closed</span><span class="o-chip">off</span><span class="m">Dec 24 to Jan 1</span></div>
           <div class="o-rw"><span class="o-dot"></span><span class="n">Go release notes</span><span class="o-chip brass">check</span><span class="m">Mon 9:00am</span></div>
         </div>
-        <div class="o-push" data-co><div class="h"><span>ntfy &middot; reminders</span><span>Tue 7:00pm</span></div><b>Take the recycling out</b><div class="acts"><span>Snooze 1h</span></div></div>
+        <div class="o-push" data-co><div class="h"><span>ntfy &middot; reminders</span><span>Thu 1:30pm</span></div><b>Dentist</b><div class="acts"><span>Snooze 1h</span></div></div>
       </div>
     </div>
   </section>
   <div class="o-wrap o-legend">
-    <div><span class="o-pin">1</span><span>The title counts what needs you, so a failed check is the first thing you see.</span></div>
-    <div><span class="o-pin">2</span><span>A check that errors says why, and pushes "Check failed" so silence never means it broke.</span></div>
+    <div><span class="o-pin">1</span><span>The title says what needs you, so an overdue todo is the first thing you see.</span></div>
+    <div><span class="o-pin">2</span><span>A todo left undone stays overdue on today until it's ticked or moved.</span></div>
     <div><span class="o-pin">3</span><span>Every push carries Snooze 1h, and it works from the lock screen.</span></div>
   </div>
   <div class="o-ov"></div>
@@ -67,16 +67,17 @@
   </div>
   <div class="o-frow flip">
     <div class="o-ftxt">
-      <span class="o-lab">times</span>
-      <h3>Plain times, checked before saving</h3>
-      <p>Pick a time or type a cron line, read on the Eastern clock so a 9am job stays at 9am across the clock change. The form shows the next times it fires before you save.</p>
+      <span class="o-lab">quick add</span>
+      <h3>Say it the way you'd say it</h3>
+      <p>Type a line like you'd text it and the box marks the date, the time, the repeat and the alerts it found, then shows the next few dates before anything is saved. Every change lands in a list with an undo beside it.</p>
+      <ul><li>Repeats every other week, on the last Friday, or until a date</li><li>Skip one day of a repeat or move only that one</li></ul>
     </div>
     <div class="o-crop">
       <span class="o-staged">STAGED</span>
       <div class="o-field">
-        <span>Cron line <span class="hint">Eastern</span></span>
-        <span class="o-in mono">0 19 * * 2</span>
-        <span class="hint mono">Fires Tue Nov 24 7:00pm, then Tue Dec 1 7:00pm, then Tue Dec 8 7:00pm</span>
+        <span>Quick add</span>
+        <span class="o-in">trash every tue 7p remind me 1 hour before</span>
+        <span class="hint mono">every week on Tue, 7p · 1 hour before · next Tue Dec 1, Tue Dec 8, Tue Dec 15</span>
       </div>
     </div>
   </div>
@@ -84,7 +85,7 @@
     <div class="o-ftxt">
       <span class="o-lab">snooze</span>
       <h3>One button on the push</h3>
-      <p>Every notification can send itself again in an hour, straight from the lock screen, and a one off reminder removes itself once it lands.</p>
+      <p>Every notification can send itself again in an hour, straight from the lock screen, and an event can carry as many alerts as it needs, a week before and the morning of.</p>
     </div>
     <div class="o-crop">
       <span class="o-staged">STAGED</span>

@@ -17,7 +17,8 @@ func (s *site) suiteState(r *http.Request) suite.State {
 	sortForAttention(jobs)
 	base := "https://cron.bythewood.me"
 	st := suite.State{Tool: "cron", Level: "ok", Items: []suite.Item{
-		{Kind: "page", Name: "jobs", Href: base + "/", Note: "every reminder and check"},
+		{Kind: "page", Name: "calendar", Href: base + "/", Note: "the month, events, todos and shifts"},
+		{Kind: "page", Name: "jobs", Href: base + "/jobs", Note: "checks and quotes"},
 		{Kind: "page", Name: "runs", Href: base + "/runs", Note: "every run, newest first"},
 		{Kind: "page", Name: "new reminder", Href: base + "/jobs/new", Note: "push fixed text at a time"},
 		{Kind: "page", Name: "new check", Href: base + "/jobs/new?kind=prompt", Note: "the model looks something up"},

@@ -1,42 +1,89 @@
 {{template "head" .}}
-{{$m := .Month}}
+{{if .Flash}}<span hidden data-toast="{{.Flash}}" data-kind="{{.FlashKind}}"></span>{{end}}
 <div class="o-ph">
   <div>
     <span class="o-lab">cron &middot; calendar</span>
-    <h1>{{$m.Start.Format "January 2006"}}, <em>{{plural $m.Fires "fire" "fires"}}</em>.</h1>
-    <div class="o-pm"><span>days<b>{{$m.Days}}</b></span><span>fires<b>{{$m.Fires}}</b></span><span>tz<b>Eastern</b></span></div>
+    <h1>{{.Headline}}</h1>
+    <div class="o-pm"><span>events<b>{{.Events}}</b></span><span>todos open<b>{{.Open}}</b></span><span>time off this year<b>{{plural .OffDays "day" "days"}}</b></span><span>tz<b>Eastern</b></span></div>
   </div>
   <div class="o-acts">
-    <a class="o-btn o-btn-sm" href="/calendar?m={{$m.Prev.Format "2006-01"}}">&larr; {{$m.Prev.Format "Jan"}}</a>
-    {{if not .ThisMonth}}<a class="o-btn o-btn-sm" href="/calendar">Today</a>{{end}}
-    <a class="o-btn o-btn-sm" href="/calendar?m={{$m.Next.Format "2006-01"}}">{{$m.Next.Format "Jan"}} &rarr;</a>
+    <a class="o-btn o-btn-sm" href="{{.PrevHref}}" aria-label="Previous month">&larr; {{slice .Prev.Month.String 0 3}}</a>
+    <a class="o-btn o-btn-sm" href="{{.TodayHref}}">Today</a>
+    <a class="o-btn o-btn-sm" href="{{.NextHref}}" aria-label="Next month">{{slice .Next.Month.String 0 3}} &rarr;</a>
+    <a class="o-btn o-btn-p o-btn-sm" href="{{.NewHref}}" data-act="new event">New event</a>
   </div>
 </div>
 
-<section class="o-panel">
-  <div class="mo">
-    {{range $i, $d := index $m.Weeks 0}}<div class="dow">{{$d.Day.Format "Mon"}}</div>{{end}}
-    {{range $m.Weeks}}{{range .}}
-    <div class="{{if not .In}}out{{end}}{{if .Today}} today{{end}}{{if .Past}} past{{end}}">
-      {{if .In}}
-      <b class="d">{{.Day.Day}}</b>
-      {{range .Items}}
-      <a class="card{{if .Once}} once{{end}}" href="/jobs/{{.JobID}}" data-tip="{{.Name}} &middot; {{short .At}}{{if gt .Count 1}} &times;{{.Count}}{{end}}{{if .Snooze}} &middot; snoozed{{end}}"><span class="t">{{short .At}}</span><span class="n">{{.Name}}</span>{{if gt .Count 1}}<span class="o-muted c">&times;{{.Count}}</span>{{end}}</a>
-      {{end}}
-      {{end}}
+<form class="qa" method="post" action="/events/quick" data-quick>
+  <span class="k" aria-hidden="true">+</span>
+  <input type="text" name="q" aria-label="Quick add" placeholder="Add anything, like dentist thu 2:30p, off dec 24 to jan 1, or todo call the bank friday" autocomplete="off" spellcheck="false" required maxlength="300">
+  <input type="hidden" name="back" value="{{.Back}}">
+  <input type="hidden" name="confirm" value="">
+  <button class="o-btn o-btn-p o-btn-sm" type="submit">Add</button>
+</form>
+<div class="qp" data-quick-out aria-live="polite" hidden></div>
+<div class="qex" data-quick-ex hidden><span>try</span>{{range .Examples}}<button type="button">{{.}}</button>{{end}}</div>
+
+<nav class="flt" aria-label="Show on the calendar">
+  {{range .Chips}}<a class="fc c-{{.ID}}{{if not .On}} off{{end}}" href="{{.Href}}" data-hide="{{.Hide}}" role="button" aria-pressed="{{.On}}"><span class="sw" aria-hidden="true"></span><span class="lb">{{.Label}}</span></a>{{end}}
+</nav>
+
+<div class="calband">
+  <section class="mo2" aria-label="The month">
+    <div class="dows" aria-hidden="true"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
+    {{range .Weeks}}
+    <div class="mw l{{.Lanes}}">
+      {{range .Cells}}<a class="mc{{if not .In}} out{{end}}{{if .Today}} today{{end}}{{if .Past}} past{{end}}{{if .Sel}} sel{{end}}" href="{{.Href}}" style="grid-column: {{.Col}}" aria-label="{{.Label}}"{{if .Sel}} aria-current="date"{{end}}><span class="dn">{{.Number}}</span></a>{{end}}
+      {{range .Bars}}<span class="bar c-{{.Cat}}{{if .ClipL}} cl{{end}}{{if .ClipR}} cr{{end}}" style="grid-column: {{.A}} / {{.B}}; grid-row: {{.Row}}" aria-hidden="true"><span class="m">{{.Mark}}</span>{{if .Time}}<span class="t">{{.Time}}</span>{{end}}<span class="n">{{.Title}}</span></span>{{end}}
+      {{range .Cells}}<div class="mi{{if .Past}} past{{end}}" style="grid-column: {{.Col}}" aria-hidden="true">
+        {{- range .Items}}{{if .Overdue}}<span class="it od">{{.Overdue}} overdue</span>{{else}}<span class="it c-{{.Cat}}{{if .Todo}} todo{{end}}{{if .Done}} done{{end}}{{if .Job}} job{{end}}{{if .Morning}} morn{{end}}{{if and (not .Timed) (not .Todo) (not .Morning)}} allday{{end}}"><i class="g"></i>{{if .Time}}<span class="t">{{.Time}}</span>{{end}}<span class="n">{{.Title}}</span></span>{{end}}{{end -}}
+        {{if .More}}<span class="more">+{{.More}} more</span>{{end -}}
+      </div>{{end}}
     </div>
-    {{end}}{{end}}
-  </div>
-  <div class="molist">
-    {{range $m.List}}
-    <div {{if .Today}}class="today"{{end}}>
-      <h4>{{.Day.Format "Mon Jan 2"}}{{if .Today}} &middot; today{{end}}</h4>
-      {{range .Items}}<a class="card" href="/jobs/{{.JobID}}"><span class="t">{{short .At}}</span><span class="n">{{.Name}}</span>{{if gt .Count 1}}<span class="o-muted">&times;{{.Count}}</span>{{end}}{{if .Snooze}}<span class="o-chip warn">snoozed</span>{{end}}{{if eq .Kind "prompt"}}<span class="o-chip {{if .Failing}}bad{{end}}">check</span>{{end}}</a>{{end}}
-    </div>
-    {{else}}
-    {{template "suite-empty" (nothing "calendar" "Nothing this month." "Add a reminder or a check and the days it fires show up here." "/jobs/new" "New reminder")}}
     {{end}}
-  </div>
-  <p class="o-hint">Repeating jobs show on every day their schedule matches, past days too. Paused jobs are left off.</p>
-</section>
+  </section>
+
+  <aside class="calside">
+    <section class="o-panel flush day" id="day">
+      <div class="o-ph2"><h2>{{.DayName}}{{if .IsToday}} &middot; today{{end}}</h2><span class="o-pm"><span>{{plural (len .DayList) "item" "items"}}</span><span><a href="{{.NewHref}}">add to this day</a></span></span></div>
+      {{if .Overdue}}
+      <div class="grp warn">overdue &middot; {{len .Overdue}}</div>
+      {{range .Overdue}}
+      <div class="ev">
+        {{template "calcheck" (calPair . $.Back)}}
+        <div class="b"><a class="ti" href="{{.Href}}">{{.Title}}</a><div class="ds"><span>{{.When}}</span>{{if .Repeat}}<span>&#8635; {{.Repeat}}</span>{{end}}{{if .By}}<span class="src">added by {{.By}}</span>{{end}}</div></div>
+        <form method="post" action="/events/{{.EventID}}/move"><input type="hidden" name="orig" value="{{.Orig}}"><input type="hidden" name="to" value="{{$.Today}}"><input type="hidden" name="back" value="{{$.Back}}"><button type="submit" class="o-btn o-btn-sm">Move to today</button></form>
+      </div>
+      {{end}}
+      <div class="grp">on the day</div>
+      {{end}}
+      {{range .DayList}}
+      <div class="ev">
+        {{if .Todo}}{{template "calcheck" (calPair . $.Back)}}{{else}}<span class="tag c-{{.Cat}}">{{.Mark}}</span>{{end}}
+        <span class="w">{{.When}}</span>
+        <div class="b"><a class="ti{{if .Done}} done{{end}}" href="{{.Href}}">{{.Title}}</a><div class="ds">{{if .Repeat}}<span>&#8635; {{.Repeat}}</span>{{end}}<span>{{.Alerts}}</span>{{if .By}}<span class="src">added by {{.By}}</span>{{end}}</div></div>
+        {{if .Repeats}}<form method="post" action="/events/{{.EventID}}/skip"><input type="hidden" name="orig" value="{{.Orig}}"><input type="hidden" name="back" value="{{$.Back}}"><button type="submit" class="o-btn o-btn-sm">Skip this one</button></form>{{end}}
+      </div>
+      {{else}}
+      <p class="o-empty"><b>Nothing on this day.</b>Type in the box above, or ask Claude to add something.</p>
+      {{end}}
+      <p class="o-foot">pick a day to see it here &middot; hidden categories stay hidden</p>
+    </section>
+
+    <section class="o-panel flush">
+      <div class="o-ph2"><h2>Recent changes</h2><span class="o-pm"><span>newest first</span></span></div>
+      {{range .Changes}}
+      <div class="ev">
+        <span class="tag c-{{.Cat}}">{{.Mark}}</span>
+        <div class="b"><div class="ti">{{.Text}}</div><div class="ds"><span class="src" data-tip="{{eastern .At}}">{{.By}} &middot; {{.Ago}}</span></div></div>
+        <form method="post" action="/changes/{{.ID}}/undo"><input type="hidden" name="back" value="{{$.Back}}"><button type="submit" class="o-btn o-btn-sm">Undo</button></form>
+      </div>
+      {{else}}
+      <p class="o-empty"><b>No changes yet.</b>Each add, edit, skip or tick shows here with a way to undo it.</p>
+      {{end}}
+    </section>
+  </aside>
+</div>
 {{template "foot" .}}
+
+{{define "calcheck"}}<form method="post" action="/events/{{.E.EventID}}/done" class="ckf"><input type="hidden" name="orig" value="{{.E.Orig}}"><input type="hidden" name="done" value="{{if .E.Done}}0{{else}}1{{end}}"><input type="hidden" name="back" value="{{.Back}}"><button type="submit" class="ck{{if .E.Done}} on{{end}}" aria-pressed="{{.E.Done}}" aria-label="{{if .E.Done}}Not done yet{{else}}Done{{end}}: {{.E.Title}}"></button></form>{{end}}

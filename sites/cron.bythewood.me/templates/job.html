@@ -11,10 +11,11 @@
   {{if .Job.ID}}<div class="o-acts">
     <form method="post" action="/jobs/{{.Job.ID}}/run"><button type="submit" class="o-btn o-btn-sm">Run now</button></form>
     <a class="o-btn o-btn-sm" href="#try">Try it</a>
-    <form method="post" action="/jobs/{{.Job.ID}}/{{if .Job.Enabled}}pause{{else}}resume{{end}}"><button type="submit" class="o-btn o-btn-sm">{{if .Job.Enabled}}Pause{{else}}Resume{{end}}</button></form>
+    {{if not .Job.MigratedTo}}<form method="post" action="/jobs/{{.Job.ID}}/{{if .Job.Enabled}}pause{{else}}resume{{end}}"><button type="submit" class="o-btn o-btn-sm">{{if .Job.Enabled}}Pause{{else}}Resume{{end}}</button></form>{{end}}
   </div>{{end}}
 </div>
 
+{{if .Job.MigratedTo}}<div class="o-note brass" role="status"><span class="o-lab plain">on the calendar now</span>This reminder became <a href="/events/{{.Job.MigratedTo}}">an event</a> with its own alerts, so it stays paused here.</div>{{end}}
 {{if .Job.LastErr}}<div class="o-note bad"><span class="o-lab plain o-bad">last run failed</span>{{.Job.LastErr}}</div>{{end}}
 {{if .Error}}<div class="o-note bad" role="alert"><span class="o-lab plain o-bad">not saved</span>{{.Error}}</div>{{end}}
 
@@ -98,7 +99,7 @@
     </label>
 
     <div class="o-formbar full">
-      <label class="o-check"><input type="checkbox" name="enabled" {{if .Job.Enabled}}checked{{end}}> Enabled</label>
+      <label class="o-check"><input type="checkbox" name="enabled" {{if .Job.Enabled}}checked{{end}}{{if .Job.MigratedTo}} disabled{{end}}> Enabled</label>
       <span class="o-sp"></span>
       <a class="o-btn o-btn-sm" href="/">Cancel</a>
       <button type="submit" class="o-btn o-btn-p">{{if .Job.ID}}Save changes{{else}}Save job{{end}}</button>
