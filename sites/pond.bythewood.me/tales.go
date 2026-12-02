@@ -227,15 +227,9 @@ func gazetteFor(mood string, now time.Time) gazette {
 		Date: now.In(pondZone).Format("Monday, January 2, 2006"), Sky: skyWords[mood]}
 }
 
-// gazetteOf is the day's three headlines, the same in every pond, with a
-// weather mood's own headline first when it has one.
-func gazetteOf(mood, day string) []string {
-	out, _, _ := gazetteWithPhoto(mood, day)
-	return out
-}
-
-// gazetteWithPhoto also says which resident the lead's photo is of, and
-// whether the lead names it.
+// gazetteWithPhoto is the day's three headlines, the same in every pond, with a
+// weather mood's own headline first when it has one. It also says which
+// resident the lead's photo is of, and whether the lead names it.
 func gazetteWithPhoto(mood, day string) ([]string, int, bool) {
 	var out []string
 	photo, named := -1, false
