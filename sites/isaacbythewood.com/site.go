@@ -180,7 +180,7 @@ var sites = []Site{
 		Symbol:      "Cr",
 		Group:       "Tools",
 		Dir:         "cron.bythewood.me",
-		Description: "Reminders and scheduled checks, pushed to my phone over ntfy.",
+		Description: "My calendar, which replaced Google Calendar. Events, todos, birthdays and shifts on a month view, added in plain words, with alerts and scheduled checks pushed to my phone over ntfy.",
 		Tech:        []string{"Go", "SQLite"},
 		Visit:       "https://cron.bythewood.me",
 	},
