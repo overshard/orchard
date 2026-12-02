@@ -33,7 +33,7 @@ func TestSpendAlertsGoOutOnceEach(t *testing.T) {
 		t.Fatalf("a quiet Monday sent %+v", got)
 	}
 
-	s.store.LogSpend(1, 85_000_000)
+	s.store.logSpend(spendRow{KeyID: 1, Micros: 85_000_000})
 	got := s.spendAlerts(now)
 	if len(got) != 2 || !strings.Contains(got[0].Title, "85%") || got[1].Title != "llm is running hot" {
 		t.Fatalf("85 dollars by the 16th sent %+v", got)
@@ -41,7 +41,7 @@ func TestSpendAlertsGoOutOnceEach(t *testing.T) {
 	if again := s.spendAlerts(now.Add(time.Hour)); len(again) != 0 {
 		t.Errorf("the same alerts went out twice: %+v", again)
 	}
-	s.store.LogSpend(1, 20_000_000)
+	s.store.logSpend(spendRow{KeyID: 1, Micros: 20_000_000})
 	if over := s.spendAlerts(now.Add(2 * time.Hour)); len(over) != 1 || over[0].Priority != "urgent" {
 		t.Errorf("going over sent %+v", over)
 	}
@@ -49,7 +49,7 @@ func TestSpendAlertsGoOutOnceEach(t *testing.T) {
 
 func TestAHotFirstMorningIsNotAPaceAlarm(t *testing.T) {
 	s := &site{store: testStore(t), budget: 100}
-	s.store.LogSpend(1, 5_000_000)
+	s.store.logSpend(spendRow{KeyID: 1, Micros: 5_000_000})
 	if got := s.spendAlerts(time.Date(2026, 12, 1, 8, 0, 0, 0, budgetZone)); len(got) != 0 {
 		t.Errorf("sent %+v", got)
 	}

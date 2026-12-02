@@ -84,10 +84,6 @@ type spendRow struct {
 	OutTok int64
 }
 
-func (s *Store) LogSpend(keyID, micros int64) {
-	s.logSpend(spendRow{KeyID: keyID, Micros: micros})
-}
-
 func (s *Store) logSpend(r spendRow) {
 	if r.Micros <= 0 {
 		return

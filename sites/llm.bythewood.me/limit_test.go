@@ -24,7 +24,7 @@ func TestAHugeMaxTokensIsClamped(t *testing.T) {
 func TestACallOverTheBudgetIsRefused(t *testing.T) {
 	s, secret, sent := fakeClaude(t, "application/json")
 	s.budget = 100
-	s.store.LogSpend(1, 100_000_000)
+	s.store.logSpend(spendRow{KeyID: 1, Micros: 100_000_000})
 	rec := call(t, s, secret, `{"messages":[{"role":"user","content":"x"}]}`)
 	if rec.Code != 429 || !strings.Contains(rec.Body.String(), "insufficient_quota") {
 		t.Errorf("status %d body %s", rec.Code, rec.Body)
@@ -45,7 +45,7 @@ func TestACallOverTheBudgetIsRefused(t *testing.T) {
 func TestACallUnderTheBudgetGoesThrough(t *testing.T) {
 	s, secret, _ := fakeClaude(t, "application/json", okReply)
 	s.budget = 100
-	s.store.LogSpend(1, 99_000_000)
+	s.store.logSpend(spendRow{KeyID: 1, Micros: 99_000_000})
 	if rec := call(t, s, secret, `{"messages":[{"role":"user","content":"x"}]}`); rec.Code != 200 {
 		t.Errorf("status %d body %s", rec.Code, rec.Body)
 	}
