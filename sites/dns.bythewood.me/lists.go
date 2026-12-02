@@ -169,13 +169,6 @@ func build(sets [][]string) *table {
 	return p.table()
 }
 
-// parse reads a list file, skipping comments, and gives its domains and the
-// Version line hagezi stamps on each build.
-func parse(r io.Reader) (domains []string, version string, err error) {
-	_, version, err = scan(r, 0, func(d string) { domains = append(domains, d) })
-	return domains, version, err
-}
-
 var errTooMany = errors.New("too many entries")
 
 // scan hands each domain in a list file to fn and stops once it passes max

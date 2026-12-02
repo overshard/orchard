@@ -86,10 +86,6 @@ CREATE TABLE IF NOT EXISTS device_nets (
 	last INTEGER NOT NULL,
 	PRIMARY KEY (device, asn)
 );
-CREATE TABLE IF NOT EXISTS settings (
-	k TEXT PRIMARY KEY,
-	v TEXT NOT NULL
-);
 `
 
 // Store writes through db, one connection, and reads through rd, so a slow
@@ -180,17 +176,6 @@ func rebuildRules(db *sql.DB) error {
 		}
 	}
 	return tx.Commit()
-}
-
-func (s *Store) Setting(k string) string {
-	var v string
-	_ = s.rd.QueryRow(`SELECT v FROM settings WHERE k = ?`, k).Scan(&v)
-	return v
-}
-
-func (s *Store) SetSetting(k, v string) error {
-	_, err := s.db.Exec(`INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, k, v)
-	return err
 }
 
 // Device is one thing that asks, a phone or a browser, known by its token.
@@ -391,11 +376,6 @@ var (
 	errBadDomain = errors.New("that isn't a domain")
 	errBadTarget = errors.New("a rewrite needs an address or a domain to point at")
 )
-
-// PutRule allows or blocks a domain for every device.
-func (s *Store) PutRule(domain, action, note string) error {
-	return s.PutRuleFor(domain, action, note, 0, "")
-}
 
 // PutRuleFor writes a rule for one device, or every device when device is 0,
 // replacing whatever rule that domain had for it.

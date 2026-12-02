@@ -71,7 +71,7 @@ func TestSafeBack(t *testing.T) {
 func TestDeviceRulesAndRewrites(t *testing.T) {
 	s, d := testSite(t)
 	other, _ := s.store.AddDevice("laptop", "computer")
-	_ = s.store.PutRule("tracker.example", "allow", "")
+	_ = s.store.PutRuleFor("tracker.example", "allow", "", 0, "")
 	_ = s.store.PutRuleFor("tracker.example", "block", "", d.ID, "")
 	_ = s.store.PutRuleFor("nas.home.example", "rewrite", "", 0, "192.168.1.20")
 	_ = s.reload()
