@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -805,5 +806,18 @@ func TestMatchedCountsEveryEnforcingRule(t *testing.T) {
 				t.Errorf("later hits %d matched %d taken %d", u.Hits, u.Matched, u.Taken())
 			}
 		}
+	}
+}
+
+func TestSortUsesKeepsTiesInOrder(t *testing.T) {
+	in := []RuleUse{
+		{Order: 1}, {Order: 2, Hits: 5}, {Order: 3}, {Order: 4, Pending: true}, {Order: 5, Watched: 5},
+	}
+	var got []int
+	for _, u := range sortUses(in) {
+		got = append(got, u.Order)
+	}
+	if want := []int{4, 2, 5, 1, 3}; !slices.Equal(got, want) {
+		t.Errorf("order is %v, want %v", got, want)
 	}
 }
