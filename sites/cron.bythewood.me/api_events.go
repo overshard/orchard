@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"modernc.org/sqlite"
 )
 
 // The event routes need a key scoped calendar or all, and they say who made
@@ -37,12 +39,16 @@ func (s *site) eventAPIRoutes(mux *http.ServeMux) {
 // and nil alerts means the category's defaults on a create and the alerts it
 // has on a save. Text is read by the quick add parser and the rest go on top.
 type apiEvInput struct {
-	Text      *string      `json:"text,omitempty"`
-	UID       *string      `json:"uid,omitempty"`
-	Title     *string      `json:"title,omitempty"`
-	Category  *string      `json:"category,omitempty"`
-	Start     *string      `json:"start,omitempty"`
-	End       *string      `json:"end,omitempty"`
+	Text     *string `json:"text,omitempty"`
+	UID      *string `json:"uid,omitempty"`
+	Title    *string `json:"title,omitempty"`
+	Category *string `json:"category,omitempty"`
+	Start    *string `json:"start,omitempty"`
+	End      *string `json:"end,omitempty"`
+	// StartDate and EndDate are start and end under the names an event is
+	// read back with, so a GET can be sent back as it is.
+	StartDate *string      `json:"start_date,omitempty"`
+	EndDate   *string      `json:"end_date,omitempty"`
 	AllDay    *bool        `json:"all_day,omitempty"`
 	StartTime *string      `json:"start_time,omitempty"`
 	EndTime   *string      `json:"end_time,omitempty"`
@@ -69,6 +75,9 @@ type apiEvPlan struct {
 	ev     Event
 	alerts []Alert
 	skips  []Date
+	// skipsSet is exdates being sent at all, which replaces the skips a
+	// saved over event has.
+	skipsSet bool
 }
 
 func apiEvDecode(r *http.Request, v any) error {
@@ -87,6 +96,10 @@ func apiEvFail(w http.ResponseWriter, err error) {
 		writeJSON(w, 422, map[string]any{"error": err.Error(), "problems": []string(p)})
 	case errors.Is(err, sql.ErrNoRows):
 		fail(w, 404, errors.New("no such event"))
+	case errors.Is(err, ErrNoGroup):
+		fail(w, 404, err)
+	case apiEvStoreErr(err):
+		fail(w, 500, err)
 	case errors.Is(err, ErrVersion), errors.Is(err, ErrUIDTaken), strings.Contains(err.Error(), "can't be undone"):
 		fail(w, 409, err)
 	case errors.Is(err, ErrNotOcc):
@@ -94,6 +107,13 @@ func apiEvFail(w http.ResponseWriter, err error) {
 	default:
 		fail(w, 400, err)
 	}
+}
+
+// apiEvStoreErr is a failure of the database itself rather than of what was
+// sent.
+func apiEvStoreErr(err error) bool {
+	var se *sqlite.Error
+	return errors.As(err, &se) || errors.Is(err, sql.ErrTxDone) || errors.Is(err, sql.ErrConnDone)
 }
 
 func (s *site) apiEvToday(now time.Time) Date { return DateOf(now.In(s.loc)) }
@@ -126,6 +146,12 @@ func apiEvFromParsed(p Parsed) apiEvInput {
 
 // apiEvOverlay puts every field set in src over dst.
 func apiEvOverlay(dst *apiEvInput, src apiEvInput) {
+	if src.Start == nil {
+		src.Start = src.StartDate
+	}
+	if src.End == nil {
+		src.End = src.EndDate
+	}
 	for _, f := range []struct{ d, s **string }{{&dst.UID, &src.UID}, {&dst.Title, &src.Title}, {&dst.Category, &src.Category},
 		{&dst.Start, &src.Start}, {&dst.End, &src.End}, {&dst.StartTime, &src.StartTime}, {&dst.EndTime, &src.EndTime},
 		{&dst.RRule, &src.RRule}, {&dst.Notes, &src.Notes}} {
@@ -170,6 +196,12 @@ func (s *site) apiEvBuild(in apiEvInput, base Event, now time.Time) (apiEvPlan, 
 		parsed := apiEvFromParsed(p)
 		apiEvOverlay(&parsed, in)
 		in = parsed
+	}
+	if in.Start == nil {
+		in.Start = in.StartDate
+	}
+	if in.End == nil {
+		in.End = in.EndDate
 	}
 	ev := base
 	set := func(dst *string, v *string) {
@@ -230,7 +262,7 @@ func (s *site) apiEvBuild(in apiEvInput, base Event, now time.Time) (apiEvPlan, 
 		return apiEvPlan{}, err
 	}
 
-	plan := apiEvPlan{ev: ev}
+	plan := apiEvPlan{ev: ev, skipsSet: in.ExDates != nil}
 	if in.Alerts != nil {
 		plan.alerts = []Alert{}
 		for _, a := range in.Alerts {
@@ -253,19 +285,47 @@ func (s *site) apiEvBuild(in apiEvInput, base Event, now time.Time) (apiEvPlan, 
 	return plan, nil
 }
 
+// apiEvFit gives a plan saving over an event by uid the category's defaults
+// when it sent no alerts and the ones there no longer fit, as a PATCH does.
+func (s *site) apiEvFit(plan apiEvPlan) apiEvPlan {
+	if plan.alerts != nil {
+		return plan
+	}
+	if old, err := s.store.EventByUID(plan.ev.UID); err == nil {
+		if have, err := s.store.Alerts(old.ID); err == nil && checkAlerts(plan.ev, have) != nil {
+			plan.alerts = defaultAlerts(plan.ev)
+		}
+	}
+	return plan
+}
+
 // apiEvSave creates the plan's event, or saves over the one with its uid so a
-// retry never adds it twice, and skips its exdates.
+// retry never adds it twice, and makes its exdates the skips it has.
 func (s *site) apiEvSave(plan apiEvPlan, w Who) (Event, bool, error) {
+	plan = s.apiEvFit(plan)
 	ev, created, err := s.store.UpsertEvent(plan.ev, plan.alerts, w)
 	if err != nil {
 		return ev, false, err
+	}
+	if !created && plan.skipsSet {
+		have, err := s.store.Overrides(ev.ID)
+		if err != nil {
+			return ev, created, err
+		}
+		for _, o := range have {
+			if o.Cancelled && !slices.Contains(plan.skips, o.Orig) {
+				if err := s.store.PutBack(ev.ID, o.Orig, w); err != nil && !errors.Is(err, ErrNotOcc) {
+					return ev, created, err
+				}
+			}
+		}
 	}
 	for _, d := range plan.skips {
 		if err := s.store.Skip(ev.ID, d, w); err != nil {
 			return ev, created, err
 		}
 	}
-	if len(plan.skips) > 0 {
+	if plan.skipsSet {
 		ev, err = s.store.Event(ev.ID)
 	}
 	return ev, created, err
@@ -393,6 +453,7 @@ func (s *site) apiEvStored(id int64, now time.Time) (apiEvResult, error) {
 // apiEvPlanned describes a plan without saving it. Its alerts are the ones it
 // would end up with, the defaults or what an event with its uid has now.
 func (s *site) apiEvPlanned(plan apiEvPlan, now time.Time) apiEvResult {
+	plan = s.apiEvFit(plan)
 	alerts, would := plan.alerts, "create"
 	if old, err := s.store.EventByUID(plan.ev.UID); err == nil {
 		would = "update"
@@ -402,6 +463,9 @@ func (s *site) apiEvPlanned(plan apiEvPlan, now time.Time) apiEvResult {
 	}
 	if alerts == nil {
 		alerts = defaultAlerts(plan.ev)
+	}
+	if plan.ev.Undated() {
+		alerts = []Alert{}
 	}
 	var ov []Override
 	for _, d := range plan.skips {
@@ -449,7 +513,7 @@ func (s *site) apiEvSay(ev Event, alerts []Alert, next []Occurrence, now time.Ti
 		st := apiEvClockSay(ev.StartTime)
 		if ev.EndTime != "" {
 			say += " from " + st + " to " + apiEvClockSay(ev.EndTime)
-			if ev.EndTime <= ev.StartTime {
+			if ev.EndTime < ev.StartTime {
 				say += " the next day"
 			}
 		} else {
@@ -465,6 +529,9 @@ func (s *site) apiEvSay(ev Event, alerts []Alert, next []Occurrence, now time.Ti
 			if len(dates) < 3 {
 				dates = append(dates, day(oc.Date))
 			}
+		}
+		if ev.span() > 0 {
+			say += fmt.Sprintf(", %d days each time", ev.span()+1)
 		}
 		if len(dates) == 0 {
 			say += ", with no dates left"
@@ -536,7 +603,20 @@ func apiEvSayRule(rule string, day func(Date) string) string {
 		}
 		say = every("month") + " on " + qList(days)
 	case r.Freq == "MONTHLY" && len(r.ByDay) > 0 && r.ByDay[0].N != 0:
-		say = nth(r.ByDay[0]) + " of " + every("month")
+		var ds []string
+		for _, d := range r.ByDay {
+			ds = append(ds, nth(d))
+		}
+		say = qList(ds) + " of " + every("month")
+	case r.Freq == "MONTHLY" && len(r.ByDay) > 0:
+		var names []string
+		for _, d := range r.ByDay {
+			names = append(names, d.Day.String()[:3])
+		}
+		say = "every " + qList(names)
+		if r.Interval > 1 {
+			say += " in " + every("month")
+		}
 	case r.Freq == "MONTHLY":
 		say = every("month")
 	case r.Freq == "YEARLY" && len(r.ByDay) > 0 && r.ByDay[0].N != 0 && len(r.ByMonth) > 0:
@@ -577,7 +657,7 @@ func (s *site) apiEvParse(w http.ResponseWriter, r *http.Request, _ string) {
 		fail(w, 400, errors.New("send the words as text"))
 		return
 	}
-	now := time.Now()
+	now := s.store.now()
 	p := ParseQuick(body.Text, now, s.loc)
 	out := apiEvParseJSON{Say: p.Say, Problems: p.Problems, Next: []apiEvOcc{}, Alerts: []apiEvAlertJSON{}, Tokens: p.Tokens}
 	if out.Problems == nil {
@@ -593,7 +673,7 @@ func (s *site) apiEvParse(w http.ResponseWriter, r *http.Request, _ string) {
 			out.Problems = append(out.Problems, err.Error())
 		} else {
 			d := s.apiEvPlanned(plan, now)
-			out.Event, out.Next, out.Alerts, out.DefaultAlerts = &in, d.Next, d.Alerts, plan.alerts == nil
+			out.Event, out.Next, out.Alerts, out.DefaultAlerts = &in, d.Next, d.Alerts, plan.alerts == nil && !plan.ev.Undated()
 		}
 	}
 	writeJSON(w, 200, out)
@@ -609,7 +689,7 @@ func (s *site) apiEvCreate(w http.ResponseWriter, r *http.Request, caller string
 		fail(w, 400, errors.New("version goes on a PATCH"))
 		return
 	}
-	now := time.Now()
+	now := s.store.now()
 	plan, err := s.apiEvBuild(in, Event{}, now)
 	if err != nil {
 		apiEvFail(w, err)
@@ -651,7 +731,7 @@ func (s *site) apiEvBatch(w http.ResponseWriter, r *http.Request, caller string)
 		fail(w, 400, errors.New("send 1 to 500 events"))
 		return
 	}
-	now := time.Now()
+	now := s.store.now()
 	plans := make([]apiEvPlan, len(body.Events))
 	var bad []map[string]any
 	for i, in := range body.Events {
@@ -714,7 +794,7 @@ func (s *site) apiEvBatch(w http.ResponseWriter, r *http.Request, caller string)
 
 func (s *site) apiEvList(w http.ResponseWriter, r *http.Request, _ string) {
 	q := r.URL.Query()
-	now := time.Now()
+	now := s.store.now()
 	from, to := s.apiEvToday(now), Date{}
 	var err error
 	if v := q.Get("from"); v != "" {
@@ -801,7 +881,7 @@ func (s *site) apiEvDone(done bool) func(http.ResponseWriter, *http.Request, str
 			apiEvFail(w, err)
 			return
 		}
-		out, err := s.apiEvStored(ev.ID, time.Now())
+		out, err := s.apiEvStored(ev.ID, s.store.now())
 		if err != nil {
 			fail(w, 500, err)
 			return
@@ -817,7 +897,7 @@ func apiEvID(r *http.Request) int64 {
 }
 
 func (s *site) apiEvGet(w http.ResponseWriter, r *http.Request, _ string) {
-	out, err := s.apiEvStored(apiEvID(r), time.Now())
+	out, err := s.apiEvStored(apiEvID(r), s.store.now())
 	if err != nil {
 		apiEvFail(w, err)
 		return
@@ -844,7 +924,7 @@ func (s *site) apiEvPatch(w http.ResponseWriter, r *http.Request, caller string)
 		fail(w, 400, errors.New("text only goes on a create, send the fields to change"))
 		return
 	}
-	now := time.Now()
+	now := s.store.now()
 	plan, err := s.apiEvBuild(in, ev, now)
 	if err != nil {
 		apiEvFail(w, err)
@@ -940,7 +1020,7 @@ func (s *site) apiEvOcc(w http.ResponseWriter, r *http.Request, caller string) {
 		apiEvFail(w, err)
 		return
 	}
-	out, err := s.apiEvStored(id, time.Now())
+	out, err := s.apiEvStored(id, s.store.now())
 	if err != nil {
 		fail(w, 500, err)
 		return

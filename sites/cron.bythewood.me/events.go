@@ -106,6 +106,7 @@ var (
 	ErrVersion  = errors.New("this event was changed since you loaded it, so load it again first")
 	ErrUIDTaken = errors.New("an event with that uid already exists")
 	ErrNotOcc   = errors.New("the event doesn't land on that date")
+	ErrNoGroup  = errors.New("there's no change in that group")
 )
 
 func newUID() string {
@@ -402,13 +403,21 @@ func (s *Store) Overrides(eventID int64) ([]Override, error) {
 }
 
 // snapshot is an event with everything hanging off it, as a change keeps it.
+// One made for an occurrence action holds only that occurrence's row, named
+// by OccOnly, since a daily todo's done marks would fill every change.
 type snapshot struct {
 	Event       Event      `json:"event"`
 	Alerts      []Alert    `json:"alerts"`
 	Occurrences []Override `json:"occurrences"`
+	OccOnly     *Date      `json:"occ_only,omitempty"`
 }
 
 func takeSnapshot(q querier, id int64) (*snapshot, error) {
+	return snapshotOf(q, id, nil)
+}
+
+// snapshotOf is takeSnapshot holding only occurrence only, when it's set.
+func snapshotOf(q querier, id int64, only *Date) (*snapshot, error) {
 	ev, err := getEvent(q, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -420,7 +429,13 @@ func takeSnapshot(q querier, id int64) (*snapshot, error) {
 	if sn.Alerts, err = queryAlerts(q, `WHERE event_id=? ORDER BY id`, id); err != nil {
 		return nil, err
 	}
-	if sn.Occurrences, err = queryOverrides(q, `WHERE event_id=? ORDER BY orig_date`, id); err != nil {
+	if only != nil {
+		sn.OccOnly = only
+		sn.Occurrences, err = queryOverrides(q, `WHERE event_id=? AND orig_date=?`, id, only.String())
+	} else {
+		sn.Occurrences, err = queryOverrides(q, `WHERE event_id=? ORDER BY orig_date`, id)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return sn, nil
@@ -513,6 +528,12 @@ func (s *Store) Change(id int64) (Change, error) {
 // which fn returns when it made the event. Every write bumps the version
 // except a create, which starts at 1, and replans the event's alerts.
 func (s *Store) write(w Who, id int64, action string, fn func(tx *sql.Tx) (int64, error)) (int64, error) {
+	return s.writeSnap(w, id, action, nil, fn)
+}
+
+// writeSnap is write with the change's snapshots holding only occurrence
+// only, when it's set.
+func (s *Store) writeSnap(w Who, id int64, action string, only *Date, fn func(tx *sql.Tx) (int64, error)) (int64, error) {
 	if w.Group == "" {
 		w.Group = newUID()
 	}
@@ -521,7 +542,7 @@ func (s *Store) write(w Who, id int64, action string, fn func(tx *sql.Tx) (int64
 		return 0, err
 	}
 	defer tx.Rollback()
-	before, err := takeSnapshot(tx, id)
+	before, err := snapshotOf(tx, id, only)
 	if err != nil {
 		return 0, err
 	}
@@ -534,7 +555,7 @@ func (s *Store) write(w Who, id int64, action string, fn func(tx *sql.Tx) (int64
 			return 0, err
 		}
 	}
-	after, err := takeSnapshot(tx, id)
+	after, err := snapshotOf(tx, id, only)
 	if err != nil {
 		return 0, err
 	}
@@ -731,7 +752,7 @@ func (s *Store) DeleteEvent(id int64, w Who) error {
 // override changes one occurrence through fn and drops the row when nothing
 // is left overridden.
 func (s *Store) override(w Who, id int64, orig Date, action string, fn func(o *Override, ev Event) error) error {
-	_, err := s.write(w, id, action, func(tx *sql.Tx) (int64, error) {
+	_, err := s.writeSnap(w, id, action, &orig, func(tx *sql.Tx) (int64, error) {
 		ev, err := getEvent(tx, id)
 		if err != nil {
 			return 0, err
@@ -790,8 +811,9 @@ func (s *Store) SetDone(id int64, orig Date, done bool, w Who) error {
 	})
 }
 
-// Move puts one occurrence on another date, and empty times keep the event's.
-// Moving it back to its own date with no times clears the move.
+// Move puts one occurrence on another date, and empty times keep the event's,
+// except a new start alone moves the end with it. Moving it back to its own
+// date with no times clears the move.
 func (s *Store) Move(id int64, orig, to Date, startTime, endTime string, w Who) error {
 	return s.override(w, id, orig, "move", func(o *Override, ev Event) error {
 		if to.IsZero() {
@@ -808,6 +830,9 @@ func (s *Store) Move(id int64, orig, to Date, startTime, endTime string, w Who) 
 				return err
 			}
 		}
+		if startTime != "" && endTime == "" && ev.EndTime != "" {
+			endTime = shiftEnd(ev.StartTime, ev.EndTime, startTime)
+		}
 		o.MovedDate, o.MovedStart, o.MovedEnd = to, startTime, endTime
 		if to == orig {
 			o.MovedDate = Date{}
@@ -816,14 +841,33 @@ func (s *Store) Move(id int64, orig, to Date, startTime, endTime string, w Who) 
 	})
 }
 
+// shiftEnd is the end time that keeps start to end as long when the start
+// moves to to. An end before the start is the next morning.
+func shiftEnd(start, end, to string) string {
+	sh, sm, err1 := parseHHMM(start)
+	eh, em, err2 := parseHHMM(end)
+	th, tm, err3 := parseHHMM(to)
+	if err1 != nil || err2 != nil || err3 != nil {
+		return ""
+	}
+	dur := (eh*60 + em) - (sh*60 + sm)
+	if dur < 0 {
+		dur += 24 * 60
+	}
+	m := (th*60 + tm + dur) % (24 * 60)
+	return fmt.Sprintf("%02d:%02d", m/60, m%60)
+}
+
 // expand is each event's occurrences that touch from to to, with overrides
 // applied and cancelled ones left out, in date order.
 func (s *Store) expand(events []Event, from, to Date) ([]Occurrence, error) {
+	// One day more than the longest span, for a night shift that ends on
+	// the morning of from.
 	maxSpan := 0
 	for _, ev := range events {
 		maxSpan = max(maxSpan, ev.span())
 	}
-	lo := from.AddDays(-maxSpan)
+	lo := from.AddDays(-maxSpan - 1)
 	list, err := queryOverrides(s.db, `WHERE orig_date BETWEEN ? AND ? OR moved_date BETWEEN ? AND ?`,
 		lo.String(), to.String(), lo.String(), to.String())
 	if err != nil {
@@ -846,11 +890,15 @@ func (s *Store) expand(events []Event, from, to Date) ([]Occurrence, error) {
 				return
 			}
 			oc := ev.occurrence(orig, o)
-			if !oc.Date.After(to) && !oc.End.Before(from) {
+			end := oc.End
+			if oc.NextDay {
+				end = end.AddDays(1)
+			}
+			if !oc.Date.After(to) && !end.Before(from) {
 				out = append(out, oc)
 			}
 		}
-		for d := range ev.Dates(from.AddDays(-ev.span())) {
+		for d := range ev.Dates(from.AddDays(-ev.span() - 1)) {
 			if d.After(to) {
 				break
 			}
@@ -983,12 +1031,21 @@ func (s *Store) UndoGroup(group string, w Who) error {
 		return err
 	}
 	if len(cs) == 0 {
-		return errors.New("there's no change in that group")
+		return ErrNoGroup
 	}
 	return s.undo(cs, w)
 }
 
+// ErrMigrated refuses undoing the move of reminders onto the calendar, which
+// would leave their jobs paused with nothing in their place.
+var ErrMigrated = errors.New("reminders moved over from jobs can't be undone, delete the event instead")
+
 func (s *Store) undo(cs []Change, w Who) error {
+	for _, c := range cs {
+		if c.Group == migGroup {
+			return ErrMigrated
+		}
+	}
 	if w.Group == "" {
 		w.Group = newUID()
 	}
@@ -1000,7 +1057,13 @@ func (s *Store) undo(cs []Change, w Who) error {
 	now := s.now()
 	touched := map[int64]bool{}
 	for _, c := range cs {
-		cur, err := takeSnapshot(tx, c.EventID)
+		var only *Date
+		if c.Before != nil {
+			only = c.Before.OccOnly
+		} else if c.After != nil {
+			only = c.After.OccOnly
+		}
+		cur, err := snapshotOf(tx, c.EventID, only)
 		if err != nil {
 			return err
 		}
@@ -1018,7 +1081,7 @@ func (s *Store) undo(cs []Change, w Who) error {
 		if err := restore(tx, c.EventID, c.Before, cur, w, now); err != nil {
 			return err
 		}
-		after, err := takeSnapshot(tx, c.EventID)
+		after, err := snapshotOf(tx, c.EventID, only)
 		if err != nil {
 			return err
 		}
@@ -1036,8 +1099,8 @@ func (s *Store) undo(cs []Change, w Who) error {
 }
 
 // restore makes event id what was says, or removes it when was is nil. An
-// alert keeps the furthest occurrence it fired for, so an undo never fires
-// one again.
+// alert keeps the furthest occurrence it or its match fired for, and one with
+// no match takes the event's furthest, so an undo never fires one again.
 func restore(tx *sql.Tx, id int64, was, cur *snapshot, w Who, now time.Time) error {
 	if was == nil {
 		_, err := tx.Exec(`DELETE FROM events WHERE id=?`, id)
@@ -1058,26 +1121,44 @@ func restore(tx *sql.Tx, id int64, was, cur *snapshot, w Who, now time.Time) err
 			return err
 		}
 	}
-	fired := map[int64]Date{}
+	var furthest Date
 	if cur != nil {
 		for _, a := range cur.Alerts {
-			fired[a.ID] = a.FiredOcc
+			if a.FiredOcc.After(furthest) {
+				furthest = a.FiredOcc
+			}
 		}
 	}
 	if _, err := tx.Exec(`DELETE FROM alerts WHERE event_id=?`, id); err != nil {
 		return err
 	}
 	for _, a := range was.Alerts {
-		f := a.FiredOcc
-		if c, ok := fired[a.ID]; ok && c.After(f) {
-			f = c
+		f, matched := a.FiredOcc, false
+		if cur != nil {
+			for _, c := range cur.Alerts {
+				if c.ID == a.ID || c.same(a) {
+					matched = true
+					if c.FiredOcc.After(f) {
+						f = c.FiredOcc
+					}
+				}
+			}
+		}
+		if !matched && furthest.After(f) {
+			f = furthest
 		}
 		if _, err := tx.Exec(`INSERT INTO alerts(id, event_id, days_before, at_time, minutes_before, enabled, fired_occ) VALUES(?,?,?,?,?,?,?)`,
 			a.ID, id, a.DaysBefore, a.AtTime, a.MinutesBefore, b2i(a.Enabled), f.String()); err != nil {
 			return err
 		}
 	}
-	if _, err := tx.Exec(`DELETE FROM occurrences WHERE event_id=?`, id); err != nil {
+	del := `DELETE FROM occurrences WHERE event_id=?`
+	args := []any{id}
+	if was.OccOnly != nil {
+		del += ` AND orig_date=?`
+		args = append(args, was.OccOnly.String())
+	}
+	if _, err := tx.Exec(del, args...); err != nil {
 		return err
 	}
 	for _, o := range was.Occurrences {

@@ -340,35 +340,65 @@ func (s *Store) migrateJobs(loc *time.Location) (migResult, error) {
 		return res, err
 	}
 	defer tx.Rollback()
-	for i := range res.plans {
-		p := &res.plans[i]
-		if err := p.ev.normalize(); err != nil {
-			return res, fmt.Errorf("%s: %w", p.ev.Title, err)
-		}
-		var id int64
-		err := tx.QueryRow(`SELECT id FROM events WHERE uid=?`, p.ev.UID).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			id, err = s.icsInsert(tx, p.ev, p.alerts, nil, w, now)
-		}
-		if err != nil {
-			return res, fmt.Errorf("%s: %w", p.ev.Title, err)
-		}
-		p.ev.ID = id
-		alerts, err := queryAlerts(tx, `WHERE event_id=? ORDER BY id`, id)
-		if err != nil {
+	var done []migPlan
+	for _, p := range res.plans {
+		// Each plan gets a savepoint, so one that fails stays a job and the
+		// rest still move instead of startup failing.
+		if _, err := tx.Exec(`SAVEPOINT mig`); err != nil {
 			return res, err
 		}
-		for k, j := range p.jobs {
-			if k < len(alerts) && !alerts[k].NextFire.Equal(j.NextRun) {
-				res.diffs = append(res.diffs, fmt.Sprintf("%s: job %d was due %s, its alert %s", p.ev.Title, j.ID,
-					j.NextRun.In(loc).Format(time.RFC3339), alerts[k].NextFire.In(loc).Format(time.RFC3339)))
+		diffs, err := s.migrateOne(tx, &p, w, now, loc)
+		if err != nil {
+			if _, rerr := tx.Exec(`ROLLBACK TO mig`); rerr != nil {
+				return res, rerr
 			}
-			if _, err := tx.Exec(`UPDATE jobs SET enabled=0, migrated_to=?, updated_at=? WHERE id=?`, id, now.Unix(), j.ID); err != nil {
-				return res, err
+			for _, j := range p.jobs {
+				res.kept[j.ID] = "it failed to move: " + err.Error()
 			}
+		} else {
+			done = append(done, p)
+			res.diffs = append(res.diffs, diffs...)
+		}
+		if _, err := tx.Exec(`RELEASE mig`); err != nil {
+			return res, err
 		}
 	}
+	res.plans = done
 	return res, tx.Commit()
+}
+
+// migrateOne makes one plan's event, or finds it made by an earlier start,
+// and pauses its jobs.
+func (s *Store) migrateOne(tx *sql.Tx, p *migPlan, w Who, now time.Time, loc *time.Location) ([]string, error) {
+	if err := p.ev.normalize(); err != nil {
+		return nil, err
+	}
+	var id int64
+	err := tx.QueryRow(`SELECT id FROM events WHERE uid=?`, p.ev.UID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		if err = checkAlerts(p.ev, p.alerts); err == nil {
+			id, err = s.icsInsert(tx, p.ev, p.alerts, nil, w, now)
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	p.ev.ID = id
+	alerts, err := queryAlerts(tx, `WHERE event_id=? ORDER BY id`, id)
+	if err != nil {
+		return nil, err
+	}
+	var diffs []string
+	for k, j := range p.jobs {
+		if k < len(alerts) && !alerts[k].NextFire.Equal(j.NextRun) {
+			diffs = append(diffs, fmt.Sprintf("%s: job %d was due %s, its alert %s", p.ev.Title, j.ID,
+				j.NextRun.In(loc).Format(time.RFC3339), alerts[k].NextFire.In(loc).Format(time.RFC3339)))
+		}
+		if _, err := tx.Exec(`UPDATE jobs SET enabled=0, migrated_to=?, updated_at=? WHERE id=?`, id, now.Unix(), j.ID); err != nil {
+			return nil, err
+		}
+	}
+	return diffs, nil
 }
 
 // importRoutes take an .ics file, and the API one needs a calendar key.

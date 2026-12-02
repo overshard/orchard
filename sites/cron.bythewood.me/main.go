@@ -11,8 +11,10 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	_ "time/tzdata"
 
@@ -126,7 +128,9 @@ func realMain() error {
 		return fmt.Errorf("templates: %w", err)
 	}
 
-	ctx, stop := context.WithCancel(context.Background())
+	// The scheduler hears the signal alongside web.Serve, so its drain runs
+	// while the server shuts down and not after.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	var bg sync.WaitGroup
 	defer bg.Wait()
 	defer stop()
@@ -148,6 +152,14 @@ func realMain() error {
 	return web.Serve(listenAddr, web.Chain(s.routes(), web.Recovered, web.Logged, web.SecurityHeaders(csp()), web.SameOrigin()))
 }
 
+// noStore keeps a page out of every cache, for the one that shows a fresh key.
+func noStore(h http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		h(w, r)
+	}
+}
+
 // routes is a method so the tests drive the real mux.
 func (s *site) routes() http.Handler {
 	mux := http.NewServeMux()
@@ -167,9 +179,9 @@ func (s *site) routes() http.Handler {
 	mux.HandleFunc("POST /jobs/bulk", s.auth.RequireAuth(s.jobBulk))
 	mux.HandleFunc("GET /runs", s.auth.RequireAuth(s.runsPage))
 	mux.HandleFunc("GET /calendar", s.auth.RequireAuth(s.calendarPage))
-	mux.HandleFunc("GET /keys", s.auth.RequireAuth(s.keysPage))
-	mux.HandleFunc("POST /keys", s.auth.RequireAuth(s.keyCreate))
-	mux.HandleFunc("POST /keys/{id}/delete", s.auth.RequireAuth(s.keyDelete))
+	mux.HandleFunc("GET /keys", s.auth.RequireAuth(noStore(s.keysPage)))
+	mux.HandleFunc("POST /keys", s.auth.RequireSudo(s.keyCreate))
+	mux.HandleFunc("POST /keys/{id}/delete", s.auth.RequireSudo(s.keyDelete))
 	mux.Handle("GET /static/", s.static())
 	mux.Handle("GET /suite/state", suite.StateHandler(s.auth.Authenticated, s.suiteState))
 	mux.Handle("GET /favicon.svg", suite.Favicon("cron"))

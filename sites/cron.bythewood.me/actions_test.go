@@ -137,13 +137,17 @@ func TestDroppedPushesAreRecorded(t *testing.T) {
 	once, _ := s.create(Input{Name: str("once"), At: str(time.Now().Add(time.Minute).Format(time.RFC3339)), Message: str("m")}, "t")
 	clock := time.Now().Add(2 * time.Minute)
 	s.sched.now = func() time.Time { return clock }
-	for range maxRetries {
+	tries := 0
+	for ; tries < 400; tries++ {
+		if _, err := s.store.Job(once.ID); err != nil {
+			break
+		}
 		s.sched.fireDue(context.Background())
 		s.sched.wg.Wait()
 		clock = clock.Add(retryEvery)
 	}
-	runs, _ = s.store.FindRuns(RunFilter{Job: once.ID, Limit: 50})
-	if len(runs) != maxRetries || runs[0].Missed != "dropped" || runs[1].Missed != "" {
+	runs, _ = s.store.FindRuns(RunFilter{Job: once.ID, Limit: 500})
+	if len(runs) != tries || runs[0].Missed != "dropped" || runs[1].Missed != "" {
 		t.Errorf("a one-shot given up on %+v", runs)
 	}
 }
@@ -151,6 +155,9 @@ func TestDroppedPushesAreRecorded(t *testing.T) {
 func TestRunFilters(t *testing.T) {
 	s, _ := newTestSite(t)
 	now := time.Now()
+	for _, name := range []string{"a", "b"} {
+		_, _ = s.store.Insert(Job{Name: name, Kind: "notify", Cron: "0 9 * * *", Enabled: true})
+	}
 	for _, r := range []Run{
 		{JobID: 1, Name: "a", At: now, OK: true, Pushed: true},
 		{JobID: 1, Name: "a", At: now, OK: true},

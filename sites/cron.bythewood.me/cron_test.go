@@ -159,17 +159,21 @@ func TestOneShotRetriesThenGivesUp(t *testing.T) {
 	j, _ := s.create(Input{Name: str("x"), At: str(now.Add(time.Minute).Format(time.RFC3339)), Message: str("m")}, "test")
 	clock := now.Add(2 * time.Minute)
 	s.sched.now = func() time.Time { return clock }
-	for i := range maxRetries {
+	tries := 0
+	for ; tries < 400; tries++ {
+		if _, err := s.store.Job(j.ID); err != nil {
+			break
+		}
 		s.sched.fireDue(context.Background())
 		s.sched.wg.Wait()
-		got, err := s.store.Job(j.ID)
-		if i < maxRetries-1 && (err != nil || got.Failures != i+1) {
-			t.Fatalf("try %d: %+v %v", i, got, err)
-		}
 		clock = clock.Add(retryEvery)
 	}
+	// An outage drops pushes for a day before it gives up, not half an hour.
+	if tries < 280 || tries > 300 {
+		t.Errorf("gave up after %d tries", tries)
+	}
 	if _, err := s.store.Job(j.ID); err == nil {
-		t.Error("still there after every retry failed")
+		t.Error("still there after a day of failed retries")
 	}
 }
 

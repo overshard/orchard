@@ -14,13 +14,22 @@ import (
 // never fires once its occurrence has begun.
 const alertLate = 24 * time.Hour
 
+// alertGrace is how long past its deadline an alert still goes out, so one
+// for when an event starts isn't missed by the second it fires in.
+const alertGrace = 15 * time.Minute
+
 // maxScan bounds how many done or skipped occurrences planning walks past.
 const maxScan = 2000
 
-// fireAt is when an alert goes off for an occurrence.
+// fireAt is when an alert goes off for an occurrence. A day alert set later
+// than a timed start fires at the start instead.
 func (a Alert) fireAt(oc Occurrence, loc *time.Location) time.Time {
 	if a.ByDay() {
-		return oc.Date.AddDays(-a.DaysBefore).at(a.AtTime, loc)
+		f := oc.Date.AddDays(-a.DaysBefore).at(a.AtTime, loc)
+		if start := oc.startsAt(loc); oc.StartTime != "" && f.After(start) {
+			return start
+		}
+		return f
 	}
 	return oc.startsAt(loc).Add(-time.Duration(a.MinutesBefore) * time.Minute)
 }
@@ -32,6 +41,11 @@ func (oc Occurrence) deadline(loc *time.Location) time.Time {
 		return oc.Date.AddDays(1).In(loc)
 	}
 	return oc.startsAt(loc)
+}
+
+// lastCall is the latest an alert for the occurrence may still go out.
+func (oc Occurrence) lastCall(loc *time.Location) time.Time {
+	return oc.deadline(loc).Add(alertGrace)
 }
 
 // live says whether an occurrence should still be alerted for.
@@ -133,6 +147,20 @@ func (s *Store) setAlertPlan(id int64, next time.Time, nextOcc, fired Date, fail
 	return err
 }
 
+// retryAlert puts a dropped push back on the alert, unless an edit replanned
+// the alert since claim was written.
+func (s *Store) retryAlert(claim Alert, at time.Time, occ, fired Date, failures int) (bool, error) {
+	r, err := s.db.Exec(`UPDATE alerts SET next_fire=?, next_occ=?, fired_occ=?, failures=?
+	  WHERE id=? AND next_fire=? AND next_occ=? AND fired_occ=?`,
+		unix(at), occ.String(), fired.String(), failures,
+		claim.ID, unix(claim.NextFire), claim.NextOcc.String(), claim.FiredOcc.String())
+	if err != nil {
+		return false, err
+	}
+	n, _ := r.RowsAffected()
+	return n == 1, nil
+}
+
 // SnoozeAlert sets an alert to push again at at for occ. It holds one snooze,
 // so pressing a second one moves it.
 func (s *Store) SnoozeAlert(id int64, occ Date, at time.Time) error {
@@ -174,8 +202,8 @@ func (s *Scheduler) fireAlerts(ctx context.Context, now time.Time) {
 		occ := a.NextOcc
 		claimed := a
 		claimed.FiredOcc = occ
-		next, nextOcc := planAlert(ev, claimed, ov, now, s.loc, false)
-		if err := s.store.setAlertPlan(a.ID, next, nextOcc, occ, a.Failures); err != nil {
+		claimed.NextFire, claimed.NextOcc = planAlert(ev, claimed, ov, now, s.loc, false)
+		if err := s.store.setAlertPlan(a.ID, claimed.NextFire, claimed.NextOcc, occ, a.Failures); err != nil {
 			slog.Error("claiming an alert", "event", ev.Title, "err", err)
 			continue
 		}
@@ -184,7 +212,7 @@ func (s *Scheduler) fireAlerts(ctx context.Context, now time.Time) {
 		if !ev.Lands(occ) || !oc.live(o) {
 			continue
 		}
-		if now.After(oc.deadline(s.loc)) || now.After(a.NextFire.Add(alertLate)) {
+		if now.After(oc.lastCall(s.loc)) || now.After(a.NextFire.Add(alertLate)) {
 			if _, err := s.store.AddRun(Run{Name: ev.Title, Kind: "alert", At: a.NextFire, Err: "missed while down",
 				Missed: "down", EventID: ev.ID, AlertID: a.ID}); err != nil {
 				slog.Error("writing a missed run", "event", ev.Title, "err", err)
@@ -196,14 +224,14 @@ func (s *Scheduler) fireAlerts(ctx context.Context, now time.Time) {
 		s.wg.Go(func() {
 			defer func() { <-s.sem }()
 			run := s.pushAlert(ctx, ev, a, oc, now.Sub(a.NextFire))
-			s.settleAlert(ev, a, oc, run)
+			s.settleAlert(ev, a, claimed, oc, run)
 		})
 	}
 }
 
-// settleAlert retries a push that never landed while its occurrence is still
-// ahead, putting fired_occ back so the retry isn't taken as a second fire.
-func (s *Scheduler) settleAlert(ev Event, a Alert, oc Occurrence, run Run) {
+// settleAlert retries a push that never landed until the occurrence's last
+// call, putting fired_occ back so the retry isn't taken as a second fire.
+func (s *Scheduler) settleAlert(ev Event, a, claimed Alert, oc Occurrence, run Run) {
 	defer s.Wake()
 	if !run.dropped {
 		if a.Failures > 0 {
@@ -212,9 +240,11 @@ func (s *Scheduler) settleAlert(ev Event, a Alert, oc Occurrence, run Run) {
 		return
 	}
 	retry := s.now().Add(retryEvery)
-	if a.Failures+1 < maxRetries && retry.Before(oc.deadline(s.loc)) {
-		_ = s.store.setAlertPlan(a.ID, retry, oc.Orig, a.FiredOcc, a.Failures+1)
-		return
+	if retry.Before(oc.lastCall(s.loc)) {
+		ok, err := s.store.retryAlert(claimed, retry, oc.Orig, a.FiredOcc, a.Failures+1)
+		if err == nil && ok {
+			return
+		}
 	}
 	slog.Error("gave up on an alert", "event", ev.Title, "err", run.Err)
 	_ = s.store.MarkRun(run.ID, "dropped", fmt.Sprintf("dropped after %d tries: %s", a.Failures+1, run.Err))
@@ -235,8 +265,35 @@ func (s *Scheduler) fireSnooze(ctx context.Context, ev Event, ov map[Date]Overri
 	s.sem <- struct{}{}
 	s.wg.Go(func() {
 		defer func() { <-s.sem }()
-		s.pushAlert(ctx, ev, a, oc, now.Sub(a.SnoozeAt))
+		run := s.pushAlert(ctx, ev, a, oc, now.Sub(a.SnoozeAt))
+		s.settleSnooze(ev, a, oc, run)
 	})
+}
+
+// settleSnooze tries a dropped snooze again until the later of the
+// occurrence's last call and the snooze's own grace runs out.
+func (s *Scheduler) settleSnooze(ev Event, a Alert, oc Occurrence, run Run) {
+	if !run.dropped {
+		return
+	}
+	defer s.Wake()
+	retry := s.now().Add(retryEvery)
+	last := oc.lastCall(s.loc)
+	if t := a.SnoozeAt.Add(alertGrace); t.After(last) {
+		last = t
+	}
+	if retry.Before(last) {
+		// A snooze pressed since holds the alert's one slot and wins.
+		r, err := s.store.db.Exec(`UPDATE alerts SET snooze_at=?, snooze_occ=? WHERE id=? AND snooze_at=0`,
+			retry.Unix(), oc.Orig.String(), a.ID)
+		if err == nil {
+			if n, _ := r.RowsAffected(); n == 1 {
+				return
+			}
+		}
+	}
+	slog.Error("gave up on a snoozed alert", "event", ev.Title, "err", run.Err)
+	_ = s.store.MarkRun(run.ID, "dropped", "snooze dropped: "+run.Err)
 }
 
 // pushAlert sends one alert's push and writes its run.

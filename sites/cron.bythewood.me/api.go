@@ -57,6 +57,8 @@ func (s *site) apply(j *Job, in Input) error {
 	set(&j.Title, in.Title)
 	set(&j.Priority, in.Priority)
 	set(&j.Link, in.Link)
+	// ntfy's action header splits on these, so a raw one would forge a button.
+	j.Link = strings.NewReplacer(",", "%2C", ";", "%3B").Replace(j.Link)
 	if in.Message != nil {
 		j.Message = strings.TrimSpace(strings.ReplaceAll(*in.Message, "\r\n", "\n"))
 	}

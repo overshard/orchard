@@ -407,3 +407,110 @@ func TestUndatedTodo(t *testing.T) {
 		t.Errorf("taking its date left alerts %+v", a)
 	}
 }
+
+// An occurrence action keeps only the row it touched, and undoing it puts that
+// row back without touching the others.
+func TestOccurrenceChangeIsSmall(t *testing.T) {
+	s := newTestStore(t, at("2026-12-01 10:00"))
+	ev := mustCreate(t, s, Event{Title: "Pills", Category: "todo", Start: dt("2026-11-01"), RRule: "FREQ=DAILY"}, nil)
+	for d := dt("2026-11-01"); d.Before(dt("2026-11-30")); d = d.AddDays(1) {
+		if err := s.SetDone(ev.ID, d, true, byClaude); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetDone(ev.ID, dt("2026-11-30"), true, byClaude); err != nil {
+		t.Fatal(err)
+	}
+	c, _ := s.Changes(1)
+	if len(c[0].Before.Occurrences) != 0 || len(c[0].After.Occurrences) != 1 || c[0].After.OccOnly == nil {
+		t.Fatalf("the change kept %d and %d rows", len(c[0].Before.Occurrences), len(c[0].After.Occurrences))
+	}
+	if err := s.Undo(c[0].ID, byClaude); err != nil {
+		t.Fatal(err)
+	}
+	ov, _ := s.Overrides(ev.ID)
+	if len(ov) != 29 || ov[len(ov)-1].Orig != dt("2026-11-29") {
+		t.Errorf("after the undo %d rows are left", len(ov))
+	}
+	// Undoing the undo puts the one row back.
+	c, _ = s.Changes(1)
+	if err := s.Undo(c[0].ID, byClaude); err != nil {
+		t.Fatal(err)
+	}
+	if ov, _ = s.Overrides(ev.ID); len(ov) != 30 {
+		t.Errorf("after redoing %d rows", len(ov))
+	}
+}
+
+func TestPruneDropsOldChanges(t *testing.T) {
+	s := newTestStore(t, at("2026-12-01 10:00"))
+	mustCreate(t, s, Event{Title: "Old", Start: dt("2026-12-05")}, nil)
+	s.Prune(at("2027-03-15 10:00"))
+	if c, _ := s.Changes(10); len(c) != 0 {
+		t.Errorf("a change past 90 days survived %+v", c)
+	}
+}
+
+// Undoing an alert edit never fires an occurrence the edited alerts already
+// pushed for.
+func TestUndoAlertEditKeepsFired(t *testing.T) {
+	s := newTestStore(t, at("2026-12-01 10:00"))
+	ev := mustCreate(t, s, Event{Title: "Gym", Start: dt("2026-12-01"), RRule: "FREQ=DAILY"}, []Alert{{AtTime: "08:00", Enabled: true}})
+	ev, err := s.UpdateEvent(ev, ev.Version, []Alert{{AtTime: "11:00", Enabled: true}}, byClaude)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit, _ := s.Changes(1)
+	a := mustAlerts(t, s, ev.ID)[0]
+	_ = s.setAlertPlan(a.ID, at("2026-12-02 11:00"), dt("2026-12-02"), dt("2026-12-01"), 0)
+	if err := s.Undo(edit[0].ID, byClaude); err != nil {
+		t.Fatal(err)
+	}
+	got := mustAlerts(t, s, ev.ID)
+	if len(got) != 1 || got[0].AtTime != "08:00" || got[0].FiredOcc != dt("2026-12-01") || got[0].NextOcc != dt("2026-12-02") {
+		t.Errorf("restored %+v", got)
+	}
+}
+
+func mustAlerts(t *testing.T, s *Store, id int64) []Alert {
+	t.Helper()
+	a, err := s.Alerts(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func TestMigrationCantBeUndone(t *testing.T) {
+	s := newTestStore(t, at("2026-12-01 10:00"))
+	ev, err := s.CreateEvent(Event{Title: "Rent", Start: dt("2026-12-05")}, nil, Who{By: "import", Group: migGroup})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UndoGroup(migGroup, byClaude); !errors.Is(err, ErrMigrated) {
+		t.Errorf("undoing the migration gave %v", err)
+	}
+	c, _ := s.Changes(1)
+	if err := s.Undo(c[0].ID, byClaude); !errors.Is(err, ErrMigrated) {
+		t.Errorf("undoing a migrated create gave %v", err)
+	}
+	if _, err := s.Event(ev.ID); err != nil {
+		t.Error("the event went")
+	}
+}
+
+// A night shift the day before a range still shows its morning in it.
+func TestOccurrencesKeepNightShiftMorning(t *testing.T) {
+	s := newTestStore(t, at("2026-12-01 10:00"))
+	mustCreate(t, s, Event{Title: "Shift", Category: "whitney", Start: dt("2026-11-30"), StartTime: "19:00", EndTime: "07:00"}, nil)
+	occs, err := s.Occurrences(dt("2026-12-01"), dt("2026-12-07"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(occs) != 1 || occs[0].Date != dt("2026-11-30") || !occs[0].NextDay {
+		t.Errorf("occurrences %+v", occs)
+	}
+	if occs, _ = s.Occurrences(dt("2026-12-02"), dt("2026-12-07")); len(occs) != 0 {
+		t.Errorf("a shift two days back showed %+v", occs)
+	}
+}
