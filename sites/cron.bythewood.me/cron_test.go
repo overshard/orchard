@@ -391,7 +391,7 @@ func TestPagesRender(t *testing.T) {
 	}
 	w = httptest.NewRecorder()
 	s.routes().ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "reach your phone") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "reaches your phone") {
 		t.Errorf("signed out root %d", w.Code)
 	}
 	w = httptest.NewRecorder()

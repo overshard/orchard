@@ -3,7 +3,8 @@
 <head>
 {{template "suite-head"}}
 <title>cron &middot; a calendar that reaches your phone</title>
-<meta name="description" content="A calendar of events, todos and birthdays with alerts, plus scheduled checks, pushed to your phone through your own ntfy with a snooze on every one.">
+<meta name="description" content="A month view of events, todos, birthdays, time off and a partner's shifts, with alerts pushed to your phone over ntfy and a snooze on every one. Scheduled checks run beside it.">
+<link rel="stylesheet" href="{{asset "static/app.css"}}">
 <script src="https://analytics.bythewood.me/static/collector.js" data-collector-id="035ab01b-5324-4b9e-96a5-b441d9b443f5" async></script>
 </head>
 <body class="o-body">
@@ -15,7 +16,7 @@
     <div>
       <span class="o-lab">cron &middot; ntfy &middot; self-hosted</span>
       <h1>A calendar that <em>reaches your phone</em>.</h1>
-      <p class="o-lede">Events, todos, birthdays and time off on a month, each with its own alerts that reach your phone over ntfy. Type one in plain words and it shows what it read before it saves. Checks ask a model to look something up on a schedule and only push when the answer matters, and every push has a snooze button.</p>
+      <p class="o-lede">A month of events, todos, birthdays, time off and your partner's shifts, with trips that run across days and repeats like every other Wednesday. Type one in plain words and it shows what it read before it saves, and every alert comes to your phone over ntfy with a snooze on it.</p>
       <div class="o-ctas">
         <a class="o-btn o-btn-p" href="/login">Access dashboard &rarr;</a>
         <a class="o-btn" href="{{.Source}}" target="_blank" rel="noopener">Source</a>
@@ -23,23 +24,54 @@
     </div>
     <div class="o-win" aria-label="A staged picture of the calendar">
       <div class="o-win-bar"><i></i><i></i><i></i><span class="u">cron.bythewood.me</span><span class="o-staged">STAGED</span></div>
-      <div class="o-win-body">
+      <div class="o-win-body lmo">
         <span class="o-lab">calendar</span>
-        <div class="t" data-co>December, <em class="bad">one todo overdue</em>.</div>
-        <div>
-          <div class="o-rw" data-co><span class="o-dot bad"></span><span class="n">Renew the domain</span><span class="o-chip">todo</span><span class="m">from Mon Nov 30</span></div>
-          <div class="o-rw"><span class="o-dot"></span><span class="n">Dentist</span><span class="o-chip">event</span><span class="m">Thu 2:30p</span></div>
-          <div class="o-rw"><span class="o-dot"></span><span class="n">Office closed</span><span class="o-chip">off</span><span class="m">Dec 24 to Jan 1</span></div>
-          <div class="o-rw"><span class="o-dot"></span><span class="n">Go release notes</span><span class="o-chip brass">check</span><span class="m">Mon 9:00am</span></div>
+        <div class="t" data-co>December, <em>three things today</em>.</div>
+        <div class="mo2" aria-hidden="true">
+          <div class="dows"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
+          <div class="mw l1">
+            <span class="mc past" style="grid-column: 1"><span class="dn">6</span></span><span class="mc past" style="grid-column: 2"><span class="dn">7</span></span><span class="mc past" style="grid-column: 3"><span class="dn">8</span></span><span class="mc past" style="grid-column: 4"><span class="dn">9</span></span><span class="mc past" style="grid-column: 5"><span class="dn">10</span></span><span class="mc past" style="grid-column: 6"><span class="dn">11</span></span><span class="mc past" style="grid-column: 7"><span class="dn">12</span></span>
+            <span class="bar c-off cr" style="grid-column: 6 / 8; grid-row: 2" data-co><span class="m">off</span><span class="n">Cabin trip</span></span>
+            <div class="mi past" style="grid-column: 1"></div>
+            <div class="mi past" style="grid-column: 2"><span class="it c-todo todo done"><i class="g"></i><span class="n">Pay the water bill</span></span></div>
+            <div class="mi past" style="grid-column: 3"><span class="it c-event"><i class="g"></i><span class="t">7p</span><span class="n">Trash out</span></span></div>
+            <div class="mi past" style="grid-column: 4"><span class="it c-birthday allday"><i class="g"></i><span class="n">Sam's birthday</span></span><span class="it c-event"><i class="g"></i><span class="t">6p</span><span class="n">Book club</span></span></div>
+            <div class="mi past" style="grid-column: 5"><span class="it c-whitney"><i class="g"></i><span class="t">7p</span><span class="n">Night shift</span></span></div>
+            <div class="mi past" style="grid-column: 6"><span class="it c-whitney morn"><i class="g"></i><span class="t">to 7a</span><span class="n">Night shift</span></span></div>
+            <div class="mi past" style="grid-column: 7"></div>
+          </div>
+          <div class="mw l1">
+            <span class="mc past" style="grid-column: 1"><span class="dn">13</span></span><span class="mc past" style="grid-column: 2"><span class="dn">14</span></span><span class="mc past" style="grid-column: 3"><span class="dn">15</span></span><span class="mc past" style="grid-column: 4"><span class="dn">16</span></span><span class="mc today sel" style="grid-column: 5"><span class="dn">17</span></span><span class="mc" style="grid-column: 6"><span class="dn">18</span></span><span class="mc" style="grid-column: 7"><span class="dn">19</span></span>
+            <span class="bar c-off cl" style="grid-column: 1 / 3; grid-row: 2"><span class="m">off</span><span class="n">Cabin trip</span></span>
+            <div class="mi past" style="grid-column: 1"></div>
+            <div class="mi past" style="grid-column: 2"></div>
+            <div class="mi past" style="grid-column: 3"><span class="it c-event"><i class="g"></i><span class="t">7p</span><span class="n">Trash out</span></span></div>
+            <div class="mi past" style="grid-column: 4"></div>
+            <div class="mi" style="grid-column: 5"><span class="it c-todo todo"><i class="g"></i><span class="n">Call the plumber</span></span><span class="it c-event"><i class="g"></i><span class="t">2:30p</span><span class="n">Dentist</span></span><span class="it c-whitney"><i class="g"></i><span class="t">7p</span><span class="n">Night shift</span></span></div>
+            <div class="mi" style="grid-column: 6"><span class="it c-whitney morn" data-co><i class="g"></i><span class="t">to 7a</span><span class="n">Night shift</span></span><span class="it c-whitney"><i class="g"></i><span class="t">7p</span><span class="n">Night shift</span></span></div>
+            <div class="mi" style="grid-column: 7"><span class="it c-whitney morn"><i class="g"></i><span class="t">to 7a</span><span class="n">Night shift</span></span><span class="it c-event"><i class="g"></i><span class="t">8p</span><span class="n">Concert</span></span></div>
+          </div>
+          <div class="mw l1">
+            <span class="mc" style="grid-column: 1"><span class="dn">20</span></span><span class="mc" style="grid-column: 2"><span class="dn">21</span></span><span class="mc" style="grid-column: 3"><span class="dn">22</span></span><span class="mc" style="grid-column: 4"><span class="dn">23</span></span><span class="mc" style="grid-column: 5"><span class="dn">24</span></span><span class="mc" style="grid-column: 6"><span class="dn">25</span></span><span class="mc" style="grid-column: 7"><span class="dn">26</span></span>
+            <span class="bar c-off cr" style="grid-column: 5 / 8; grid-row: 2"><span class="m">off</span><span class="n">Office closed</span></span>
+            <div class="mi" style="grid-column: 1"></div>
+            <div class="mi" style="grid-column: 2"><span class="it c-todo todo"><i class="g"></i><span class="n">Return the library books</span></span></div>
+            <div class="mi" style="grid-column: 3"><span class="it c-event"><i class="g"></i><span class="t">7p</span><span class="n">Trash out</span></span></div>
+            <div class="mi" style="grid-column: 4"></div>
+            <div class="mi" style="grid-column: 5"></div>
+            <div class="mi" style="grid-column: 6"><span class="it c-holiday allday"><i class="g"></i><span class="n">Christmas</span></span></div>
+            <div class="mi" style="grid-column: 7"></div>
+          </div>
         </div>
-        <div class="o-push" data-co><div class="h"><span>ntfy &middot; reminders</span><span>Thu 1:30pm</span></div><b>Dentist</b><div class="acts"><span>Snooze 1h</span></div></div>
+        <div class="o-push" data-co><div class="h"><span>ntfy &middot; reminders</span><span>1:30pm</span></div><b>Dentist</b>Today, 2:30pm<div class="acts"><span>Snooze 1h</span></div></div>
       </div>
     </div>
   </section>
   <div class="o-wrap o-legend">
-    <div><span class="o-pin">1</span><span>The title says what needs you, so an overdue todo is the first thing you see.</span></div>
-    <div><span class="o-pin">2</span><span>A todo left undone stays overdue on today until it's ticked or moved.</span></div>
-    <div><span class="o-pin">3</span><span>Every push carries Snooze 1h, and it works from the lock screen.</span></div>
+    <div><span class="o-pin">1</span><span>The title says what needs you, so a busy day or an overdue todo is the first thing you read.</span></div>
+    <div><span class="o-pin">2</span><span>A trip or a week off is one bar across the days it covers, and it carries on into the next week.</span></div>
+    <div><span class="o-pin">3</span><span>A night shift sits on the night it starts and shows faint on the morning it ends.</span></div>
+    <div><span class="o-pin">4</span><span>Every push carries Snooze 1h, and it works from the lock screen.</span></div>
   </div>
   <div class="o-ov"></div>
 </div>
@@ -50,9 +82,100 @@
 <section class="o-hsec">
   <div class="o-frow">
     <div class="o-ftxt">
-      <span class="o-lab">checks</span>
-      <h3>A question on a schedule</h3>
-      <p>Write what to look up and when to push. The model searches the web and only sends something when the answer clears the bar you wrote down.</p>
+      <span class="o-lab">quick add</span>
+      <h3>Say it the way you'd say it</h3>
+      <p>Type a line like you'd text it and the box marks the date, the time, the repeat and the alerts it found, then shows the next few dates before anything is saved. A birthday repeats every year and gets a week's notice and the day of without asking.</p>
+      <ul><li>Repeats every other week, on the last Friday, or until a date</li><li>Skip one day of a repeat or move only that one</li></ul>
+    </div>
+    <div class="o-crop lqa">
+      <span class="o-staged">STAGED</span>
+      <div class="qa"><span class="k" aria-hidden="true">+</span><span class="in">book club every other wed 6p remind me 1 hour before</span></div>
+      <div class="qp">
+        <div class="mir">book club <span class="tk repeat">every other</span> <span class="tk repeat">wed</span> <span class="tk time">6p</span> <span class="tk alert">remind me 1 hour before</span></div>
+        <div class="pv"><div><small>title</small>Book club</div><div><small>category</small><span class="sw2 c-event"></span>Events</div><div><small>when</small>Wed Dec 2, 6p</div><div><small>repeats</small>every other week on Wed</div><div><small>alerts</small>1 hour before</div></div>
+        <div class="nx"><small>next</small><span>Wed Dec 2 6p</span><span>Wed Dec 16 6p</span><span>Wed Dec 30 6p</span><span>Wed Jan 13 2027 6p</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="o-frow flip">
+    <div class="o-ftxt">
+      <span class="o-lab">todos</span>
+      <h3>Todos with a date or without</h3>
+      <p>A todo with a date sits on its day, and if it's left undone it stays on today as overdue until it's ticked or moved, with a button to bring it forward. One with no date waits on its own list beside the month until it's done or given a day.</p>
+      <ul><li>Ticked ones stay on their day, struck through</li></ul>
+    </div>
+    <div class="o-crop lst">
+      <span class="o-staged">STAGED</span>
+      <div class="grp warn">overdue &middot; 1</div>
+      <ul class="evl">
+        <li class="ev"><span class="ck"></span><div class="b"><span class="ti">Renew the domain</span><div class="ds"><span>from Mon Dec 14</span></div></div><span class="o-btn o-btn-sm">&rarr; today</span></li>
+      </ul>
+      <div class="grp">no date &middot; 3 open</div>
+      <ul class="evl">
+        <li class="ev"><span class="ck"></span><div class="b"><span class="ti">Fix the porch light</span><div class="ds"><span>added Sat Dec 12</span></div></div><span class="o-btn o-btn-sm">date</span></li>
+        <li class="ev"><span class="ck"></span><div class="b"><span class="ti">Order new furnace filters</span><div class="ds"><span>added Tue Dec 15</span></div></div><span class="o-btn o-btn-sm">date</span></li>
+        <li class="ev"><span class="ck on"></span><div class="b"><span class="ti done">Return the library books</span><div class="ds"><span>done today</span></div></div></li>
+      </ul>
+    </div>
+  </div>
+  <div class="o-frow">
+    <div class="o-ftxt">
+      <span class="o-lab">shifts</span>
+      <h3>A partner's shifts on the same month</h3>
+      <p>Their shifts get a colour of their own, so you can see which nights they're working next to everything else. A shift from 7p to 7a sits on the night it starts, and like every category it has a filter that hides it when you'd rather not see it.</p>
+    </div>
+    <div class="o-crop lsh">
+      <span class="o-staged">STAGED</span>
+      <div class="flt"><span class="fc c-event"><span class="sw"></span><span class="lb">Events</span></span><span class="fc c-todo"><span class="sw"></span><span class="lb">Todos</span></span><span class="fc c-whitney"><span class="sw"></span><span class="lb">Shifts</span></span><span class="fc c-holiday off"><span class="sw"></span><span class="lb">Holidays</span></span></div>
+      <div class="mo2" aria-hidden="true">
+        <div class="dows"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
+        <div class="mw l0">
+          <span class="mc" style="grid-column: 1"><span class="dn">3</span></span><span class="mc" style="grid-column: 2"><span class="dn">4</span></span><span class="mc" style="grid-column: 3"><span class="dn">5</span></span><span class="mc" style="grid-column: 4"><span class="dn">6</span></span><span class="mc" style="grid-column: 5"><span class="dn">7</span></span><span class="mc" style="grid-column: 6"><span class="dn">8</span></span><span class="mc" style="grid-column: 7"><span class="dn">9</span></span>
+          <div class="mi" style="grid-column: 1"></div>
+          <div class="mi" style="grid-column: 2"></div>
+          <div class="mi" style="grid-column: 3"><span class="it c-whitney"><i class="g"></i><span class="t">7p</span><span class="n">Night shift</span></span></div>
+          <div class="mi" style="grid-column: 4"><span class="it c-whitney morn"><i class="g"></i><span class="t">to 7a</span><span class="n">Night shift</span></span><span class="it c-event"><i class="g"></i><span class="t">6p</span><span class="n">Book club</span></span></div>
+          <div class="mi" style="grid-column: 5"><span class="it c-whitney"><i class="g"></i><span class="t">7p</span><span class="n">Night shift</span></span></div>
+          <div class="mi" style="grid-column: 6"><span class="it c-whitney morn"><i class="g"></i><span class="t">to 7a</span><span class="n">Night shift</span></span></div>
+          <div class="mi" style="grid-column: 7"><span class="it c-whitney"><i class="g"></i><span class="t">7p</span><span class="n">Night shift</span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="o-frow flip">
+    <div class="o-ftxt">
+      <span class="o-lab">alerts</span>
+      <h3>On the lock screen, with a snooze</h3>
+      <p>An event can carry as many alerts as it needs, a week before and the morning of, or an hour before it starts. Each one comes over your own ntfy, and Snooze 1h sends it again an hour later.</p>
+    </div>
+    <div class="o-crop">
+      <span class="o-staged">STAGED</span>
+      <div class="o-phone">
+        <div class="clk">9:00</div>
+        <div class="dt">Wednesday, March 3</div>
+        <div class="o-push"><div class="h"><span>ntfy &middot; reminders</span><span>now</span></div><b>Sam's birthday</b>Today, all day<div class="acts"><span>Snooze 1h</span></div></div>
+        <div class="o-push"><div class="h"><span>ntfy &middot; reminders</span><span>7:00am</span></div><b>Dentist</b>Today, 2:30pm<div class="acts"><span>Snooze 1h</span></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="o-frow">
+    <div class="o-ftxt">
+      <span class="o-lab">undo</span>
+      <h3>Every change can be taken back</h3>
+      <p>Each add, edit, skip or tick goes in a list with who made it and an Undo beside it. An assistant with its own key shows up there by name, so anything it added through the API is as easy to undo as your own.</p>
+    </div>
+    <div class="o-crop lst">
+      <span class="o-staged">STAGED</span>
+      <div class="ev"><span class="tag c-event">evt</span><div class="b"><div class="ti">Added Concert at the park</div><div class="ds"><span class="src">assistant &middot; 2m ago</span></div></div><span class="o-btn o-btn-sm">Undo</span></div>
+      <div class="ev"><span class="tag c-todo">todo</span><div class="b"><div class="ti">Ticked Return the library books</div><div class="ds"><span class="src">you &middot; 1h ago</span></div></div><span class="o-btn o-btn-sm">Undo</span></div>
+      <div class="ev"><span class="tag c-whitney">whit</span><div class="b"><div class="ti">Skipped a day of Night shift</div><div class="ds"><span class="src">you &middot; yesterday</span></div></div><span class="o-btn o-btn-sm">Undo</span></div>
+    </div>
+  </div>
+  <div class="o-frow flip">
+    <div class="o-ftxt">
+      <span class="o-lab">jobs</span>
+      <h3>Checks and quotes on a schedule</h3>
+      <p>Beside the calendar are jobs. A check asks a model to look something up on a schedule and only pushes when the answer clears the bar you wrote down, and a quote watches a ticker and pushes the price while it trades.</p>
       <ul><li>Pushes "Check failed" on any error</li><li>Every run is kept with its answer</li></ul>
     </div>
     <div class="o-crop">
@@ -63,38 +186,6 @@
         <dt>ran</dt><dd class="o-mono">Mon 9:00am &middot; 6.2s</dd>
         <dt>answer</dt><dd class="o-muted">No release yet, the freeze is still on. Not pushed.</dd>
       </dl>
-    </div>
-  </div>
-  <div class="o-frow flip">
-    <div class="o-ftxt">
-      <span class="o-lab">quick add</span>
-      <h3>Say it the way you'd say it</h3>
-      <p>Type a line like you'd text it and the box marks the date, the time, the repeat and the alerts it found, then shows the next few dates before anything is saved. Every change lands in a list with an undo beside it.</p>
-      <ul><li>Repeats every other week, on the last Friday, or until a date</li><li>Skip one day of a repeat or move only that one</li></ul>
-    </div>
-    <div class="o-crop">
-      <span class="o-staged">STAGED</span>
-      <div class="o-field">
-        <span>Quick add</span>
-        <span class="o-in">trash every tue 7p remind me 1 hour before</span>
-        <span class="hint mono">every week on Tue, 7p · 1 hour before · next Tue Dec 1, Tue Dec 8, Tue Dec 15</span>
-      </div>
-    </div>
-  </div>
-  <div class="o-frow">
-    <div class="o-ftxt">
-      <span class="o-lab">snooze</span>
-      <h3>One button on the push</h3>
-      <p>Every notification can send itself again in an hour, straight from the lock screen, and an event can carry as many alerts as it needs, a week before and the morning of.</p>
-    </div>
-    <div class="o-crop">
-      <span class="o-staged">STAGED</span>
-      <div class="o-phone">
-        <div class="clk">7:00</div>
-        <div class="dt">Tuesday, November 24</div>
-        <div class="o-push"><div class="h"><span>ntfy &middot; reminders</span><span>now</span></div><b>Take the recycling out</b><div class="acts"><span>Snooze 1h</span></div></div>
-        <div class="o-push" style="opacity:.55"><div class="h"><span>ntfy &middot; reminders</span><span>8:00am</span></div><b>Check failed</b><span class="o-muted">Price check, 27in monitor</span></div>
-      </div>
     </div>
   </div>
 </section>
