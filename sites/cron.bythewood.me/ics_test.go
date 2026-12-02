@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -207,5 +208,34 @@ func TestICSParts(t *testing.T) {
 	}
 	if got := icsText(`a\,b\;c\nd\\e`); got != "a,b;c\nd\\e" {
 		t.Errorf("unescape %q", got)
+	}
+}
+
+func TestICSCaps(t *testing.T) {
+	s, _ := newTestSite(t)
+	key, _ := s.store.NewKey("importer:calendar")
+	var b strings.Builder
+	b.WriteString("BEGIN:VCALENDAR\r\n")
+	for i := range icsMaxEvents + 1 {
+		fmt.Fprintf(&b, "BEGIN:VEVENT\r\nUID:e%d\r\nDTSTART;VALUE=DATE:20270101\r\nSUMMARY:x\r\nEND:VEVENT\r\n", i)
+	}
+	b.WriteString("END:VCALENDAR\r\n")
+	if code, _ := icsPost(t, s, key, "?dry_run=1", b.String()); code != http.StatusRequestEntityTooLarge {
+		t.Errorf("too many events got %d", code)
+	}
+	huge := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:" + strings.Repeat("x", icsMaxBytes) + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	if code, _ := icsPost(t, s, key, "?dry_run=1", huge); code == http.StatusOK {
+		t.Error("a file over the cap was taken")
+	}
+	ex := "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:ex\r\nDTSTART;VALUE=DATE:20270101\r\nRRULE:FREQ=DAILY\r\nSUMMARY:x\r\nEXDATE;VALUE=DATE:" +
+		strings.TrimSuffix(strings.Repeat("20270102,", icsMaxExdates+1), ",") + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+	if _, rep := icsPost(t, s, key, "?dry_run=1", ex); rep.New != 0 || rep.Skipped != 1 {
+		t.Errorf("too many exdates gave %+v", rep)
+	}
+
+	// A long folded line unfolds whole.
+	lines, err := icsUnfold("SUMMARY:a\r\n" + strings.Repeat(" b\r\n", 5000) + "UID:1")
+	if err != nil || len(lines) != 2 || len(lines[0]) != len("SUMMARY:a")+5000 || lines[1] != "UID:1" {
+		t.Errorf("unfolded %d lines, %v", len(lines), err)
 	}
 }

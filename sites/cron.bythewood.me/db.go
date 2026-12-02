@@ -157,6 +157,8 @@ CREATE INDEX IF NOT EXISTS changes_at ON changes(at DESC);
 // indexes go on columns migrate adds, so they run after it.
 const indexes = `
 CREATE INDEX IF NOT EXISTS runs_event ON runs(event_id, at DESC);
+CREATE INDEX IF NOT EXISTS runs_missed ON runs(at DESC) WHERE missed!='';
+CREATE INDEX IF NOT EXISTS occurrences_orig ON occurrences(orig_date);
 `
 
 func OpenStore(path string) (*Store, error) {
@@ -304,7 +306,7 @@ func (s *Store) Soonest() time.Time {
 	_ = s.db.QueryRow(`SELECT MIN(t) FROM (
 	  SELECT MIN(next_run) AS t FROM jobs WHERE enabled=1 AND next_run>0
 	  UNION ALL SELECT MIN(next_fire) FROM alerts WHERE enabled=1 AND next_fire>0
-	  UNION ALL SELECT MIN(snooze_at) FROM alerts WHERE snooze_at>0)`).Scan(&n)
+	  UNION ALL SELECT MIN(snooze_at) FROM alerts WHERE enabled=1 AND snooze_at>0)`).Scan(&n)
 	return fromUnix(n.Int64)
 }
 
@@ -338,20 +340,35 @@ func (s *Store) Insert(j Job) (int64, error) {
 }
 
 // Update saves what a person can edit and clears the failure count, since an
-// edit is somebody looking at it.
+// edit is somebody looking at it. updated_at always moves, even twice in a
+// second, since the scheduler checks it to see an edit made during a run.
 func (s *Store) Update(j Job) error {
 	_, err := s.db.Exec(`UPDATE jobs SET name=?, kind=?, cron=?, at_unix=?, title=?, message=?, priority=?,
-	  link=?, enabled=?, next_run=?, failures=0, updated_at=? WHERE id=?`,
+	  link=?, enabled=?, next_run=?, failures=0, updated_at=MAX(?, updated_at+1) WHERE id=?`,
 		j.Name, j.Kind, j.Cron, unix(j.At), j.Title, j.Message, j.Priority, j.Link, b2i(j.Enabled),
 		unix(j.NextRun), time.Now().Unix(), j.ID)
 	return err
 }
 
-// Reschedule is the scheduler's write after a fire, which leaves anything a
-// person changed in the meantime alone.
+// Reschedule sets a job's next run and how its last one went, whatever was
+// changed since it was read. The scheduler uses rescheduleIf instead.
 func (s *Store) Reschedule(id int64, next time.Time, failures int, ran time.Time, errText string) error {
 	_, err := s.db.Exec(`UPDATE jobs SET next_run=?, failures=?, last_run=?, last_err=? WHERE id=?`,
 		unix(next), failures, unix(ran), errText, id)
+	return err
+}
+
+// rescheduleIf is Reschedule for a job still as it was when read, so an edit
+// made while it ran is never written over.
+func (s *Store) rescheduleIf(j Job, next time.Time, failures int, ran time.Time, errText string) error {
+	_, err := s.db.Exec(`UPDATE jobs SET next_run=?, failures=?, last_run=?, last_err=? WHERE id=? AND updated_at=?`,
+		unix(next), failures, unix(ran), errText, j.ID, unix(j.Updated))
+	return err
+}
+
+// deleteIf deletes a one-shot that landed, unless it was edited meanwhile.
+func (s *Store) deleteIf(j Job) error {
+	_, err := s.db.Exec(`DELETE FROM jobs WHERE id=? AND updated_at=?`, j.ID, unix(j.Updated))
 	return err
 }
 
@@ -481,14 +498,33 @@ func (s *Store) RunsSince(t time.Time) ([]Run, error) {
 
 // LastRuns is each job's newest n runs, oldest first, for its tick strip.
 func (s *Store) LastRuns(n int) (map[int64][]Run, error) {
-	rows, err := s.runs(`SELECT `+runCols+` FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY at DESC, id DESC) AS rn
-	  FROM runs) WHERE rn<=? ORDER BY at, id`, n)
+	var ids []int64
+	rows, err := s.db.Query(`SELECT id FROM jobs`)
 	if err != nil {
 		return nil, err
 	}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	out := map[int64][]Run{}
-	for _, r := range rows {
-		out[r.JobID] = append(out[r.JobID], r)
+	for _, id := range ids {
+		runs, err := s.runs(`SELECT `+runCols+` FROM runs WHERE job_id=? ORDER BY at DESC, id DESC LIMIT ?`, id, n)
+		if err != nil {
+			return nil, err
+		}
+		if len(runs) > 0 {
+			slices.Reverse(runs)
+			out[id] = runs
+		}
 	}
 	return out, nil
 }
@@ -499,15 +535,14 @@ func (s *Store) MarkRun(id int64, missed, errText string) error {
 	return err
 }
 
-func (s *Store) Counts() (jobs, runs, pushed int) {
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE enabled=1`).Scan(&jobs)
-	_ = s.db.QueryRow(`SELECT COUNT(*), COALESCE(SUM(pushed),0) FROM runs`).Scan(&runs, &pushed)
-	return
-}
+// changesFor is how long a change stays undoable.
+const changesFor = 90 * 24 * time.Hour
 
-// Prune keeps two years of runs and drops snooze buttons nobody pressed.
+// Prune keeps two years of runs and 90 days of changes, and drops snooze
+// buttons nobody pressed.
 func (s *Store) Prune(now time.Time) {
 	_, _ = s.db.Exec(`DELETE FROM runs WHERE at<?`, now.AddDate(-2, 0, 0).Unix())
+	_, _ = s.db.Exec(`DELETE FROM changes WHERE at<?`, now.Add(-changesFor).Unix())
 	_, _ = s.db.Exec(`DELETE FROM snoozes WHERE expires_at<?`, now.Unix())
 }
 

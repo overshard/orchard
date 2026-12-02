@@ -233,3 +233,24 @@ func TestMigrateLeavesOthers(t *testing.T) {
 		t.Errorf("one-shot became %+v with %+v", ev, alerts)
 	}
 }
+
+// One job that can't be moved stays a job and the others still move.
+func TestMigrateKeepsABadJob(t *testing.T) {
+	now := at("2026-12-01 10:00")
+	s := newTestStore(t, now)
+	bad := migJob(t, s, now, Job{Name: "   ", Cron: "0 9 * * *", Message: "m"})
+	good := migJob(t, s, now, Job{Name: "Water plants", Cron: "0 9 * * 6", Message: "m"})
+	res, err := s.migrateJobs(ny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := res.kept[bad.ID]; !ok || len(res.plans) != 1 {
+		t.Errorf("kept %v plans %d", res.kept, len(res.plans))
+	}
+	if to, on := migratedTo(t, s, bad.ID); to != 0 || !on {
+		t.Errorf("the bad job was paused, to %d", to)
+	}
+	if to, on := migratedTo(t, s, good.ID); to == 0 || on {
+		t.Error("the good job didn't move")
+	}
+}

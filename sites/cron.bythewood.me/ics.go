@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -50,22 +51,48 @@ func (c icsComp) text(name string) string {
 	return strings.TrimSpace(icsText(p.Value))
 }
 
+// What one import may hold, so a hostile file can't take the container's
+// 128MB.
+const (
+	icsMaxBytes   = 2 << 20
+	icsMaxLines   = 60000
+	icsMaxEvents  = 5000
+	icsMaxProps   = 200
+	icsMaxExdates = 1000
+)
+
+var errICSTooBig = fmt.Errorf("that file is too big for one import, which takes up to %d events", icsMaxEvents)
+
 // icsUnfold joins the folded lines back up, where a line starting with a space
 // or tab carries on the one before.
-func icsUnfold(raw string) []string {
-	raw = strings.ReplaceAll(raw, "\r\n", "\n")
-	raw = strings.ReplaceAll(raw, "\r", "\n")
+func icsUnfold(raw string) ([]string, error) {
+	if !strings.Contains(raw, "\n") {
+		raw = strings.ReplaceAll(raw, "\r", "\n")
+	}
 	var out []string
-	for _, l := range strings.Split(raw, "\n") {
-		if l != "" && (l[0] == ' ' || l[0] == '\t') && len(out) > 0 {
-			out[len(out)-1] += l[1:]
-			continue
-		}
-		if strings.TrimSpace(l) != "" {
-			out = append(out, l)
+	var b strings.Builder
+	flush := func() {
+		if b.Len() > 0 {
+			out = append(out, b.String())
+			b.Reset()
 		}
 	}
-	return out
+	for l := range strings.SplitSeq(raw, "\n") {
+		l = strings.TrimSuffix(l, "\r")
+		if l != "" && (l[0] == ' ' || l[0] == '\t') && b.Len() > 0 {
+			b.WriteString(l[1:])
+			continue
+		}
+		flush()
+		if strings.TrimSpace(l) != "" {
+			if len(out) >= icsMaxLines {
+				return nil, errICSTooBig
+			}
+			b.WriteString(l)
+		}
+	}
+	flush()
+	return out, nil
 }
 
 func icsSplit(s string, sep byte) []string {
@@ -97,8 +124,11 @@ func icsLine(l string) (icsProp, bool) {
 		return icsProp{}, false
 	}
 	head := icsSplit(l[:colon], ';')
-	p := icsProp{Name: strings.ToUpper(strings.TrimSpace(head[0])), Params: map[string]string{}, Value: l[colon+1:]}
+	p := icsProp{Name: strings.ToUpper(strings.TrimSpace(head[0])), Value: l[colon+1:]}
 	for _, kv := range head[1:] {
+		if p.Params == nil {
+			p.Params = map[string]string{}
+		}
 		k, v, _ := strings.Cut(kv, "=")
 		p.Params[strings.ToUpper(strings.TrimSpace(k))] = strings.Trim(v, `"`)
 	}
@@ -107,11 +137,15 @@ func icsLine(l string) (icsProp, bool) {
 
 // icsEvents is every VEVENT in the file, leaving out anything nested in one
 // like a VALARM.
-func icsEvents(raw string) []icsComp {
+func icsEvents(raw string) ([]icsComp, error) {
+	lines, err := icsUnfold(raw)
+	if err != nil {
+		return nil, err
+	}
 	var out []icsComp
 	var cur icsComp
 	var stack []string
-	for _, l := range icsUnfold(raw) {
+	for _, l := range lines {
 		p, ok := icsLine(l)
 		if !ok {
 			continue
@@ -127,6 +161,9 @@ func icsEvents(raw string) []icsComp {
 		case "END":
 			if len(stack) > 0 {
 				if stack[len(stack)-1] == "VEVENT" {
+					if len(out) >= icsMaxEvents {
+						return nil, errICSTooBig
+					}
 					out = append(out, cur)
 				}
 				stack = stack[:len(stack)-1]
@@ -134,10 +171,13 @@ func icsEvents(raw string) []icsComp {
 			continue
 		}
 		if len(stack) > 0 && stack[len(stack)-1] == "VEVENT" {
+			if len(cur) >= icsMaxProps {
+				return nil, fmt.Errorf("an event has more than %d lines", icsMaxProps)
+			}
 			cur = append(cur, p)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func icsText(s string) string {
@@ -317,11 +357,15 @@ func icsUID(c icsComp) string {
 
 // parseICS reads a file into events ready to save, with everything it couldn't
 // represent flagged.
-func parseICS(raw string, loc *time.Location, today Date, partner []string) icsParsed {
+func parseICS(raw string, loc *time.Location, today Date, partner []string) (icsParsed, error) {
 	var out icsParsed
+	comps, err := icsEvents(raw)
+	if err != nil {
+		return out, err
+	}
 	index := map[string]int{}
 	var instances []icsComp
-	for _, c := range icsEvents(raw) {
+	for _, c := range comps {
 		if _, ok := c.get("RECURRENCE-ID"); ok {
 			instances = append(instances, c)
 			continue
@@ -371,7 +415,7 @@ func parseICS(raw string, loc *time.Location, today Date, partner []string) icsP
 			it.overrides = append(it.overrides, o)
 		}
 	}
-	return out
+	return out, nil
 }
 
 // icsAhead says whether any of the event's dates is today or later.
@@ -483,8 +527,12 @@ func icsEvent(c icsComp, loc *time.Location) (Event, []Override, []string, error
 	}
 
 	var ovs []Override
+	exdates := 0
 	for _, p := range c.all("EXDATE") {
-		for _, v := range strings.Split(p.Value, ",") {
+		for v := range strings.SplitSeq(p.Value, ",") {
+			if exdates++; exdates > icsMaxExdates {
+				return ev, nil, notes, fmt.Errorf("it skips more than %d dates", icsMaxExdates)
+			}
 			x, _, err := icsTimeOf(p, v, loc)
 			if err != nil {
 				notes = append(notes, "an EXDATE didn't read: "+err.Error())
@@ -625,7 +673,7 @@ func icsAlertsFor(it icsItem) []Alert {
 
 // importICS upserts the parsed events by UID in one transaction, which a dry
 // run rolls back. An event already here keeps its category and alerts.
-func (s *Store) importICS(p icsParsed, opt icsOpts) (icsReport, error) {
+func (s *Store) importICS(ctx context.Context, p icsParsed, opt icsOpts) (icsReport, error) {
 	rep := icsReport{DryRun: opt.Dry, Group: opt.Group, Skipped: p.skipped, Flagged: p.flags,
 		Categories: map[string]int{}, Rows: []icsRow{}}
 	if rep.Flagged == nil {
@@ -639,6 +687,9 @@ func (s *Store) importICS(p icsParsed, opt icsOpts) (icsReport, error) {
 	}
 	defer tx.Rollback()
 	for _, it := range p.items {
+		if err := ctx.Err(); err != nil {
+			return rep, err
+		}
 		ev := it.ev
 		if !opt.From.IsZero() && !icsAhead(ev, opt.From) {
 			rep.Skipped++
@@ -715,10 +766,8 @@ func (s *Store) importICS(p icsParsed, opt icsOpts) (icsReport, error) {
 	return rep, tx.Commit()
 }
 
-const icsMaxBytes = 16 << 20
-
 // runImport is both import routes once they have the file.
-func (s *site) runImport(w http.ResponseWriter, raw []byte, dry bool, from, retag string) {
+func (s *site) runImport(w http.ResponseWriter, r *http.Request, raw []byte, dry bool, from, retag string) {
 	opt := icsOpts{Dry: dry, Group: "import-" + time.Now().In(s.loc).Format("20060102-150405")}
 	if from != "" {
 		d, err := ParseDate(from)
@@ -735,12 +784,16 @@ func (s *site) runImport(w http.ResponseWriter, raw []byte, dry bool, from, reta
 		}
 	}
 	today := DateOf(s.store.now().In(s.loc))
-	p := parseICS(string(raw), s.loc, today, icsPartnerWords())
+	p, err := parseICS(string(raw), s.loc, today, icsPartnerWords())
+	if err != nil {
+		fail(w, http.StatusRequestEntityTooLarge, err)
+		return
+	}
 	if len(p.items) == 0 && p.skipped == 0 {
 		fail(w, http.StatusBadRequest, errors.New("there are no events in that file"))
 		return
 	}
-	rep, err := s.store.importICS(p, opt)
+	rep, err := s.store.importICS(r.Context(), p, opt)
 	if err != nil {
 		fail(w, http.StatusInternalServerError, err)
 		return
@@ -753,8 +806,10 @@ func (s *site) runImport(w http.ResponseWriter, raw []byte, dry bool, from, reta
 
 func (s *site) importUpload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	r.Body = http.MaxBytesReader(w, r.Body, icsMaxBytes)
-	if err := r.ParseMultipartForm(icsMaxBytes); err != nil {
+	// Room for the multipart framing around a file at the cap, and only a
+	// little of it held in memory.
+	r.Body = http.MaxBytesReader(w, r.Body, icsMaxBytes+64<<10)
+	if err := r.ParseMultipartForm(256 << 10); err != nil {
 		fail(w, http.StatusBadRequest, errors.New("send the file as multipart form field ics"))
 		return
 	}
@@ -764,12 +819,16 @@ func (s *site) importUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer f.Close()
-	raw, err := io.ReadAll(f)
+	raw, err := io.ReadAll(io.LimitReader(f, icsMaxBytes+1))
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}
-	s.runImport(w, raw, r.FormValue("dry_run") == "1", r.FormValue("from"), r.FormValue("retag"))
+	if len(raw) > icsMaxBytes {
+		fail(w, http.StatusRequestEntityTooLarge, errors.New("that file is over 2MB"))
+		return
+	}
+	s.runImport(w, r, raw, r.FormValue("dry_run") == "1", r.FormValue("from"), r.FormValue("retag"))
 }
 
 func (s *site) apiImport(w http.ResponseWriter, r *http.Request, _ string) {
@@ -779,5 +838,5 @@ func (s *site) apiImport(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	q := r.URL.Query()
-	s.runImport(w, raw, q.Get("dry_run") == "1", q.Get("from"), q.Get("retag"))
+	s.runImport(w, r, raw, q.Get("dry_run") == "1", q.Get("from"), q.Get("retag"))
 }

@@ -209,9 +209,9 @@ func TestAlertMissedWhileDown(t *testing.T) {
 		t.Errorf("fired again %+v", push.sent)
 	}
 
-	// A timed alert never fires once its event has begun.
+	// A timed alert never fires once its event has begun, past the grace.
 	vet := mustCreate(t, s.store, Event{Title: "Vet", Start: dt("2026-12-03"), StartTime: "14:00"}, nil)
-	*clock = at("2026-12-03 14:10")
+	*clock = at("2026-12-03 14:16")
 	fireAll(s)
 	if push.count() != 1 {
 		t.Errorf("fired after the start %+v", push.sent)
@@ -354,5 +354,134 @@ func TestJobsAndAlertsTogether(t *testing.T) {
 	fireAll(s)
 	if push.count() != 2 {
 		t.Errorf("sent %+v", push.sent)
+	}
+}
+
+// A "when it starts" alert is due the second the event starts, so the loop
+// always reaches it a little after that.
+func TestAlertAtStartFires(t *testing.T) {
+	s, push, clock := alertSite(t, at("2026-12-01 10:00"))
+	ev := mustCreate(t, s.store, Event{Title: "Standup", Start: dt("2026-12-01"), StartTime: "15:00"}, []Alert{{MinutesBefore: 0, Enabled: true}})
+	if a := alertsOf(t, s, ev.ID)[0]; !a.NextFire.Equal(at("2026-12-01 15:00")) {
+		t.Fatalf("next %s", a.NextFire)
+	}
+	*clock = at("2026-12-01 15:00").Add(300 * time.Millisecond)
+	fireAll(s)
+	if push.count() != 1 || push.sent[0].Body != "Today, 3:00p" {
+		t.Fatalf("sent %+v", push.sent)
+	}
+	if runs, _ := s.store.FindRuns(RunFilter{Result: "missed", Limit: 10}); len(runs) != 0 {
+		t.Errorf("logged as missed %+v", runs)
+	}
+
+	// A dropped one is retried inside the grace, and not past it.
+	late := mustCreate(t, s.store, Event{Title: "Call", Start: dt("2026-12-01"), StartTime: "16:00"}, []Alert{{MinutesBefore: 0, Enabled: true}})
+	push.err = errors.New("ntfy down")
+	*clock = at("2026-12-01 16:00").Add(400 * time.Millisecond)
+	fireAll(s)
+	if a := alertsOf(t, s, late.ID)[0]; a.Failures != 1 || !a.NextFire.Equal(clock.Add(retryEvery).Truncate(time.Second)) {
+		t.Fatalf("after a drop %+v", a)
+	}
+	push.err = nil
+	*clock = at("2026-12-01 16:05").Add(time.Second)
+	fireAll(s)
+	if push.count() != 2 || push.sent[1].Title != "Call" {
+		t.Errorf("the retry didn't land %+v", push.sent)
+	}
+}
+
+// A day alert later than a timed todo's start fires at the start.
+func TestDayAlertClampsToStart(t *testing.T) {
+	s, push, clock := alertSite(t, at("2026-12-01 06:00"))
+	ev := mustCreate(t, s.store, Event{Title: "Pills", Category: "todo", Start: dt("2026-12-01"), StartTime: "07:30"}, nil)
+	if a := alertsOf(t, s, ev.ID)[0]; !a.NextFire.Equal(at("2026-12-01 07:30")) || a.NextOcc != dt("2026-12-01") {
+		t.Fatalf("planned %+v", a)
+	}
+	*clock = at("2026-12-01 07:30")
+	fireAll(s)
+	if push.count() != 1 {
+		t.Errorf("sent %+v", push.sent)
+	}
+	if runs, _ := s.store.FindRuns(RunFilter{Result: "missed", Limit: 10}); len(runs) != 0 {
+		t.Errorf("logged as missed %+v", runs)
+	}
+}
+
+// An ntfy outage of a few hours delays an all-day alert, and it still lands.
+func TestAlertRetriesThroughAnOutage(t *testing.T) {
+	s, push, clock := alertSite(t, at("2026-12-01 08:00"))
+	ev := mustCreate(t, s.store, Event{Title: "Trash day", Start: dt("2026-12-01")}, nil)
+	push.err = errors.New("ntfy down")
+	*clock = at("2026-12-01 09:00")
+	for range 24 {
+		fireAll(s)
+		*clock = clock.Add(retryEvery)
+	}
+	if a := alertsOf(t, s, ev.ID)[0]; a.Failures != 24 || !a.FiredOcc.IsZero() {
+		t.Fatalf("after two hours %+v", a)
+	}
+	push.err = nil
+	fireAll(s)
+	if push.count() != 1 {
+		t.Fatalf("sent %+v", push.sent)
+	}
+	if a := alertsOf(t, s, ev.ID)[0]; a.Failures != 0 || a.FiredOcc != dt("2026-12-01") {
+		t.Errorf("after landing %+v", a)
+	}
+}
+
+// A retry write never undoes an edit made while the push was out.
+func TestAlertRetryKeepsAnEdit(t *testing.T) {
+	s, _, clock := alertSite(t, at("2026-12-01 08:00"))
+	ev := mustCreate(t, s.store, Event{Title: "Vet", Start: dt("2026-12-03"), StartTime: "15:00"}, nil)
+	a := alertsOf(t, s, ev.ID)[0]
+	claim := a
+	claim.FiredOcc = a.NextOcc
+	claim.NextFire, claim.NextOcc = time.Time{}, Date{}
+	if err := s.store.setAlertPlan(a.ID, claim.NextFire, claim.NextOcc, claim.FiredOcc, 0); err != nil {
+		t.Fatal(err)
+	}
+	*clock = at("2026-12-01 09:00")
+	ev.StartTime = "16:00"
+	if _, err := s.store.UpdateEvent(ev, ev.Version, []Alert{{MinutesBefore: 30, Enabled: true}}, byClaude); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.store.retryAlert(claim, at("2026-12-01 09:05"), a.NextOcc, Date{}, 1); err != nil || ok {
+		t.Errorf("retry wrote over an edit: %v %v", ok, err)
+	}
+}
+
+func TestSnoozeRetriesADroppedPush(t *testing.T) {
+	s, push, clock := alertSite(t, at("2026-12-01 10:00"))
+	ev := mustCreate(t, s.store, Event{Title: "Call", Start: dt("2026-12-01"), StartTime: "13:00"}, []Alert{{MinutesBefore: 10, Enabled: true}})
+	a := alertsOf(t, s, ev.ID)[0]
+	if err := s.store.SnoozeAlert(a.ID, dt("2026-12-01"), at("2026-12-01 12:30")); err != nil {
+		t.Fatal(err)
+	}
+	push.err = errors.New("ntfy down")
+	*clock = at("2026-12-01 12:30")
+	fireAll(s)
+	if a = alertsOf(t, s, ev.ID)[0]; !a.SnoozeAt.Equal(at("2026-12-01 12:35")) || a.SnoozeOcc != dt("2026-12-01") {
+		t.Fatalf("the dropped snooze wasn't put back %+v", a)
+	}
+	push.err = nil
+	*clock = at("2026-12-01 12:35")
+	fireAll(s)
+	if push.count() != 1 || push.sent[0].Title != "Call" {
+		t.Fatalf("sent %+v", push.sent)
+	}
+	if a = alertsOf(t, s, ev.ID)[0]; !a.SnoozeAt.IsZero() {
+		t.Errorf("snooze still set %+v", a)
+	}
+}
+
+func TestSoonestSkipsDisabledSnooze(t *testing.T) {
+	s, _, _ := alertSite(t, at("2026-12-01 10:00"))
+	ev := mustCreate(t, s.store, Event{Title: "Call", Start: dt("2026-12-01"), StartTime: "13:00"}, nil)
+	a := alertsOf(t, s, ev.ID)[0]
+	_ = s.store.SnoozeAlert(a.ID, dt("2026-12-01"), at("2026-12-01 09:00"))
+	_, _ = s.store.db.Exec(`UPDATE alerts SET enabled=0, next_fire=0 WHERE id=?`, a.ID)
+	if got := s.store.Soonest(); !got.IsZero() {
+		t.Errorf("a disabled alert's snooze is soonest at %s", got)
 	}
 }
