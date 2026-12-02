@@ -66,6 +66,9 @@ func calBack(r *http.Request) string {
 
 // calBackTo is back with the selected day changed to d.
 func calBackTo(back string, d Date) string {
+	if d.IsZero() {
+		return back
+	}
 	u, err := url.Parse(back)
 	if err != nil || u.Path != "/" {
 		u = &url.URL{Path: "/"}
@@ -113,6 +116,9 @@ func calTimes(start, end string) string {
 
 // calWhen is when an event happens, its date or span and its time.
 func calWhen(ev Event, today Date) string {
+	if ev.Undated() {
+		return "no date, on the todo list"
+	}
 	out := calDay(ev.Start, today)
 	if !ev.End.IsZero() {
 		out += " to " + calDay(ev.End, today)
@@ -250,6 +256,9 @@ func calAbs(n int) int {
 // out and moved ones where they went.
 func calNext(ev Event, ov map[Date]Override, from Date, n int, today Date) []string {
 	var out []string
+	if ev.Undated() {
+		return nil
+	}
 	if ev.RRule == "" {
 		from = ev.Start
 	}
@@ -507,6 +516,20 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	var todos, doneTodos []calEntry
+	if list, err := s.store.Undated(); err == nil {
+		for _, oc := range list {
+			e := calEntry{EventID: oc.Event.ID, Title: oc.Event.Title, Cat: "todo", Mark: "todo", Todo: true, Done: oc.Done,
+				By: calByWords(oc.Event.CreatedBy), Href: "/events/" + strconv.FormatInt(oc.Event.ID, 10) + "?back=" + url.QueryEscape(back)}
+			if oc.Done {
+				e.When = "done " + ago(oc.DoneAt)
+				doneTodos = append(doneTodos, e)
+			} else {
+				e.When = "added " + ago(oc.Event.Created)
+				todos = append(todos, e)
+			}
+		}
+	}
 	withBack(dayList)
 	withBack(od)
 	kind, text := calTakeFlash(w, r)
@@ -524,7 +547,7 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 		"Prev": prev, "Next": next, "PrevHref": v.url(prev, pick(prev), v.Hide), "NextHref": v.url(next, pick(next), v.Hide),
 		"TodayHref": v.url(NewDate(today.Year, today.Month, 1), today, v.Hide),
 		"DayList":   dayList, "Overdue": od, "DayName": calDay(v.Day, today), "IsToday": v.Day == today,
-		"Changes": changes, "Back": back, "FlashKind": kind, "Flash": text, "Examples": calExamples,
+		"Changes": changes, "Back": back, "Todos": todos, "DoneTodos": doneTodos, "FlashKind": kind, "Flash": text, "Examples": calExamples,
 		"NewHref": "/events/new?d=" + v.Day.String() + "&back=" + url.QueryEscape(back), "MonthName": name, "OverdueN": len(overdue),
 	})
 }
@@ -605,7 +628,11 @@ func (s *site) calDayList(v calView, occs []Occurrence, checks []Job, today Date
 func (s *site) calOcc(action string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-		orig, err := ParseDate(r.FormValue("orig"))
+		var orig Date
+		var err error
+		if action != "done" || r.FormValue("orig") != "" {
+			orig, err = ParseDate(r.FormValue("orig"))
+		}
 		back := calBack(r)
 		if err == nil {
 			switch action {
@@ -678,14 +705,13 @@ type calPreview struct {
 }
 
 // calFromParsed turns the quick add box's reading into an event and its
-// alerts. A todo with no date is for today.
-func calFromParsed(p Parsed, today Date) (Event, []Alert, error) {
+// alerts. A todo with no date goes on the undated list.
+func calFromParsed(p Parsed) (Event, []Alert, error) {
 	ev := Event{Title: p.Title, Category: p.Category, StartTime: p.StartTime, EndTime: p.EndTime, RRule: p.RRule}
 	if p.Start == "" {
 		if p.Category != "todo" {
 			return ev, nil, errors.New("say when, like friday, dec 4 or every tuesday")
 		}
-		ev.Start = today
 	} else {
 		d, err := ParseDate(p.Start)
 		if err != nil {
@@ -749,7 +775,7 @@ func (s *site) calPreviewOf(in string) (calPreview, Parsed, Event, []Alert, erro
 	now := time.Now().In(s.loc)
 	today := DateOf(now)
 	p := ParseQuick(in, now, s.loc)
-	ev, alerts, err := calFromParsed(p, today)
+	ev, alerts, err := calFromParsed(p)
 	pv := calPreview{Title: ev.Title, Category: ev.Category, Segs: calSegs(in, p.Tokens), Problems: p.Problems, Say: p.Say}
 	if pv.Category == "" {
 		pv.Category = "event"
@@ -766,6 +792,9 @@ func (s *site) calPreviewOf(in string) (calPreview, Parsed, Event, []Alert, erro
 		pv.Repeat = "once"
 	}
 	shown := alerts
+	if ev.Undated() {
+		shown = []Alert{}
+	}
 	if shown == nil {
 		n := ev
 		_ = n.normalize()
@@ -1096,9 +1125,12 @@ func calRead(r *http.Request) calForm {
 // category's own.
 func (f calForm) event() (Event, []Alert, error) {
 	ev := f.Event
-	start, err := ParseDate(f.Date)
-	if err != nil || f.Date == "" {
-		return ev, nil, errors.New("pick a date")
+	var start Date
+	var err error
+	if f.Date != "" || f.Event.Category != "todo" {
+		if start, err = ParseDate(f.Date); err != nil || f.Date == "" {
+			return ev, nil, errors.New("pick a date")
+		}
 	}
 	ev.Start = start
 	if f.End != "" {
@@ -1220,6 +1252,8 @@ func (s *site) calEventPage(w http.ResponseWriter, r *http.Request) {
 	d := r.URL.Query().Get("d")
 	oc, ov := s.calOccOf(ev, d)
 	f := calFormOf(ev, alerts, oc)
+	// So a date given later brings the todo's own alerts.
+	f.Defaults = ev.Undated()
 	if ev.RRule != "" && d != "" {
 		f.Occ, f.Scope, f.ScopePick = oc.Orig.String(), true, "one"
 	}
@@ -1290,15 +1324,19 @@ func (s *site) calSave(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, calBackTo(calBack(r), nv.Start), http.StatusSeeOther)
 		return
 	}
-	shift := nv.Start.Sub(oc.Date)
-	span := 0
-	if !nv.End.IsZero() {
-		span = nv.End.Sub(nv.Start)
-	}
-	nv.Start = ev.Start.AddDays(shift)
-	nv.End = Date{}
-	if span > 0 {
-		nv.End = nv.Start.AddDays(span)
+	landed := nv.Start
+	if !ev.Undated() && !nv.Undated() {
+		shift := nv.Start.Sub(oc.Date)
+		span := 0
+		if !nv.End.IsZero() {
+			span = nv.End.Sub(nv.Start)
+		}
+		nv.Start = ev.Start.AddDays(shift)
+		nv.End = Date{}
+		if span > 0 {
+			nv.End = nv.Start.AddDays(span)
+		}
+		landed = oc.Date.AddDays(shift)
 	}
 	if nv.RRule != "" && f.Repeat != "custom" {
 		// The weekday choices came from the date on the form, so build them
@@ -1315,7 +1353,7 @@ func (s *site) calSave(w http.ResponseWriter, r *http.Request) {
 	}
 	s.sched.Wake()
 	calFlash(w, "ok", "Saved "+got.Title)
-	http.Redirect(w, r, calBackTo(calBack(r), oc.Date.AddDays(shift)), http.StatusSeeOther)
+	http.Redirect(w, r, calBackTo(calBack(r), landed), http.StatusSeeOther)
 }
 
 func calSameAlerts(a, b []Alert) bool {

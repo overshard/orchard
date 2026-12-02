@@ -148,7 +148,17 @@ func (ev *Event) normalize() error {
 		return fmt.Errorf("category %q isn't one of %s", ev.Category, strings.Join(Categories, ", "))
 	}
 	if ev.Start.IsZero() {
-		return errors.New("an event needs a start date")
+		if ev.Category != "todo" {
+			return errors.New("an event needs a start date")
+		}
+		switch {
+		case ev.RRule != "":
+			return errors.New("a todo with no date can't repeat, give it a date")
+		case !ev.End.IsZero():
+			return errors.New("a todo with no date has no last day")
+		case ev.StartTime != "" || ev.EndTime != "":
+			return errors.New("a todo with no date has no time, give it a date")
+		}
 	}
 	if ev.End == ev.Start {
 		ev.End = Date{}
@@ -189,6 +199,9 @@ func (ev *Event) normalize() error {
 	}
 	return nil
 }
+
+// Undated is a todo with no date, which sits on the list and never fires.
+func (ev Event) Undated() bool { return ev.Start.IsZero() }
 
 func checkAlerts(ev Event, alerts []Alert) error {
 	for _, a := range alerts {
@@ -259,7 +272,9 @@ func (ev Event) occurrence(orig Date, o Override) Occurrence {
 	if o.MovedEnd != "" {
 		oc.EndTime, oc.Moved = o.MovedEnd, true
 	}
-	oc.End = oc.Date.AddDays(ev.span())
+	if !oc.Date.IsZero() {
+		oc.End = oc.Date.AddDays(ev.span())
+	}
 	oc.NextDay = oc.StartTime != "" && oc.EndTime != "" && oc.EndTime < oc.StartTime
 	return oc
 }
@@ -599,6 +614,9 @@ func (s *Store) CreateEvent(ev Event, alerts []Alert, w Who) (Event, error) {
 	if alerts == nil {
 		alerts = defaultAlerts(ev)
 	}
+	if ev.Undated() {
+		alerts = []Alert{}
+	}
 	if err := checkAlerts(ev, alerts); err != nil {
 		return Event{}, err
 	}
@@ -633,10 +651,14 @@ func (s *Store) UpsertEvent(ev Event, alerts []Alert, w Who) (Event, bool, error
 }
 
 // UpdateEvent saves ev over the event with its id, if that is still at
-// version. Nil alerts keeps the ones it has.
+// version. Nil alerts keeps the ones it has, except an undated todo given a
+// date gets the category's defaults.
 func (s *Store) UpdateEvent(ev Event, version int, alerts []Alert, w Who) (Event, error) {
 	if err := ev.normalize(); err != nil {
 		return Event{}, err
+	}
+	if ev.Undated() {
+		alerts = []Alert{}
 	}
 	if alerts != nil {
 		if err := checkAlerts(ev, alerts); err != nil {
@@ -650,6 +672,9 @@ func (s *Store) UpdateEvent(ev Event, version int, alerts []Alert, w Who) (Event
 		}
 		if old.Version != version {
 			return 0, ErrVersion
+		}
+		if alerts == nil && old.Undated() {
+			alerts = defaultAlerts(ev)
 		}
 		if alerts == nil {
 			have, err := queryAlerts(tx, `WHERE event_id=?`, ev.ID)
@@ -665,6 +690,15 @@ func (s *Store) UpdateEvent(ev Event, version int, alerts []Alert, w Who) (Event
 			if strings.Contains(err.Error(), "UNIQUE") {
 				return 0, ErrUIDTaken
 			}
+			return 0, err
+		}
+		// An undated todo's done mark is dropped when it gets a date, and a
+		// dated one's days when it loses it.
+		stale := `orig_date=''`
+		if ev.Undated() {
+			stale = `orig_date<>''`
+		}
+		if _, err := tx.Exec(`DELETE FROM occurrences WHERE event_id=? AND `+stale, ev.ID); err != nil {
 			return 0, err
 		}
 		if alerts != nil {
@@ -702,7 +736,7 @@ func (s *Store) override(w Who, id int64, orig Date, action string, fn func(o *O
 		if err != nil {
 			return 0, err
 		}
-		if !ev.Lands(orig) {
+		if !ev.Lands(orig) || orig.IsZero() && action != "done" && action != "undone" {
 			return 0, ErrNotOcc
 		}
 		list, err := queryOverrides(tx, `WHERE event_id=? AND orig_date=?`, id, orig.String())
@@ -844,7 +878,7 @@ func (s *Store) expand(events []Event, from, to Date) ([]Occurrence, error) {
 // Occurrences is everything on the calendar from from to to, both inclusive,
 // for the month view.
 func (s *Store) Occurrences(from, to Date) ([]Occurrence, error) {
-	events, err := queryEvents(s.db, `WHERE start_date<=? ORDER BY id`, to.String())
+	events, err := queryEvents(s.db, `WHERE start_date<>'' AND start_date<=? ORDER BY id`, to.String())
 	if err != nil {
 		return nil, err
 	}
@@ -854,7 +888,7 @@ func (s *Store) Occurrences(from, to Date) ([]Occurrence, error) {
 // Search is the occurrences from from to to of events whose title or notes
 // hold q, in category when it isn't empty.
 func (s *Store) Search(q string, from, to Date, category string) ([]Occurrence, error) {
-	where := `WHERE start_date<=?`
+	where := `WHERE start_date<>'' AND start_date<=?`
 	args := []any{to.String()}
 	if q = strings.TrimSpace(q); q != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
@@ -879,7 +913,7 @@ const overdueDays = 60
 // before today, looking back overdueDays, so a daily todo missed for a week
 // shows once.
 func (s *Store) OpenOverdue(today Date) ([]Occurrence, error) {
-	events, err := queryEvents(s.db, `WHERE category='todo' AND start_date<? ORDER BY id`, today.String())
+	events, err := queryEvents(s.db, `WHERE category='todo' AND start_date<>'' AND start_date<? ORDER BY id`, today.String())
 	if err != nil {
 		return nil, err
 	}
@@ -897,6 +931,39 @@ func (s *Store) OpenOverdue(today Date) ([]Occurrence, error) {
 		out = append(out, oc)
 	}
 	return out, nil
+}
+
+// undatedDoneFor is how long a done undated todo stays on the list.
+const undatedDoneFor = 7 * 24 * time.Hour
+
+// Undated is the todos with no date, the open ones oldest first and then the
+// ones done in the last week, newest first.
+func (s *Store) Undated() ([]Occurrence, error) {
+	events, err := queryEvents(s.db, `WHERE category='todo' AND start_date='' ORDER BY created_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	list, err := queryOverrides(s.db, `WHERE orig_date=''`)
+	if err != nil {
+		return nil, err
+	}
+	done := map[int64]Override{}
+	for _, o := range list {
+		done[o.EventID] = o
+	}
+	cut := s.now().Add(-undatedDoneFor)
+	var open, closed []Occurrence
+	for _, ev := range events {
+		oc := ev.occurrence(Date{}, done[ev.ID])
+		switch {
+		case !oc.Done:
+			open = append(open, oc)
+		case oc.DoneAt.After(cut):
+			closed = append(closed, oc)
+		}
+	}
+	slices.SortStableFunc(closed, func(a, b Occurrence) int { return b.DoneAt.Compare(a.DoneAt) })
+	return append(open, closed...), nil
 }
 
 // Undo puts an event back the way it was before a change, unless the event

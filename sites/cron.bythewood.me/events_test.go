@@ -331,3 +331,79 @@ func TestOpenOverdue(t *testing.T) {
 		t.Errorf("overdue %+v", got)
 	}
 }
+
+func TestUndatedTodo(t *testing.T) {
+	now := at("2026-12-01 10:00")
+	s := newTestStore(t, now)
+	if _, err := s.CreateEvent(Event{Title: "Lunch"}, nil, byClaude); err == nil {
+		t.Error("an event with no date was taken")
+	}
+	if _, err := s.CreateEvent(Event{Title: "Water", Category: "todo", RRule: "FREQ=DAILY"}, nil, byClaude); err == nil {
+		t.Error("an undated todo that repeats was taken")
+	}
+	milk := mustCreate(t, s, Event{Title: "Buy milk", Category: "todo"}, nil)
+	bread := mustCreate(t, s, Event{Title: "Buy bread", Category: "todo"}, []Alert{{DaysBefore: 1, AtTime: "09:00", Enabled: true}})
+	for _, ev := range []Event{milk, bread} {
+		if a, _ := s.Alerts(ev.ID); len(a) != 0 || !ev.Undated() {
+			t.Errorf("%s alerts %+v", ev.Title, a)
+		}
+	}
+	if occs, _ := s.Occurrences(dt("2000-01-01"), dt("2040-01-01")); len(occs) != 0 {
+		t.Errorf("undated todos on the calendar %+v", occs)
+	}
+	if due, _ := s.dueAlerts(now.Add(400 * 24 * time.Hour)); len(due) != 0 {
+		t.Errorf("an undated todo would fire %+v", due)
+	}
+	if err := s.Skip(milk.ID, Date{}, byClaude); !errors.Is(err, ErrNotOcc) {
+		t.Errorf("skip on an undated todo %v", err)
+	}
+
+	u, _ := s.Undated()
+	if len(u) != 2 || u[0].Event.Title != "Buy milk" || u[1].Event.Title != "Buy bread" {
+		t.Fatalf("undated %+v", u)
+	}
+	if err := s.SetDone(milk.ID, Date{}, true, byClaude); err != nil {
+		t.Fatal(err)
+	}
+	u, _ = s.Undated()
+	if len(u) != 2 || u[0].Event.Title != "Buy bread" || !u[1].Done || !u[1].DoneAt.Equal(now) {
+		t.Fatalf("after done %+v", u)
+	}
+	cs, _ := s.Changes(1)
+	if cs[0].Action != "done" {
+		t.Errorf("change %+v", cs[0])
+	}
+	if err := s.Undo(cs[0].ID, byClaude); err != nil {
+		t.Fatal(err)
+	}
+	if u, _ = s.Undated(); u[0].Done || u[1].Done {
+		t.Errorf("undo left it done %+v", u)
+	}
+	_ = s.SetDone(milk.ID, Date{}, true, byClaude)
+	s.now = func() time.Time { return now.Add(8 * 24 * time.Hour) }
+	if u, _ = s.Undated(); len(u) != 1 || u[0].Event.Title != "Buy bread" {
+		t.Errorf("a week later %+v", u)
+	}
+
+	bread.Start = dt("2026-12-20")
+	got, err := s.UpdateEvent(bread, bread.Version, nil, byClaude)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := s.Alerts(got.ID); len(a) != 1 || a[0].AtTime != "08:00" || a[0].NextFire.IsZero() {
+		t.Errorf("a dated todo's alerts %+v", a)
+	}
+	if occs, _ := s.Occurrences(dt("2026-12-01"), dt("2026-12-31")); len(occs) != 1 || occs[0].Event.ID != bread.ID {
+		t.Errorf("dated todo occurrences %+v", occs)
+	}
+	if u, _ = s.Undated(); len(u) != 0 {
+		t.Errorf("still undated %+v", u)
+	}
+	got.Start = Date{}
+	if got, err = s.UpdateEvent(got, got.Version, nil, byClaude); err != nil || !got.Undated() {
+		t.Fatal(err)
+	}
+	if a, _ := s.Alerts(got.ID); len(a) != 0 {
+		t.Errorf("taking its date left alerts %+v", a)
+	}
+}

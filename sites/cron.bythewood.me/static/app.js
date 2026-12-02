@@ -293,6 +293,7 @@ if (band) {
       return false;
     }
     const wasOpen = $("details.chg")?.open;
+    const doneOpen = $("details.tdone")?.open;
     // A form still waiting out its undo toast has to stay in the page to be sent.
     for (const f of held) {
       if (!f.isConnected || f.dataset.held) continue;
@@ -310,6 +311,7 @@ if (band) {
     if (back && nb) back.value = nb.value;
     document.title = doc.title;
     if (!wasOpen) shutChanges();
+    if (doneOpen && $("details.tdone")) $("details.tdone").open = true;
     for (const n of $$("[data-toast]", doc)) toast(n.dataset.toast, { kind: n.dataset.kind || "" });
     if (how === "push") history.pushState({ cal: 1 }, "", res.url);
     else if (how === "replace") history.replaceState({ cal: 1 }, "", res.url);
@@ -551,7 +553,12 @@ if (evf) {
 
   const blank = rows.lastElementChild.cloneNode(true);
 
+  const todoHint = $("[data-todo-hint]", evf);
+
   const sync = () => {
+    const todo = pick("category") === "todo";
+    el.date.required = !todo;
+    if (todoHint) todoHint.hidden = !todo;
     for (const f of $$("[data-timed]", evf)) f.hidden = allDay.checked;
     const rep = pick("repeat");
     for (const f of $$("[data-rep-for]", evf)) f.hidden = !f.dataset.repFor.split(" ").includes(rep);

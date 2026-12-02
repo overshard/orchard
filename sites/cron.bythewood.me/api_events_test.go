@@ -90,8 +90,7 @@ func TestEventAPIParse(t *testing.T) {
 
 	w = call("POST", "/api/events/parse", `{"text":"todo renew the passport"}`, key)
 	apiEvBody(t, w, &p)
-	today := DateOf(time.Now().In(ny)).String()
-	if len(p.Problems) != 0 || p.Event == nil || *p.Event.Start != today || *p.Event.Category != "todo" {
+	if len(p.Problems) != 0 || p.Event == nil || *p.Event.Start != "" || *p.Event.Category != "todo" || len(p.Next) != 0 {
 		t.Errorf("a todo with no date %s", w.Body)
 	}
 	for _, tok := range p.Tokens {
@@ -203,11 +202,72 @@ func TestEventAPI(t *testing.T) {
 	}
 }
 
-func TestEventAPITodo(t *testing.T) {
+func TestEventAPIUndatedTodo(t *testing.T) {
 	s, _ := newTestSite(t)
 	key, _ := s.store.NewKey("claude:calendar")
 	call := apiEvCaller(t, s)
 	w := call("POST", "/api/events", `{"text":"todo call the bank"}`, key)
+	var res apiEvResult
+	apiEvBody(t, w, &res)
+	if w.Code != 201 || !res.Event.Start.IsZero() || len(res.Alerts) != 0 || !strings.Contains(res.Say, "with no date") {
+		t.Fatalf("undated todo %d %s", w.Code, w.Body)
+	}
+	id := itoa(res.Event.ID)
+	if w := call("POST", "/api/events", `{"title":"Lunch","category":"event"}`, key); w.Code != 400 {
+		t.Errorf("an event with no date %d %s", w.Code, w.Body)
+	}
+
+	var list struct {
+		Occurrences []apiEvOcc
+		Undated     []apiEvUndated
+	}
+	apiEvBody(t, call("GET", "/api/events?category=todo", "", key), &list)
+	if len(list.Occurrences) != 0 || len(list.Undated) != 1 || list.Undated[0].Title != "Call the bank" || list.Undated[0].Done {
+		t.Fatalf("list %+v", list)
+	}
+	list.Undated = nil
+	apiEvBody(t, call("GET", "/api/events?category=event", "", key), &list)
+	if len(list.Undated) != 0 {
+		t.Errorf("undated todos under events %+v", list.Undated)
+	}
+
+	w = call("POST", "/api/events/"+id+"/done", "", key)
+	res = apiEvResult{}
+	apiEvBody(t, w, &res)
+	if w.Code != 200 || len(res.Overrides) != 1 || !res.Overrides[0].Done || res.Group == "" {
+		t.Fatalf("done %d %s", w.Code, w.Body)
+	}
+	list.Undated = nil
+	apiEvBody(t, call("GET", "/api/events?q=bank", "", key), &list)
+	if len(list.Undated) != 1 || !list.Undated[0].Done || list.Undated[0].DoneAt == "" {
+		t.Errorf("done list %+v", list.Undated)
+	}
+	if w := call("POST", "/api/changes/group/"+res.Group+"/undo", "", key); w.Code != 200 {
+		t.Errorf("undo done %d %s", w.Code, w.Body)
+	}
+	if u, _ := s.store.Undated(); len(u) != 1 || u[0].Done {
+		t.Errorf("after undo %+v", u)
+	}
+
+	w = call("GET", "/api/events/"+id, "", key)
+	apiEvBody(t, w, &res)
+	date := DateOf(time.Now().In(ny)).AddDays(3).String()
+	w = call("PATCH", "/api/events/"+id, `{"start":"`+date+`","version":`+itoa(int64(res.Event.Version))+`}`, key)
+	res = apiEvResult{}
+	apiEvBody(t, w, &res)
+	if w.Code != 200 || res.Event.Start.String() != date || len(res.Alerts) != 1 || res.Alerts[0].AtTime != "08:00" || len(res.Next) != 1 {
+		t.Fatalf("given a date %d %s", w.Code, w.Body)
+	}
+	if w := call("POST", "/api/events/"+id+"/done", "", key); w.Code != 422 {
+		t.Errorf("done on a dated todo %d %s", w.Code, w.Body)
+	}
+}
+
+func TestEventAPITodo(t *testing.T) {
+	s, _ := newTestSite(t)
+	key, _ := s.store.NewKey("claude:calendar")
+	call := apiEvCaller(t, s)
+	w := call("POST", "/api/events", `{"text":"todo call the bank today"}`, key)
 	var res apiEvResult
 	apiEvBody(t, w, &res)
 	today := DateOf(time.Now().In(ny)).String()

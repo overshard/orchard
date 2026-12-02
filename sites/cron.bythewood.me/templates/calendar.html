@@ -76,6 +76,36 @@
       <p class="o-foot">pick a day to see it here &middot; hidden categories stay hidden</p>
     </section>
 
+    <section class="o-panel flush tdl" id="todos">
+      <div class="o-ph2"><h2>Todos</h2><span class="o-pm"><span>no date &middot; {{len .Todos}} open</span></span></div>
+      {{if .Todos}}
+      <ul class="evl">
+      {{range .Todos}}
+      <li class="ev">
+        {{template "calcheck" (calPair . $.Back)}}
+        <div class="b"><a class="ti" href="{{.Href}}">{{.Title}}</a><div class="ds"><span>{{.When}}</span>{{if .By}}<span class="src">added by {{.By}}</span>{{end}}</div></div>
+        <a class="o-btn o-btn-sm dt" href="{{.Href}}" aria-label="Give it a date: {{.Title}}">date</a>
+      </li>
+      {{end}}
+      </ul>
+      {{else}}
+      <p class="o-empty"><b>Nothing on the list.</b>A todo added with no date waits here until it's done.</p>
+      {{end}}
+      {{if .DoneTodos}}
+      <details class="tdone">
+        <summary class="grp">done &middot; {{len .DoneTodos}}</summary>
+        <ul class="evl">
+        {{range .DoneTodos}}
+        <li class="ev">
+          {{template "calcheck" (calPair . $.Back)}}
+          <div class="b"><a class="ti done" href="{{.Href}}">{{.Title}}</a><div class="ds"><span>{{.When}}</span></div></div>
+        </li>
+        {{end}}
+        </ul>
+      </details>
+      {{end}}
+    </section>
+
     <details class="o-panel flush chg" open>
       <summary class="o-ph2"><h2>Recent changes<span class="cn"> &middot; {{len .Changes}}</span></h2><span class="o-pm"><span>newest first</span></span></summary>
       {{range .Changes}}

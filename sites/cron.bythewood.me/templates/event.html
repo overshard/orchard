@@ -26,8 +26,8 @@
     </label>
 
     <label class="o-field">
-      <span>Date</span>
-      <input type="date" name="date" value="{{$f.Date}}" required>
+      <span>Date <span class="hint" data-todo-hint{{if ne $f.Event.Category "todo"}} hidden{{end}}>leave the date empty to keep it on the list</span></span>
+      <input type="date" name="date" value="{{$f.Date}}"{{if ne $f.Event.Category "todo"}} required{{end}}>
     </label>
     <details class="o-field span"{{if $f.End}} open{{end}}>
       <summary>Spans more than one day</summary>
