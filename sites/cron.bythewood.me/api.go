@@ -145,6 +145,10 @@ func (s *site) save(j Job, in Input) (Job, error) {
 	if err := s.apply(&j, in); err != nil {
 		return j, err
 	}
+	// Its event fires now, so turning the job back on would push twice.
+	if j.MigratedTo != 0 && j.Enabled {
+		return j, fmt.Errorf("this reminder moved to the calendar as event %d, change it there", j.MigratedTo)
+	}
 	err := s.store.Update(j)
 	s.sched.Wake()
 	return j, err
@@ -159,13 +163,22 @@ func (s *site) runNow(ctx context.Context, j Job) Run {
 }
 
 // The API takes a key from -newkey or the keys page, or a signed in session so
-// the page's own scripts can call it.
+// the page's own scripts can call it. A key only reaches the job routes when
+// its scope is jobs or all.
 func (s *site) api(next func(w http.ResponseWriter, r *http.Request, caller string)) http.HandlerFunc {
+	return s.apiScoped("jobs", next)
+}
+
+func (s *site) apiScoped(scope string, next func(w http.ResponseWriter, r *http.Request, caller string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		if tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-			if name, ok := s.store.Authenticate(strings.TrimSpace(tok)); ok {
-				next(w, r, name)
+			if k, ok := s.store.Authenticate(strings.TrimSpace(tok)); ok {
+				if !k.Can(scope) {
+					writeJSON(w, http.StatusForbidden, map[string]string{"error": fmt.Sprintf("key %q has scope %s and this needs %s", k.Name, k.Scope, scope)})
+					return
+				}
+				next(w, r, k.Name)
 				return
 			}
 		} else if s.auth.Authenticated(r) {

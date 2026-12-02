@@ -22,7 +22,10 @@ make clean    delete that binary
 ```
 
 An API key comes from the Keys page, or `docker exec orchard-cron /app -newkey
-<name>` when the page can't be reached.
+<name>` when the page can't be reached. A key reaches the jobs routes unless its
+name ends in `:calendar`, which gets it the events routes instead, or `:all`
+for both, so `-newkey claude:all` makes a key named claude that can do
+everything.
 
 ```sh
 curl -H "Authorization: Bearer $CRON_KEY" https://cron.bythewood.me/api/jobs \
@@ -38,6 +41,29 @@ curl -H "Authorization: Bearer $CRON_KEY" https://cron.bythewood.me/api/jobs \
 `on the 1st every 3 months`, `in 2 hours` or `dec 24 at 9am`, and a cron line or
 a timestamp too. A cron weekday can be `thu#4` for the 4th Thursday of the month
 or `mon#l` for the last Monday. A run's `result` is pushed, quiet, failed or missed.
+
+Events are the calendar, and their routes need a calendar key.
+
+```sh
+curl -H "Authorization: Bearer $CRON_KEY" https://cron.bythewood.me/api/events \
+  -d '{"text": "dentist march 4 at 3pm", "uid": "dentist-0304"}'
+```
+
+`POST /api/events/parse` takes `{"text": ...}` and answers with what the quick
+add box would make, its next four dates, its alerts, a `say` line and any
+problems, without saving. `POST /api/events` takes `title`, `category`,
+`start`, `end`, `start_time`, `end_time` or `all_day`, `rrule`, `exdates`,
+`notes`, `alerts` and `uid`, or `text` to parse and save in one go, and answers
+with the event, its next dates and a `say` line. Sending a `uid` again saves
+over that event instead of adding another. `POST /api/events/batch` takes
+`{"events": [...], "dry_run": bool}` and saves all of them or none. `GET
+/api/events?q=&from=&to=&category=` lists occurrences, the next 60 days by
+default, and `GET`, `PATCH` (with the `version` it was loaded at) and `DELETE
+/api/events/{id}` work on one. `POST /api/events/{id}/occ/{date}` takes an
+`action` of `skip`, `putback`, `done`, `undone` or `move` with `to`,
+`start_time` and `end_time`. Every write answers with a `group`, and `GET
+/api/changes`, `POST /api/changes/{id}/undo` and `POST
+/api/changes/group/{group}/undo` read and undo the log.
 
 ## Layout
 

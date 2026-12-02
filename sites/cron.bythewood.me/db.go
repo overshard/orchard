@@ -8,9 +8,11 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -197,6 +199,9 @@ var columns = []struct{ table, name, def string }{
 	{"runs", "alert_id", "INTEGER NOT NULL DEFAULT 0"},
 	{"snoozes", "alert_id", "INTEGER NOT NULL DEFAULT 0"},
 	{"snoozes", "occ", "TEXT NOT NULL DEFAULT ''"},
+	{"jobs", "migrated_to", "INTEGER NOT NULL DEFAULT 0"},
+	// Keys made before scopes reach jobs only.
+	{"keys", "scope", "TEXT NOT NULL DEFAULT 'jobs'"},
 }
 
 func migrate(db *sql.DB) error {
@@ -243,12 +248,14 @@ type Job struct {
 	// SnoozeOf is the job a pressed snooze button was on, zero for one made
 	// before that was kept.
 	SnoozeOf int64
+	// MigratedTo is the event a reminder became, and such a job stays paused.
+	MigratedTo int64
 }
 
 func (j Job) Once() bool { return j.Cron == "" }
 
 const jobCols = `id, name, kind, cron, at_unix, title, message, priority, link, enabled,
-  next_run, failures, last_run, last_err, created_by, created_at, updated_at, snooze_of`
+  next_run, failures, last_run, last_err, created_by, created_at, updated_at, snooze_of, migrated_to`
 
 func unix(t time.Time) int64 {
 	if t.IsZero() {
@@ -271,7 +278,7 @@ func scanJob(r scanner) (Job, error) {
 	var at, next, last, created, updated int64
 	var enabled int
 	err := r.Scan(&j.ID, &j.Name, &j.Kind, &j.Cron, &at, &j.Title, &j.Message, &j.Priority, &j.Link,
-		&enabled, &next, &j.Failures, &last, &j.LastErr, &j.CreatedBy, &created, &updated, &j.SnoozeOf)
+		&enabled, &next, &j.Failures, &last, &j.LastErr, &j.CreatedBy, &created, &updated, &j.SnoozeOf, &j.MigratedTo)
 	j.At, j.NextRun, j.LastRun = fromUnix(at), fromUnix(next), fromUnix(last)
 	j.Created, j.Updated, j.Enabled = fromUnix(created), fromUnix(updated), enabled == 1
 	return j, err
@@ -519,10 +526,23 @@ func hashSecret(secret string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// KeyScopes is what a key may reach. jobs is the job routes, calendar the
+// event routes and all is both.
+var KeyScopes = []string{"jobs", "calendar", "all"}
+
 // NewKey returns the plaintext once. Only the SHA-256 is kept, which is enough
-// for 32 random bytes nobody chose.
+// for 32 random bytes nobody chose. A name ending in :calendar or :all gets
+// that scope, since -newkey only takes a name, and anything else gets jobs.
 func (s *Store) NewKey(name string) (string, error) {
 	name = strings.TrimSpace(name)
+	scope := "jobs"
+	if i := strings.LastIndex(name, ":"); i >= 0 {
+		scope = strings.ToLower(strings.TrimSpace(name[i+1:]))
+		name = strings.TrimSpace(name[:i])
+		if !slices.Contains(KeyScopes, scope) {
+			return "", fmt.Errorf("a key's scope is one of %s", strings.Join(KeyScopes, ", "))
+		}
+	}
 	if name == "" {
 		return "", errors.New("a key needs a name saying what will use it")
 	}
@@ -530,39 +550,46 @@ func (s *Store) NewKey(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, err = s.db.Exec(`INSERT INTO keys(name, hash, prefix, created_at) VALUES(?,?,?,?)`,
-		name, hashSecret(secret), secret[:len(keyPrefix)+6], time.Now().Unix())
+	_, err = s.db.Exec(`INSERT INTO keys(name, hash, prefix, created_at, scope) VALUES(?,?,?,?,?)`,
+		name, hashSecret(secret), secret[:len(keyPrefix)+6], time.Now().Unix(), scope)
 	return secret, err
 }
 
-// Authenticate returns the key's name.
-func (s *Store) Authenticate(secret string) (string, bool) {
+// Authenticate returns the key the secret belongs to.
+func (s *Store) Authenticate(secret string) (Key, bool) {
 	if !strings.HasPrefix(secret, keyPrefix) {
-		return "", false
+		return Key{}, false
 	}
 	sum := hashSecret(secret)
-	var id int64
-	var name, stored string
-	if err := s.db.QueryRow(`SELECT id, name, hash FROM keys WHERE hash=?`, sum).Scan(&id, &name, &stored); err != nil {
-		return "", false
+	var k Key
+	var stored string
+	var c, u int64
+	if err := s.db.QueryRow(`SELECT id, name, prefix, created_at, last_used, scope, hash FROM keys WHERE hash=?`, sum).
+		Scan(&k.ID, &k.Name, &k.Prefix, &c, &u, &k.Scope, &stored); err != nil {
+		return Key{}, false
 	}
 	if subtle.ConstantTimeCompare([]byte(stored), []byte(sum)) != 1 {
-		return "", false
+		return Key{}, false
 	}
-	_, _ = s.db.Exec(`UPDATE keys SET last_used=? WHERE id=?`, time.Now().Unix(), id)
-	return name, true
+	k.Created, k.Used = fromUnix(c), fromUnix(u)
+	_, _ = s.db.Exec(`UPDATE keys SET last_used=? WHERE id=?`, time.Now().Unix(), k.ID)
+	return k, true
 }
 
 type Key struct {
 	ID      int64
 	Name    string
 	Prefix  string
+	Scope   string
 	Created time.Time
 	Used    time.Time
 }
 
+// Can says whether the key reaches routes needing scope.
+func (k Key) Can(scope string) bool { return k.Scope == "all" || k.Scope == scope }
+
 func (s *Store) Keys() ([]Key, error) {
-	rows, err := s.db.Query(`SELECT id, name, prefix, created_at, last_used FROM keys ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, name, prefix, scope, created_at, last_used FROM keys ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -571,7 +598,7 @@ func (s *Store) Keys() ([]Key, error) {
 	for rows.Next() {
 		var k Key
 		var c, u int64
-		if err := rows.Scan(&k.ID, &k.Name, &k.Prefix, &c, &u); err != nil {
+		if err := rows.Scan(&k.ID, &k.Name, &k.Prefix, &k.Scope, &c, &u); err != nil {
 			return nil, err
 		}
 		k.Created, k.Used = fromUnix(c), fromUnix(u)
