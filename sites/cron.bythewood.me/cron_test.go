@@ -369,7 +369,8 @@ func TestPagesRender(t *testing.T) {
 	j, _ := s.create(Input{Name: str("n"), Cron: str("0 9 * * *"), Message: str("m")}, "t")
 	s.runNow(context.Background(), j)
 	bad, _ := s.create(Input{Name: str("b"), Cron: str("0 9 * * *"), Message: str("m")}, "t")
-	_ = s.store.Reschedule(bad.ID, bad.NextRun, 1, time.Now(), "model timeout")
+	stored, _ := s.store.Job(bad.ID)
+	_ = s.store.rescheduleIf(stored, bad.NextRun, 1, time.Now(), "model timeout")
 	for _, c := range []struct {
 		name string
 		h    http.HandlerFunc
