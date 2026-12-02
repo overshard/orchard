@@ -75,10 +75,6 @@ func heroURL() string {
 	return fmt.Sprintf("/static/images/art/acrylic-pours/%s-hero-%d.%s", images.Hero, images.LightboxWidth, images.Format)
 }
 
-func avatarURL() string {
-	return fmt.Sprintf("/static/images/avatar.%s", images.Format)
-}
-
 // Swatch is one colour in a pour's key, with the share of the pour it covers.
 type Swatch struct {
 	Hex   string  `json:"hex"`
