@@ -1,7 +1,5 @@
 package main
 
-import "strings"
-
 // Identity is hardcoded instead of configured.
 const (
 	baseURL     = "https://isaacbythewood.com"
@@ -232,14 +230,6 @@ func (s Site) SourcePath() string {
 		return "edge"
 	}
 	return "sites/" + s.Dir
-}
-
-// Host is what the tile prints under its symbol.
-func (s Site) Host() string {
-	if s.Dir == "" {
-		return "edge/"
-	}
-	return s.Dir
 }
 
 func (s Site) CommitTarget() CommitTarget {
@@ -477,10 +467,6 @@ var generative = []Generative{
 
 func sourceURL(slug string) string {
 	return reposURL + "/blob/main/sites/isaacbythewood.com/frontend/static_src/js/canvas/" + slug + ".js"
-}
-
-func (s Site) Stack() string {
-	return strings.Join(s.Tech, ", ")
 }
 
 // The code page gives these four a large entry with a drawing of their own,
