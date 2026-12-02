@@ -184,6 +184,7 @@ func (s *Scheduler) recordMissed(j Job, now time.Time) {
 
 func (s *Scheduler) fireDue(ctx context.Context) {
 	now := s.now()
+	s.fireAlerts(ctx, now)
 	jobs, err := s.store.Due(now)
 	if err != nil {
 		slog.Error("reading due jobs", "err", err)
@@ -384,8 +385,12 @@ func (s *composer) lastPush(job int64) string {
 		r.At.In(s.loc).Format("Jan 2 3:04pm"), r.Title, r.Body)
 }
 
-// Snoozed turns a pressed snooze button into a one-shot an hour out.
+// Snoozed turns a pressed snooze button into a one-shot an hour out, or for an
+// event's alert, sets that alert to fire again in an hour.
 func (s *Scheduler) Snoozed(n Snooze) (Job, error) {
+	if n.AlertID != 0 {
+		return s.snoozeAlert(n)
+	}
 	j := Job{
 		Name: n.Name, Kind: "notify", At: s.now().Add(snoozeFor).Truncate(time.Minute),
 		Title: n.Title, Message: n.Body, Priority: n.Priority, Link: n.Link, Enabled: true, CreatedBy: "snooze",
