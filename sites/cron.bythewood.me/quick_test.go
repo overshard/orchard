@@ -79,6 +79,8 @@ func TestParseQuick(t *testing.T) {
 		{in: "todo buy milk", want: "Buy milk|todo|||||", problem: "needs a date"},
 		{in: "buy milk", want: "Buy milk|event|||||", problem: "needs a date"},
 		{in: "by friday", want: "|event|2026-12-04||||"},
+		{in: "whitney's dad and ginger over for chili sunday", want: "Whitney's dad and ginger over for chili|event|2026-12-06||||"},
+		{in: "dinner with whitney fri 6p", want: "Dinner with whitney|event|2026-12-04||18:00||"},
 		{in: "todo ask whitney about dinner fri", want: "Ask whitney about dinner|todo|2026-12-04||||"},
 
 		// Birthdays and holidays
