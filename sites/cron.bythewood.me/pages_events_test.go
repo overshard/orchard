@@ -298,7 +298,7 @@ func TestQuickAdd(t *testing.T) {
 		t.Errorf("no date parsed as ok %+v", p)
 	}
 	if err := json.Unmarshal(calPost(t, s.calParse, "/", url.Values{"q": {"todo call the bank"}}).Body.Bytes(), &p); err != nil || !p.OK {
-		t.Errorf("a todo with no date isn't for today %+v", p)
+		t.Errorf("a todo with no date didn't read %+v", p)
 	}
 
 	w = calPost(t, s.calQuick, "/events/quick", url.Values{"q": {"dentist dec 10 2:30p"}, "back": {"/"}})
@@ -375,5 +375,71 @@ func TestCalendarKeepsFiltersAndBack(t *testing.T) {
 	w = calPost(t, s.calSave, "/events/"+id, form, "id", id)
 	if loc := w.Header().Get("Location"); !strings.Contains(loc, "hide=partner") || !strings.HasSuffix(loc, "#day") {
 		t.Errorf("save went to %q", loc)
+	}
+}
+
+func TestUndatedTodosPanel(t *testing.T) {
+	s, _ := newTestSite(t)
+	var p calPreview
+	if err := json.Unmarshal(calPost(t, s.calParse, "/", url.Values{"q": {"todo buy milk"}}).Body.Bytes(), &p); err != nil || !p.OK ||
+		p.When != "no date, on the todo list" || p.Alerts != "no alert" || len(p.Next) != 0 || len(p.Problems) != 0 {
+		t.Errorf("preview %+v", p)
+	}
+	w := calPost(t, s.calQuick, "/events/quick", url.Values{"q": {"todo buy milk"}, "back": {"/?m=2030-01"}, "confirm": {"1"}})
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/?m=2030-01" {
+		t.Fatalf("quick add %d %q", w.Code, w.Header().Get("Location"))
+	}
+	u, _ := s.store.Undated()
+	if len(u) != 1 || u[0].Event.Title != "Buy milk" {
+		t.Fatalf("undated %+v", u)
+	}
+	id := strconv.FormatInt(u[0].Event.ID, 10)
+	body := calGet(t, s.calendarHome, "/").Body.String()
+	for _, want := range []string{`id="todos"`, "Buy milk", `action="/events/` + id + `/done"`, `aria-label="Give it a date: Buy milk"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("home is missing %q", want)
+		}
+	}
+	if strings.Contains(body, "tdone") {
+		t.Error("a done list with nothing done")
+	}
+
+	w = calPost(t, s.calOcc("done"), "/", url.Values{"orig": {""}, "done": {"1"}, "back": {"/"}}, "id", id)
+	if w.Code != http.StatusSeeOther || strings.Contains(w.Header().Get("Set-Cookie"), "bad") {
+		t.Fatalf("done %d %v", w.Code, w.Header())
+	}
+	body = calGet(t, s.calendarHome, "/").Body.String()
+	if !strings.Contains(body, `<details class="tdone">`) || !strings.Contains(body, `class="ti done"`) || !strings.Contains(body, "0 open") {
+		t.Error("the done todo isn't under done")
+	}
+
+	page := calGet(t, s.calEventPage, "/events/"+id, "id", id).Body.String()
+	if !strings.Contains(page, `name="date" value="">`) || !strings.Contains(page, "leave the date empty") || strings.Contains(page, "data-todo-hint hidden") {
+		t.Error("the event page for an undated todo")
+	}
+	ev, _ := s.store.Event(u[0].Event.ID)
+	date := DateOf(time.Now().In(ny)).AddDays(2)
+	form := url.Values{"title": {"Buy milk"}, "category": {"todo"}, "date": {date.String()}, "all_day": {"on"}, "repeat": {"none"},
+		"alerts_default": {"on"}, "version": {strconv.Itoa(ev.Version)}, "back": {"/"}}
+	if w := calPost(t, s.calSave, "/events/"+id, form, "id", id); w.Code != http.StatusSeeOther {
+		t.Fatalf("give it a date %d %s", w.Code, w.Body)
+	}
+	if ev, _ = s.store.Event(ev.ID); ev.Start != date {
+		t.Errorf("start %v", ev.Start)
+	}
+	if a, _ := s.store.Alerts(ev.ID); len(a) != 1 {
+		t.Errorf("alerts %+v", a)
+	}
+
+	form = url.Values{"title": {"Lunch"}, "category": {"event"}, "date": {""}, "all_day": {"on"}, "repeat": {"none"}, "alerts_default": {"on"}}
+	if w := calPost(t, s.calCreate, "/events", form); w.Code != 400 || !strings.Contains(w.Body.String(), "pick a date") {
+		t.Errorf("an event with no date %d", w.Code)
+	}
+	form.Set("category", "todo")
+	if w := calPost(t, s.calCreate, "/events", form); w.Code != http.StatusSeeOther {
+		t.Errorf("a todo with no date %d %s", w.Code, w.Body)
+	}
+	if page := calGet(t, s.calNewPage, "/events/new").Body.String(); !strings.Contains(page, "data-todo-hint hidden") || !strings.Contains(page, `name="date" value="`+DateOf(time.Now().In(ny)).String()+`" required`) {
+		t.Error("a new event's date isn't required")
 	}
 }

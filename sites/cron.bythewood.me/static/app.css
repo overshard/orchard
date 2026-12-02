@@ -189,6 +189,8 @@
 .ev.o-gone :is(.ti, .ds, .w, .tag) { color: var(--o-muted); text-decoration: line-through; opacity: 0.55; }
 .ev .ds .wi, .day .addp, .calph .hs, .calph .odc, .newb .pl, .chg .cn { display: none; }
 .chg > summary { list-style: none; cursor: pointer; }
+.tdl .ev .dt { position: relative; z-index: 1; flex: none; }
+.tdone > summary { cursor: pointer; border-top: 1px solid var(--o-line-soft); padding-bottom: 8px; }
 .chg > summary::-webkit-details-marker { display: none; }
 .o-body { min-height: 100vh; min-height: 100svh; }
 

@@ -1236,7 +1236,7 @@ func (q *quickParser) result() Parsed {
 	}
 
 	p.Title = q.title(p.Category)
-	if p.Start == "" {
+	if p.Start == "" && (p.Category != "todo" || p.RRule != "" || p.End != "") {
 		q.problems = append(q.problems, "needs a date")
 	}
 	p.Problems = q.problems

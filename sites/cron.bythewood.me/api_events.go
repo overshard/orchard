@@ -26,6 +26,8 @@ func (s *site) eventAPIRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PATCH /api/events/{id}", cal(s.apiEvPatch))
 	mux.HandleFunc("DELETE /api/events/{id}", cal(s.apiEvDelete))
 	mux.HandleFunc("POST /api/events/{id}/occ/{date}", cal(s.apiEvOcc))
+	mux.HandleFunc("POST /api/events/{id}/done", cal(s.apiEvDone(true)))
+	mux.HandleFunc("POST /api/events/{id}/undone", cal(s.apiEvDone(false)))
 	mux.HandleFunc("GET /api/changes", cal(s.apiEvChanges))
 	mux.HandleFunc("POST /api/changes/{id}/undo", cal(s.apiEvUndo))
 	mux.HandleFunc("POST /api/changes/group/{group}/undo", cal(s.apiEvUndoGroup))
@@ -96,20 +98,6 @@ func apiEvFail(w http.ResponseWriter, err error) {
 
 func (s *site) apiEvToday(now time.Time) Date { return DateOf(now.In(s.loc)) }
 
-// apiEvQuick is ParseQuick, with a todo given no date put on today.
-func (s *site) apiEvQuick(text string, now time.Time) Parsed {
-	p := ParseQuick(text, now, s.loc)
-	if p.Category != "todo" || p.Start != "" {
-		return p
-	}
-	q := ParseQuick(text+" today", now, s.loc)
-	if q.Start == "" {
-		return p
-	}
-	q.Tokens = slices.DeleteFunc(q.Tokens, func(t QuickToken) bool { return t.End > len(text) })
-	return q
-}
-
 // apiEvFromParsed is the parser's reading as fields the create route takes.
 func apiEvFromParsed(p Parsed) apiEvInput {
 	ptr := func(v string) *string { return &v }
@@ -175,7 +163,7 @@ func apiEvClock(v string) (string, error) {
 // and refused with its problems when the parser had any.
 func (s *site) apiEvBuild(in apiEvInput, base Event, now time.Time) (apiEvPlan, error) {
 	if in.Text != nil {
-		p := s.apiEvQuick(*in.Text, now)
+		p := ParseQuick(*in.Text, now, s.loc)
 		if len(p.Problems) > 0 {
 			return apiEvPlan{}, apiEvProblems(p.Problems)
 		}
@@ -199,8 +187,11 @@ func (s *site) apiEvBuild(in apiEvInput, base Event, now time.Time) (apiEvPlan, 
 	ev.Category = strings.ToLower(ev.Category)
 	var err error
 	if in.Start != nil {
-		if ev.Start, err = ParseDate(*in.Start); err != nil {
-			return apiEvPlan{}, fmt.Errorf("start: %w", err)
+		ev.Start = Date{}
+		if strings.TrimSpace(*in.Start) != "" {
+			if ev.Start, err = ParseDate(*in.Start); err != nil {
+				return apiEvPlan{}, fmt.Errorf("start: %w", err)
+			}
 		}
 	}
 	if in.End != nil {
@@ -444,6 +435,9 @@ func (s *site) apiEvSay(ev Event, alerts []Alert, next []Occurrence, now time.Ti
 	case "partner":
 		say += " on Partner's calendar"
 	}
+	if ev.Undated() {
+		return say + " with no date, on the undated list, no alerts."
+	}
 	if ev.RRule == "" {
 		if ev.End.IsZero() {
 			say += " on " + day(ev.Start)
@@ -584,7 +578,7 @@ func (s *site) apiEvParse(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	now := time.Now()
-	p := s.apiEvQuick(body.Text, now)
+	p := ParseQuick(body.Text, now, s.loc)
 	out := apiEvParseJSON{Say: p.Say, Problems: p.Problems, Next: []apiEvOcc{}, Alerts: []apiEvAlertJSON{}, Tokens: p.Tokens}
 	if out.Problems == nil {
 		out.Problems = []string{}
@@ -592,7 +586,7 @@ func (s *site) apiEvParse(w http.ResponseWriter, r *http.Request, _ string) {
 	if out.Tokens == nil {
 		out.Tokens = []QuickToken{}
 	}
-	if p.Start != "" {
+	if p.Start != "" || p.Category == "todo" && len(p.Problems) == 0 {
 		in := apiEvFromParsed(p)
 		plan, err := s.apiEvBuild(in, Event{}, now)
 		if err != nil {
@@ -759,7 +753,62 @@ func (s *site) apiEvList(w http.ResponseWriter, r *http.Request, _ string) {
 	for _, oc := range occs {
 		out = append(out, s.apiEvOccJSON(oc, now))
 	}
-	writeJSON(w, 200, map[string]any{"from": from, "to": to, "occurrences": out})
+	undated := []apiEvUndated{}
+	if cat == "" || cat == "todo" {
+		list, err := s.store.Undated()
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		find := strings.ToLower(strings.TrimSpace(q.Get("q")))
+		for _, oc := range list {
+			ev := oc.Event
+			if find != "" && !strings.Contains(strings.ToLower(ev.Title+"\n"+ev.Notes), find) {
+				continue
+			}
+			undated = append(undated, apiEvUndated{EventID: ev.ID, Title: ev.Title, Notes: ev.Notes, Done: oc.Done,
+				DoneAt: s.rfc(oc.DoneAt), Created: s.rfc(ev.Created)})
+		}
+	}
+	writeJSON(w, 200, map[string]any{"from": from, "to": to, "occurrences": out, "undated": undated})
+}
+
+// apiEvUndated is a todo with no date, open or done in the last week.
+type apiEvUndated struct {
+	EventID int64  `json:"event_id"`
+	Title   string `json:"title"`
+	Notes   string `json:"notes,omitempty"`
+	Done    bool   `json:"done"`
+	DoneAt  string `json:"done_at,omitempty"`
+	Created string `json:"created_at"`
+}
+
+// apiEvDone ticks or unticks a todo with no date. A dated one is done a day
+// at a time through its occ route.
+func (s *site) apiEvDone(done bool) func(http.ResponseWriter, *http.Request, string) {
+	return func(w http.ResponseWriter, r *http.Request, caller string) {
+		ev, err := s.store.Event(apiEvID(r))
+		if err != nil {
+			apiEvFail(w, err)
+			return
+		}
+		if !ev.Undated() {
+			fail(w, 422, errors.New("it has a date, so tick it with POST /api/events/{id}/occ/{date}"))
+			return
+		}
+		who := Who{By: caller, Group: newUID()}
+		if err := s.store.SetDone(ev.ID, Date{}, done, who); err != nil {
+			apiEvFail(w, err)
+			return
+		}
+		out, err := s.apiEvStored(ev.ID, time.Now())
+		if err != nil {
+			fail(w, 500, err)
+			return
+		}
+		out.Group = who.Group
+		writeJSON(w, 200, out)
+	}
 }
 
 func apiEvID(r *http.Request) int64 {

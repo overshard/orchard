@@ -58,10 +58,13 @@ with the event, its next dates and a `say` line. Sending a `uid` again saves
 over that event instead of adding another. `POST /api/events/batch` takes
 `{"events": [...], "dry_run": bool}` and saves all of them or none. `GET
 /api/events?q=&from=&to=&category=` lists occurrences, the next 60 days by
-default, and `GET`, `PATCH` (with the `version` it was loaded at) and `DELETE
+default, plus an `undated` list of todos with no date, open ones and ones done
+in the last week. A todo sent with no `start` stays undated, with no alerts,
+until a `PATCH` gives it one. `GET`, `PATCH` (with the `version` it was loaded at) and `DELETE
 /api/events/{id}` work on one. `POST /api/events/{id}/occ/{date}` takes an
 `action` of `skip`, `putback`, `done`, `undone` or `move` with `to`,
-`start_time` and `end_time`. Every write answers with a `group`, and `GET
+`start_time` and `end_time`, and `POST /api/events/{id}/done` and `/undone`
+tick an undated todo. Every write answers with a `group`, and `GET
 /api/changes`, `POST /api/changes/{id}/undo` and `POST
 /api/changes/group/{group}/undo` read and undo the log.
 
