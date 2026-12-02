@@ -3,18 +3,19 @@ package main
 import (
 	"context"
 	"fmt"
-	"html"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
-// Article text for the TL;DRs on the cards, pulled out of the page with no
-// parser: the paragraphs inside <article> when there is one, else every
-// paragraph on the page, with the page's furniture cut out first.
+// Article text for the TL;DRs on the cards: the paragraphs inside <article>
+// when there is one, else every paragraph on the page, less the page's
+// furniture.
 
 const (
 	articleRunes = 12000
@@ -23,20 +24,8 @@ const (
 	articleFloor = 400
 )
 
-var (
-	articleBlocks []*regexp.Regexp
-	articleBody   = regexp.MustCompile(`(?is)<article\b[^>]*>(.*)</article>`)
-	paragraph     = regexp.MustCompile(`(?is)<p\b[^>]*>(.*?)</p>`)
-	metaDesc      = regexp.MustCompile(`(?is)<meta\b[^>]*(?:name|property)\s*=\s*["'](?:og:description|description)["'][^>]*>`)
-	metaContent   = regexp.MustCompile(`(?is)content\s*=\s*["']([^"']*)["']`)
-)
-
-// Go's regexp has no backreferences, so each block gets its own pattern.
-func init() {
-	for _, t := range []string{"script", "style", "noscript", "svg", "nav", "header", "footer", "aside", "form", "figure", "button"} {
-		articleBlocks = append(articleBlocks, regexp.MustCompile(`(?is)<`+t+`\b.*?</`+t+`>`))
-	}
-}
+var articleFurniture = tagIs(atom.Script, atom.Style, atom.Noscript, atom.Svg, atom.Nav, atom.Header,
+	atom.Footer, atom.Aside, atom.Form, atom.Figure, atom.Button)
 
 // skipArticle is a link with no article behind it worth fetching: a site's own
 // discussion page, or Google News, which only redirects with script.
@@ -82,33 +71,28 @@ func fetchArticle(ctx context.Context, g *Guard, raw string) string {
 }
 
 func articleText(page string) string {
-	region := page
-	if m := articleBody.FindStringSubmatch(page); m != nil {
-		region = m[1]
-	}
-	for _, re := range articleBlocks {
-		region = re.ReplaceAllString(region, " ")
+	doc := parseHTML(page)
+	regions := elements(doc, tagIs(atom.Article), nil)
+	if len(regions) == 0 {
+		regions = []*html.Node{doc}
 	}
 	var b strings.Builder
-	for _, m := range paragraph.FindAllStringSubmatch(region, -1) {
-		p := strings.Join(strings.Fields(html.UnescapeString(tags.ReplaceAllString(m[1], " "))), " ")
-		// A caption, a byline or a share prompt, not a paragraph.
-		if len(p) < 40 || len(strings.Fields(p)) < 7 {
-			continue
+	for _, region := range regions {
+		for _, n := range elements(region, tagIs(atom.P), articleFurniture) {
+			p := textOf(n)
+			// A caption, a byline or a share prompt, not a paragraph.
+			if len(p) < 40 || len(strings.Fields(p)) < 7 {
+				continue
+			}
+			b.WriteString(p + "\n")
 		}
-		b.WriteString(p + "\n")
 		if b.Len() > articleRunes*4 {
 			break
 		}
 	}
 	text := b.String()
 	if len(text) < articleFloor {
-		text = ""
-		if m := metaDesc.FindString(page); m != "" {
-			if c := metaContent.FindStringSubmatch(m); c != nil {
-				text = strings.TrimSpace(html.UnescapeString(c[1]))
-			}
-		}
+		text = metaDescription(doc)
 		if len(text) < 60 {
 			return ""
 		}
@@ -117,6 +101,16 @@ func articleText(page string) string {
 		text = string(r[:articleRunes])
 	}
 	return strings.TrimSpace(text)
+}
+
+func metaDescription(doc *html.Node) string {
+	for _, m := range elements(doc, tagIs(atom.Meta), nil) {
+		switch strings.ToLower(cmpOr(attr(m, "name"), attr(m, "property"))) {
+		case "description", "og:description":
+			return strings.TrimSpace(attr(m, "content"))
+		}
+	}
+	return ""
 }
 
 // tldr asks for two or three sentences out of what system and user set up.

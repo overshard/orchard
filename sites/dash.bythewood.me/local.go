@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html"
 	"math"
 	"net/url"
 	"regexp"
@@ -12,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 // Conditions where Isaac actually is, beyond the temperature. Every upstream
@@ -307,12 +309,7 @@ func aqiBand(aqi int) string {
 	}
 }
 
-var (
-	pollenCell    = regexp.MustCompile(`(?s)<t[hd]([^>]*)>(.*?)</t[hd]>`)
-	pollenCaption = regexp.MustCompile(`(?s)<caption>(.*?)</caption>`)
-	pollenDate    = regexp.MustCompile(`\d{1,2}/\d{1,2}/\d{4}`)
-	pollenTag     = regexp.MustCompile(`<[^>]+>`)
-)
+var pollenDate = regexp.MustCompile(`\d{1,2}/\d{1,2}/\d{4}`)
 
 var pollenTypes = []string{"Trees", "Grasses", "Weeds"}
 
@@ -329,33 +326,28 @@ func pollenOff(page string, posted, day time.Time) bool {
 	return !posted.IsZero() && day.Sub(posted) > 7*24*time.Hour
 }
 
-// pollenTable is the table with this id, cut out of the page.
-func pollenTable(page, id string) string {
-	i := strings.Index(page, `id="`+id+`"`)
-	if i < 0 {
-		return ""
+// pollenTable is the table with this id, or nil.
+func pollenTable(doc *html.Node, id string) *html.Node {
+	tables := elements(doc, func(n *html.Node) bool { return n.DataAtom == atom.Table && attr(n, "id") == id }, nil)
+	if len(tables) == 0 {
+		return nil
 	}
-	page = page[i:]
-	if j := strings.Index(page, "</table>"); j >= 0 {
-		page = page[:j]
-	}
-	return page
-}
-
-func pollenText(s string) string {
-	return strings.Join(strings.Fields(html.UnescapeString(pollenTag.ReplaceAllString(s, " "))), " ")
+	return tables[0]
 }
 
 // pollenCells is each cell's text, with a hidden one left empty, since the
 // county keeps a day it hasn't forecast yet in the table as hidden zeros.
-func pollenCells(table string) []string {
+func pollenCells(table *html.Node) []string {
+	if table == nil {
+		return nil
+	}
 	var cells []string
-	for _, m := range pollenCell.FindAllStringSubmatch(table, -1) {
-		if strings.Contains(strings.ReplaceAll(m[1], " ", ""), "display:none") {
+	for _, c := range elements(table, tagIs(atom.Th, atom.Td), nil) {
+		if strings.Contains(strings.ReplaceAll(attr(c, "style"), " ", ""), "display:none") {
 			cells = append(cells, "")
 			continue
 		}
-		cells = append(cells, pollenText(m[2]))
+		cells = append(cells, textOf(c))
 	}
 	return cells
 }
@@ -365,18 +357,19 @@ func pollenCells(table string) []string {
 func parsePollen(page string, day time.Time) (map[string]int, error) {
 	want := day.Format("01/02/2006")
 
+	doc := parseHTML(page)
 	var posted time.Time
-	if m := pollenCaption.FindStringSubmatch(pollenTable(page, "Graph")); m != nil {
-		posted, _ = time.Parse("Monday, January 2, 2006", pollenText(m[1]))
+	if captions := elements(pollenTable(doc, "Graph"), tagIs(atom.Caption), nil); len(captions) > 0 {
+		posted, _ = time.Parse("Monday, January 2, 2006", textOf(captions[0]))
 		if posted.Format("01/02/2006") == want {
-			cells := pollenCells(pollenTable(page, "Statistics"))
+			cells := pollenCells(pollenTable(doc, "Statistics"))
 			if counts, ok := pollenRow(cells, 1, 0); ok {
 				return counts, nil
 			}
 		}
 	}
 
-	cells := pollenCells(pollenTable(page, "Forecast"))
+	cells := pollenCells(pollenTable(doc, "Forecast"))
 	col := -1
 	for i, c := range cells {
 		d, err := time.Parse("1/2/2006", pollenDate.FindString(c))
