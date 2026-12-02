@@ -49,7 +49,7 @@ func TestGazetteHasThreeDifferentHeadlines(t *testing.T) {
 	for _, mood := range []string{moodPlain, moodRain, moodGloom2, moodSombre, moodFrost} {
 		for d := range 30 {
 			day := time.Date(2026, 11, 1, 12, 0, 0, 0, pondZone).AddDate(0, 0, d).Format("2006-01-02")
-			g := gazetteOf(mood, day)
+			g, _, _ := gazetteWithPhoto(mood, day)
 			if len(g) != 3 || g[0] == g[1] || g[1] == g[2] || g[0] == g[2] {
 				t.Fatalf("%s on %s: %q", mood, day, g)
 			}
