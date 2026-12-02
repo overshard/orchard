@@ -697,7 +697,7 @@ func TestPagesRender(t *testing.T) {
 	_, k, _ := s.store.NewKey("cron")
 	s.store.LogCall(Call{KeyID: k.ID, Caller: "cron", Messages: `[{"role":"user","content":"hi"}]`, Completion: "hello", MS: 1200})
 	s.store.LogCall(Call{KeyID: k.ID, Caller: "cron", Messages: `[]`, Status: 502, Err: "upstream timeout", MS: 30000})
-	s.store.LogSpend(k.ID, 41000)
+	s.store.logSpend(spendRow{KeyID: k.ID, Micros: 41000})
 	for _, c := range []struct {
 		name string
 		h    http.HandlerFunc

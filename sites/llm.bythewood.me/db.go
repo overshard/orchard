@@ -468,9 +468,3 @@ func (s *Store) Prune(keep time.Duration) (int64, error) {
 	}
 	return r.RowsAffected()
 }
-
-func (s *Store) Counts() (keys, calls int) {
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM keys WHERE revoked_at=0`).Scan(&keys)
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM calls`).Scan(&calls)
-	return
-}

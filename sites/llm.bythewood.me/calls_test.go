@@ -109,7 +109,7 @@ func TestAKeyOverItsCapIsRefused(t *testing.T) {
 	s, secret, sent := fakeClaude(t, "application/json", okReply)
 	k, _ := s.store.Authenticate(secret)
 	_ = s.store.SetCap(k.ID, 5_000_000)
-	s.store.LogSpend(k.ID, 5_000_000)
+	s.store.logSpend(spendRow{KeyID: k.ID, Micros: 5_000_000})
 	rec := call(t, s, secret, `{"messages":[{"role":"user","content":"x"}]}`)
 	if rec.Code != 422 || !strings.Contains(rec.Body.String(), `"type":"insufficient_quota"`) || !strings.Contains(rec.Body.String(), "$5.00") {
 		t.Errorf("status %d body %s", rec.Code, rec.Body)
@@ -127,7 +127,7 @@ func TestAKeyOverItsCapIsRefused(t *testing.T) {
 
 	// Another key's spend and last month's don't count against it.
 	_, other, _ := s.store.NewKey("pond")
-	s.store.LogSpend(other.ID, 1)
+	s.store.logSpend(spendRow{KeyID: other.ID, Micros: 1})
 	_, _ = s.store.db.Exec(`UPDATE spend SET at = at - 40*86400 WHERE key_id = ?`, k.ID)
 	if rec := call(t, s, secret, `{"messages":[{"role":"user","content":"x"}]}`); rec.Code != 200 {
 		t.Errorf("under the cap got %d", rec.Code)
@@ -137,7 +137,7 @@ func TestAKeyOverItsCapIsRefused(t *testing.T) {
 func TestNoCapMeansNoLimit(t *testing.T) {
 	s, secret, _ := fakeClaude(t, "application/json", okReply)
 	k, _ := s.store.Authenticate(secret)
-	s.store.LogSpend(k.ID, 50_000_000)
+	s.store.logSpend(spendRow{KeyID: k.ID, Micros: 50_000_000})
 	if rec := call(t, s, secret, `{"messages":[{"role":"user","content":"x"}]}`); rec.Code != 200 {
 		t.Errorf("a key with no cap got %d", rec.Code)
 	}
