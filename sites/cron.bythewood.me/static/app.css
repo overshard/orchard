@@ -160,7 +160,7 @@
 .mi.past .it.morn { opacity: 0.3; }
 
 /* The picked day and the change log. */
-.calside .ev, .side .ev { display: flex; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--o-line-soft); align-items: flex-start; min-width: 0; }
+.calside .ev, .side .ev, .lst .ev { display: flex; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--o-line-soft); align-items: flex-start; min-width: 0; }
 .calside .o-ph2 + .ev, .side .o-ph2 + .ev, .grp + .ev { border-top: 0; }
 .ev form { margin: 0; flex: none; }
 .ev .tag { font: 0.7rem var(--o-mono); padding: 1px 5px; color: var(--o-text); background: var(--cb); box-shadow: inset 2px 0 0 var(--c); flex: none; min-width: 34px; text-align: center; margin-top: 1px; }
@@ -195,6 +195,21 @@
 .o-body { min-height: 100vh; min-height: 100svh; }
 
 @media (max-width: 1100px) { .calband { grid-template-columns: minmax(0, 1fr); } }
+
+/* On a wide screen the weeks stretch to fill the screen and the todos take
+   what's left beside them and scroll, so neither column runs past the other.
+   size containment keeps a long list from making the row taller. */
+@media (min-width: 1101px) {
+  .calband { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .calband .calside { display: contents; }
+  .calband .mo2 { grid-column: 1; grid-row: 1 / 3; grid-template-rows: auto; grid-auto-rows: 1fr; min-height: max(560px, calc(100svh - 370px)); }
+  .calband .day { grid-column: 2; grid-row: 1; }
+  .calband .tdl { grid-column: 2; grid-row: 2; align-self: stretch; contain: size; min-height: 220px; overflow-y: auto; scrollbar-width: thin; }
+  .calband .tdl > .o-ph2 { position: sticky; top: 0; z-index: 2; background: var(--o-panel); margin: 0; padding-bottom: 8px; }
+  .calband .chg { grid-column: 1 / -1; grid-row: 3; }
+  .calband .chg::details-content { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); column-gap: 18px; }
+  .calband .chg > .ev { border-top: 1px solid var(--o-line-soft); }
+}
 
 /* On a phone the grid keeps its seven columns with thin bars and a glyph an
    item, and the picked day's list under it does the reading. */
@@ -264,6 +279,29 @@
   .chg .ev:nth-of-type(n+4) { display: none; }
 
   .o-body:has(.savebar) .o-toasts { bottom: 72px; }
+}
+
+/* The staged pieces on the signed out home page, the real markup kept small. */
+.o-win .mo2 { font-size: 0.92em; }
+.o-win .mw.l1 { grid-template-rows: 24px 21px minmax(46px, auto); }
+.o-win .mc .dn { font-size: 0.68rem; }
+.o-win .bar, .o-win .it { font-size: 0.66rem; }
+.o-win .it .t, .o-win .bar .m { font-size: 0.62rem; }
+.lsh .flt { margin: 0 0 10px; }
+.lsh .mw.l0 { grid-template-rows: 26px minmax(60px, auto); }
+.lqa .qa .in { flex: 1; min-width: 0; padding: 10px 0; font-size: 0.88rem; overflow-wrap: anywhere; }
+.lqa .qp { margin: 0; }
+.lst .grp { padding-left: 0; }
+.lst .ev { padding-left: 0; padding-right: 0; align-items: center; }
+.lst .grp + .evl > .ev:first-child, .lst > .o-staged + .ev { border-top: 0; }
+.lst .o-btn { flex: none; }
+@media (max-width: 700px) {
+  .o-win .bar { gap: 4px; }
+  .o-win .bar > span { display: inline; }
+  .lsh .flt { flex-wrap: wrap; padding: 0; }
+  .lsh .mw.l0 { grid-template-rows: 22px minmax(30px, auto); }
+  .o-win .it .t { display: none; }
+  .o-win .it .n { display: block; }
 }
 
 /* The event form. */
