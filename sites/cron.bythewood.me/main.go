@@ -1,6 +1,6 @@
-// cron.bythewood.me keeps reminders and scheduled checks and pushes them to the
-// phone over ntfy. A job is a message to send or a prompt for the model, on a
-// cron line or once at a time, and it is managed here or over the API.
+// cron.bythewood.me is a calendar of events and todos and a list of scheduled
+// checks, and it pushes their alerts to the phone over ntfy. Both are managed
+// here or over the API.
 package main
 
 import (
