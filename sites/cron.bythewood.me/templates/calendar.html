@@ -4,7 +4,7 @@
   <div>
     <span class="o-lab">cron &middot; calendar</span>
     <h1><span class="hl">{{.Headline}}</span><span class="hs">{{.MonthName}}</span>{{if .OverdueN}}<a class="odc" href="{{.TodayHref}}#day" aria-label="{{plural .OverdueN "todo" "todos"}} overdue">!{{.OverdueN}}</a>{{end}}</h1>
-    <div class="o-pm"><span>events<b>{{.Events}}</b></span><span>todos open<b>{{.Open}}</b></span><span>time off this year<b>{{plural .OffDays "day" "days"}}</b></span><span>tz<b>Eastern</b></span></div>
+    <div class="o-pm"><span>events<b>{{.Events}}</b></span><span>todos open<b>{{.Open}}</b></span><span>time off this year<b>{{plural .OffTaken "day" "days"}} taken{{if .OffBooked}}, {{.OffBooked}} booked{{end}}</b></span><span>tz<b>Eastern</b></span></div>
   </div>
   <div class="o-acts">
     <a class="o-btn o-btn-sm" href="{{.PrevHref}}" aria-label="Previous month" data-nav="prev">&larr;<span class="mn"> {{slice .Prev.Month.String 0 3}}</span></a>
@@ -73,7 +73,6 @@
       {{else}}
       <p class="o-empty"><b>Nothing on this day.</b>Type in the box above, or ask Claude to add something.</p>
       {{end}}
-      <p class="o-foot">pick a day to see it here &middot; hidden categories stay hidden</p>
     </section>
 
     <section class="o-panel flush tdl" id="todos">

@@ -443,3 +443,94 @@ func TestUndatedTodosPanel(t *testing.T) {
 		t.Error("a new event's date isn't required")
 	}
 }
+
+func TestCalBackStaysHere(t *testing.T) {
+	for in, want := range map[string]string{
+		"/?m=2026-12&d=2026-12-04#day": "/?m=2026-12&d=2026-12-04#day",
+		"/events/3":                    "/events/3",
+		"":                             "/",
+		"//evil.example":               "/",
+		`/\evil.example`:               "/",
+		"https://evil.example/":        "/",
+		"javascript:alert(1)":          "/",
+		"/ok\r\nSet-Cookie: x=1":       "/",
+		"/tab\there":                   "/",
+		"/del\x7f":                     "/",
+		"events/3":                     "/",
+	} {
+		r := httptest.NewRequest("POST", "/", strings.NewReader(url.Values{"back": {in}}.Encode()))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if got := calBack(r); got != want {
+			t.Errorf("calBack(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestNewEventShowsDates(t *testing.T) {
+	s, _ := newTestSite(t)
+	d := DateOf(time.Now().In(ny)).AddDays(3)
+	w := calGet(t, s.calNewPage, "/events/new?d="+d.String())
+	if body := w.Body.String(); strings.Contains(body, "No dates ahead") || !strings.Contains(body, calDay(d, DateOf(time.Now().In(ny)))) {
+		t.Errorf("a new event with a date shows no dates")
+	}
+	w = calPost(t, s.calDates, "/events/dates", url.Values{"date": {d.String()}, "category": {"event"}, "all_day": {"on"}, "repeat": {"none"}})
+	var got struct {
+		Next  []string `json:"next"`
+		Error string   `json:"error"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got.Next) != 1 || got.Error != "" {
+		t.Errorf("dates with no title yet %s", w.Body.String())
+	}
+}
+
+func TestCalOffDaysTakenAndBooked(t *testing.T) {
+	s, _ := newTestSite(t)
+	today := NewDate(2026, 6, 10)
+	mustEvent(t, s, Event{Title: "Off", Category: "off", Start: NewDate(2026, 6, 8), End: NewDate(2026, 6, 12)}, []Alert{})
+	mustEvent(t, s, Event{Title: "Off again", Category: "off", Start: NewDate(2026, 6, 9)}, []Alert{})
+	mustEvent(t, s, Event{Title: "Holiday", Category: "off", Start: NewDate(2026, 12, 24), End: NewDate(2027, 1, 2)}, []Alert{})
+	taken, booked := s.calOffDays(today)
+	if taken != 3 || booked != 2+8 {
+		t.Errorf("taken %d booked %d", taken, booked)
+	}
+}
+
+func TestCalGridTimedBeforeTodos(t *testing.T) {
+	d := NewDate(2027, 3, 3)
+	occs := []Occurrence{
+		Event{ID: 1, Title: "todo", Category: "todo", Start: d}.occurrence(d, Override{}),
+		Event{ID: 2, Title: "dentist", Category: "event", Start: d, StartTime: "14:30"}.occurrence(d, Override{}),
+		Event{ID: 3, Title: "holiday", Category: "holiday", Start: d}.occurrence(d, Override{}),
+	}
+	weeks := calGrid(NewDate(2027, 2, 28), NewDate(2027, 3, 6), d, d, time.March, occs, nil, 0, ny, func(Date) string { return "" })
+	var got []string
+	for _, it := range weeks[0].Cells[3].Items {
+		got = append(got, it.Title)
+	}
+	if strings.Join(got, ",") != "holiday,dentist,todo" {
+		t.Errorf("a busy day shows %v", got)
+	}
+}
+
+func TestSignedInPagesSkipAnalytics(t *testing.T) {
+	s, _ := newTestSite(t)
+	for name, h := range map[string]http.HandlerFunc{"keys": s.keysPage, "calendar": s.calendarHome, "runs": s.runsPage, "jobs": s.home} {
+		w := calGet(t, h, "/")
+		if strings.Contains(w.Body.String(), "collector.js") {
+			t.Errorf("%s loads the analytics collector", name)
+		}
+		if w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s is cacheable", name)
+		}
+	}
+	w := calGet(t, s.root, "/")
+	if !strings.Contains(w.Body.String(), "collector.js") {
+		t.Error("the landing page lost its collector")
+	}
+	if w = calGet(t, s.home, "/jobs"); !strings.Contains(w.Body.String(), "<b>-</b>") {
+		t.Error("the median tile with no checks isn't a dash")
+	}
+	if w = calGet(t, s.runsPage, "/runs"); !strings.Contains(w.Body.String(), "No runs.") || !strings.Contains(w.Body.String(), "The last 0, newest first.") {
+		t.Error("the runs headline isn't spelled out")
+	}
+}

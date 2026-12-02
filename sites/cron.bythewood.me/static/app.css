@@ -163,6 +163,7 @@
 .calside .ev, .side .ev, .lst .ev { display: flex; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--o-line-soft); align-items: flex-start; min-width: 0; }
 .calside .o-ph2 + .ev, .side .o-ph2 + .ev, .grp + .ev { border-top: 0; }
 .ev form { margin: 0; flex: none; }
+.calside .ev > .ckf, .calside .ev > .tag { width: 40px; }
 .ev .tag { font: 0.7rem var(--o-mono); padding: 1px 5px; color: var(--o-text); background: var(--cb); box-shadow: inset 2px 0 0 var(--c); flex: none; min-width: 34px; text-align: center; margin-top: 1px; }
 .ev .w { font: 0.72rem var(--o-mono); color: var(--o-muted); width: 64px; flex: none; margin-top: 2px; overflow-wrap: anywhere; }
 .ev .w2 { font: 0.76rem var(--o-mono); flex: 1; }
@@ -238,6 +239,7 @@
   .qex button { flex: none; min-height: 36px; }
 
   .flt { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px; }
+  .flt.more { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
   .fc { flex: none; min-height: 36px; padding: 4px 9px; gap: 6px; }
 
   .mo2 { touch-action: pan-y; }
@@ -275,6 +277,7 @@
   .qa .o-btn { min-height: 44px; }
   .ck { width: 22px; height: 22px; margin: 0; }
   .ckf { padding: 11px; margin: -11px; }
+  .calside .ev > .ckf, .calside .ev > .tag { width: 44px; }
 
   .chg .cn { display: inline; }
   .chg .o-ph2 .o-pm { display: none; }
@@ -325,6 +328,7 @@
 .arows { display: grid; gap: 6px; }
 .arow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .arow input[type="number"] { width: 5.5rem; }
+.arow select { width: auto; flex: 1 1 9rem; }
 .arow .at[hidden] { display: none; }
 .alerts [data-alerts][hidden] { display: none; }
 .del { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
@@ -358,7 +362,6 @@
   .o-seg:is(.cats, .reps) label span { border-right: 0; }
   .o-seg.cats label span { padding: 6px 10px; }
   .o-seg.reps label span { justify-content: center; padding: 6px 2px; }
-  .arow select { width: auto; flex: 1 1 9rem; }
   .arow .rm { min-width: 44px; font-size: 1.1rem; font-weight: 500; }
 }
 

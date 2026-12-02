@@ -104,7 +104,7 @@
         {{template "alertrow" $f.BlankAlert}}
       </div>
       <div><button type="button" class="o-btn o-btn-sm" data-add-alert hidden>Add an alert</button></div>
-      <span class="hint">0 days before is the day itself.</span>
+      <span class="hint" data-alert-hint{{if $f.Defaults}} hidden{{end}}>0 days before is the day itself.</span>
     </fieldset>
 
     <label class="o-field full">

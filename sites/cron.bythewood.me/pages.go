@@ -307,12 +307,12 @@ func (s *site) runsPage(w http.ResponseWriter, r *http.Request) {
 			failed++
 		}
 	}
-	head := template.HTML(template.HTMLEscapeString(plural(len(runs), "run", "runs")))
+	head := template.HTML(template.HTMLEscapeString(spellNumber(len(runs))) + map[bool]string{true: " run", false: " runs"}[len(runs) == 1])
 	switch {
 	case f.Result != "" || f.Job > 0:
 		head += "."
 	case failed > 0:
-		head += template.HTML(`, <em class="bad">` + template.HTMLEscapeString(plural(failed, "failed or missed", "failed or missed")) + `</em>.`)
+		head += template.HTML(`, <em class="bad">` + template.HTMLEscapeString(strings.ToLower(spellNumber(failed))) + ` failed or missed</em>.`)
 	case len(runs) > 0:
 		head += ", none failed."
 	default:

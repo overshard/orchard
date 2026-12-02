@@ -260,6 +260,15 @@ const band = $(".calband");
 const phone = matchMedia("(max-width: 700px)");
 let swap = null;
 
+// The filter row scrolls sideways on a phone, so its edge fades while there's more.
+const fadeFilters = () => {
+  const f = $(".flt");
+  if (f) f.classList.toggle("more", f.scrollLeft + f.clientWidth < f.scrollWidth - 2);
+};
+document.addEventListener("scroll", (e) => e.target instanceof Element && e.target.matches(".flt") && fadeFilters(), true);
+addEventListener("resize", fadeFilters);
+fadeFilters();
+
 const shutChanges = () => {
   if (phone.matches) for (const d of $$("details.chg")) d.open = false;
 };
@@ -274,13 +283,14 @@ if (band) {
     else location.assign(url);
   };
 
-  swap = async (url, { form, how = "push", toDay = false } = {}) => {
+  // fail replaces the fallback, for a post that mustn't be sent twice.
+  swap = async (url, { form, body, how = "push", toDay = false, fail } = {}) => {
     ctl?.abort();
     ctl = new AbortController();
     const opts = { credentials: "same-origin", signal: ctl.signal };
-    if (form) {
+    if (form || body) {
       opts.method = "POST";
-      opts.body = new URLSearchParams(new FormData(form));
+      opts.body = new URLSearchParams(body || new FormData(form));
     }
     let doc, res;
     try {
@@ -289,7 +299,9 @@ if (band) {
       doc = new DOMParser().parseFromString(await res.text(), "text/html");
       if (!$(".calband", doc)) throw new Error("not the calendar");
     } catch (err) {
-      if (err.name !== "AbortError") fallback(url, form);
+      if (err.name === "AbortError") return false;
+      if (fail) fail();
+      else fallback(url, form);
       return false;
     }
     const wasOpen = $("details.chg")?.open;
@@ -316,6 +328,7 @@ if (band) {
     if (how === "push") history.pushState({ cal: 1 }, "", res.url);
     else if (how === "replace") history.replaceState({ cal: 1 }, "", res.url);
     if (toDay) $("#day")?.scrollIntoView({ block: "nearest" });
+    fadeFilters();
     return true;
   };
 
@@ -356,11 +369,21 @@ if (band) {
     const title = ck.getAttribute("aria-label").replace(/^[^:]*: /, "");
     swap(f.action, { form: f, how: "replace" }).then((ok) => {
       if (!ok) return;
+      // The newest change right after this swap is this tick, and the undo
+      // must stay on it whatever lands in the list after.
+      const mine = $("details.chg form[action^='/changes/']")?.getAttribute("action");
       toast(`${ck.classList.contains("on") ? "Ticked" : "Unticked"} ${title}`, {
         ms: 5000,
         undo: () => {
-          const u = $("details.chg form[action^='/changes/']");
-          if (u) swap(u.action, { form: u, how: "replace" });
+          if (!mine) return;
+          const u = document.createElement("form");
+          u.method = "post";
+          u.action = mine;
+          u.hidden = true;
+          const b = $("form[data-quick] input[name=back]");
+          if (b) u.append(Object.assign(document.createElement("input"), { type: "hidden", name: "back", value: b.value }));
+          document.body.append(u);
+          swap(mine, { form: u, how: "replace" }).then(() => u.remove());
         },
       });
     });
@@ -491,22 +514,45 @@ if (quick) {
   });
 
   // Sent before the preview is back, it waits for it and only adds what read.
+  // A second tap or Enter while one is out is dropped, so nothing adds twice.
+  let sending = false;
   const send = async () => {
-    if (add.disabled) {
-      clearTimeout(timer);
-      await read();
-      if (add.disabled) return;
-    }
-    if (!swap || quick.elements.confirm.value !== "1") {
-      HTMLFormElement.prototype.submit.call(quick);
-      return;
-    }
-    if (await swap(quick.action, { form: quick, how: "replace" })) {
-      box.value = "";
-      hints();
-      out.hidden = true;
+    if (sending) return;
+    sending = true;
+    try {
+      if (add.disabled) {
+        clearTimeout(timer);
+        await read();
+        if (add.disabled) return;
+      }
+      if (!swap || quick.elements.confirm.value !== "1") {
+        HTMLFormElement.prototype.submit.call(quick);
+        return;
+      }
+      const back = quick.elements.back.value || "/";
+      const body = new FormData(quick);
+      box.disabled = true;
       add.disabled = true;
-      box.blur();
+      const ok = await swap(quick.action, {
+        form: quick,
+        body,
+        how: "replace",
+        fail: () => {
+          toast("Couldn't reach cron, so check the calendar before adding it again", { kind: "bad" });
+          swap(back, { how: "replace" });
+        },
+      });
+      box.disabled = false;
+      if (ok) {
+        box.value = "";
+        hints();
+        out.hidden = true;
+        box.blur();
+      } else {
+        add.disabled = false;
+      }
+    } finally {
+      sending = false;
     }
   };
   quick.addEventListener("submit", (e) => {
@@ -530,7 +576,7 @@ if (evf) {
   const rows = $("[data-alerts]", evf);
   const defaults = $("[data-defaults]", evf);
   const nextBox = $("[data-next]");
-  const unitWords = { daily: "days", weekly: "weeks", monthly: "months", yearly: "years" };
+  const unitWords = { daily: ["day", "days"], weekly: ["week", "weeks"], monthly: ["month", "months"], yearly: ["year", "years"] };
   const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const nth = ["first", "second", "third", "fourth", "fifth"];
   const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
@@ -563,11 +609,13 @@ if (evf) {
     const rep = pick("repeat");
     for (const f of $$("[data-rep-for]", evf)) f.hidden = !f.dataset.repFor.split(" ").includes(rep);
     const unit = $("[data-unit]", evf);
-    if (unit) unit.textContent = unitWords[rep] || "";
+    if (unit) unit.textContent = unitWords[rep]?.[el.every.value.trim() === "1" ? 0 : 1] || "";
     const ends = pick("ends");
     for (const f of $$("[data-ends-for]", evf)) f.hidden = f.dataset.endsFor !== ends;
     rows.hidden = defaults?.checked || false;
     $("[data-add-alert]", evf).hidden = rows.hidden;
+    const alertHint = $("[data-alert-hint]", evf);
+    if (alertHint) alertHint.hidden = rows.hidden;
     for (const r of $$(".arow", rows)) showRow(r);
     const st = el.start_time.value;
     const et = el.end_time.value;
@@ -636,9 +684,17 @@ if (evf) {
       r.querySelector("input").focus();
     }
   });
+  // A double tap on Save would post twice, and the second one is refused as stale.
+  evf.addEventListener("submit", () => {
+    for (const b of $$('button[type="submit"]', evf)) b.disabled = true;
+  });
+  addEventListener("pageshow", () => {
+    for (const b of $$('button[type="submit"]', evf)) b.disabled = false;
+  });
   // The empty row is for posting without scripting, the button adds one here.
   rows.lastElementChild.remove();
   sync();
+  dates();
 }
 
 // ------------------------------------------------------------ import

@@ -3,7 +3,7 @@
   <div>
     <span class="o-lab">cron &middot; runs</span>
     <h1>{{.Headline}}</h1>
-    <p>{{if .JobName}}{{.JobName}}, {{end}}{{if .Filter.Result}}{{.Filter.Result}} runs, {{end}}the last {{len .Runs}} newest first. Each one is kept for a year, and a fire missed while cron was down or a push it gave up on is a run of its own.</p>
+    <p>{{if .JobName}}{{.JobName}}, {{end}}{{if .Filter.Result}}{{.Filter.Result}} runs, {{end}}{{if or .JobName .Filter.Result}}the{{else}}The{{end}} last {{len .Runs}}, newest first. Each one is kept for a year, and a fire missed while cron was down or a push it gave up on is a run of its own.</p>
   </div>
 </div>
 <section class="o-panel flush">

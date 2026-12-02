@@ -58,7 +58,17 @@ func calTakeFlash(w http.ResponseWriter, r *http.Request) (kind, text string) {
 // here.
 func calBack(r *http.Request) string {
 	b := r.FormValue("back")
-	if !strings.HasPrefix(b, "/") || strings.HasPrefix(b, "//") || strings.HasPrefix(b, `/\`) {
+	for i := range len(b) {
+		if b[i] < 0x20 || b[i] == 0x7f {
+			return "/"
+		}
+	}
+	// Browsers read /\ as //, so either would leave the site.
+	if strings.HasPrefix(b, "//") || strings.HasPrefix(b, `/\`) {
+		return "/"
+	}
+	u, err := url.Parse(b)
+	if err != nil || u.Scheme != "" || u.Host != "" || u.User != nil || !strings.HasPrefix(u.Path, "/") {
 		return "/"
 	}
 	return b
@@ -447,7 +457,7 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 			events++
 		}
 	}
-	offDays := s.calOffDays(today)
+	offTaken, offBooked := s.calOffDays(today)
 
 	thisMonth := v.Month.Year == today.Year && v.Month.Month == today.Month
 	name := v.Month.Month.String()
@@ -543,7 +553,7 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, 200, "calendar.html", map[string]any{
 		"Title": "Calendar", "Suite": s.chrome("calendar", jobs), "Headline": head, "View": v, "Weeks": weeks,
-		"Chips": chips, "Today": today, "ThisMonth": thisMonth, "Events": events, "Open": open, "OffDays": offDays,
+		"Chips": chips, "Today": today, "ThisMonth": thisMonth, "Events": events, "Open": open, "OffTaken": offTaken, "OffBooked": offBooked,
 		"Prev": prev, "Next": next, "PrevHref": v.url(prev, pick(prev), v.Hide), "NextHref": v.url(next, pick(next), v.Hide),
 		"TodayHref": v.url(NewDate(today.Year, today.Month, 1), today, v.Hide),
 		"DayList":   dayList, "Overdue": od, "DayName": calDay(v.Day, today), "IsToday": v.Day == today,
@@ -555,23 +565,30 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 var calExamples = []string{"dentist thu 2:30p", "off dec 24 to jan 1", "todo call the bank friday",
 	"mom's birthday march 3", "trash every tue 7p", "partner works every other mon wed fri 11p to 7a"}
 
-// calOffDays is how many days of this year so far were time off, each day
-// counted once however many entries cover it.
-func (s *site) calOffDays(today Date) int {
+// calOffDays is how many days of this year were time off up to today and how
+// many more are booked, each day counted once however many entries cover it.
+func (s *site) calOffDays(today Date) (taken, booked int) {
 	jan := NewDate(today.Year, time.January, 1)
-	occs, err := s.store.Search("", jan, today, "off")
+	dec := NewDate(today.Year, time.December, 31)
+	occs, err := s.store.Search("", jan, dec, "off")
 	if err != nil {
-		return 0
+		return 0, 0
 	}
 	seen := map[Date]bool{}
 	for _, oc := range occs {
-		for d := oc.Date; !d.After(oc.End) && !d.After(today); d = d.AddDays(1) {
-			if !d.Before(jan) {
-				seen[d] = true
+		for d := oc.Date; !d.After(oc.End) && !d.After(dec); d = d.AddDays(1) {
+			if d.Before(jan) || seen[d] {
+				continue
+			}
+			seen[d] = true
+			if d.After(today) {
+				booked++
+			} else {
+				taken++
 			}
 		}
 	}
-	return len(seen)
+	return taken, booked
 }
 
 func (s *site) calEntryOf(oc Occurrence, today Date, alerts map[int64][]Alert) calEntry {
@@ -1167,6 +1184,19 @@ func (f calForm) event() (Event, []Alert, error) {
 	return ev, alerts, nil
 }
 
+// probe is the form's event for listing its dates, which don't hang on a
+// title, so one not typed yet still shows them.
+func (f calForm) probe() (Event, error) {
+	ev, _, err := f.event()
+	if err != nil {
+		return ev, err
+	}
+	if strings.TrimSpace(ev.Title) == "" {
+		ev.Title = "untitled"
+	}
+	return ev, ev.normalize()
+}
+
 func (s *site) calPathEvent(w http.ResponseWriter, r *http.Request) (Event, bool) {
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	ev, err := s.store.Event(id)
@@ -1200,14 +1230,12 @@ func (s *site) calEventForm(w http.ResponseWriter, r *http.Request, code int, f 
 	}
 	slices.SortFunc(skipped, func(a, b Date) int { return a.Compare(b) })
 	var next []string
-	if probe, _, err := f.event(); err == nil {
-		if err := probe.normalize(); err == nil {
-			from := today
-			if probe.Start.After(today) {
-				from = probe.Start
-			}
-			next = calNext(probe, ov, from, 6, today)
+	if probe, err := f.probe(); err == nil {
+		from := today
+		if probe.Start.After(today) {
+			from = probe.Start
 		}
+		next = calNext(probe, ov, from, 6, today)
 	}
 	title := "New event"
 	if ev.ID > 0 {
@@ -1387,10 +1415,7 @@ func (s *site) calDelete(w http.ResponseWriter, r *http.Request) {
 func (s *site) calDates(w http.ResponseWriter, r *http.Request) {
 	f := calRead(r)
 	today := DateOf(time.Now().In(s.loc))
-	ev, _, err := f.event()
-	if err == nil {
-		err = ev.normalize()
-	}
+	ev, err := f.probe()
 	if err != nil {
 		writeJSON(w, 200, map[string]any{"error": err.Error()})
 		return
