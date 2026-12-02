@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // QuickAlert is one alert read from the quick add box. A day-based alert
@@ -52,6 +53,7 @@ const (
 	qDateW = `(?:\d{4}-\d{1,2}-\d{1,2}|` + qMonW + ` ?\d{1,2}` + qOrd + `(?:,? \d{4})?|(?:the )?\d{1,2}` + qOrd + ` (?:of )?` + qMonW + `(?:,? \d{4})?|\d{1,2}/\d{1,2}(?:/\d{2,4})?)`
 	qPre   = `(?:(on|by|from|starting|beginning|until|till|thru|through|ending|due) )?`
 	qConn  = `(?:-|\x{2013}|to|through|thru|until|till)`
+	qNthW  = `(?:first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last)`
 
 	qAlertSpec = `(?:\b(?:(\d+) ?|(a|an|one|two|three|four|five|six|seven|eight|nine|ten|a couple of|couple of) )(minutes|minute|mins|min|m|hours|hour|hrs|hr|h|days|day|d|weeks|week|wks|wk|w)\b(?: before| early| ahead| prior)?|\b(?:the |a )?(week|day|night|evening|morning|afternoon) (before|of)(?: at (` + qTimeW + `)\b)?|\bat (` + qTimeW + `)\b|\bon the day)`
 )
@@ -61,7 +63,9 @@ var (
 	qAlertSpecRe = regexp.MustCompile(qAlertSpec)
 	qAlertRe     = regexp.MustCompile(`(?:\band )?\b(?:remind(?:er)?|alert|notify|ping)(?: me)?:? ` + qAlertSpec + `(?:,? (?:and )?` + qAlertSpec + `)*`)
 	qSkipRe      = regexp.MustCompile(`\b(?:skip|skipping|except|not on|but not|excluding) (?:on )?(` + qDateW + `(?:(?:, ?|,? and | ?& ?)(?:` + qDateW + `|\d{1,2}` + qOrd + `\b))*)\b`)
-	qNthRe       = regexp.MustCompile(`\b(?:on )?(?:the |every |each )?(first|1st|second|2nd|third|3rd|fourth|4th|fifth|5th|last) (` + qDayW + `) (?:of|in) (?:(?:every|each|the|a) )?(month|` + qMonFW + `)(?: every year| each year| yearly| annually)?\b`)
+	qNthRe       = regexp.MustCompile(`\b(?:on )?(the |every |each )?(` + qNthW + `(?:(?:,? and |, ?| ?& ?)(?:the )?` + qNthW + `)*) (` + qDayW + `)(?: (?:of|in) (?:(?:every|each|the|a) )?(month|` + qMonFW + `)(?: every year| each year| yearly| annually)?)?\b`)
+	qNthWordRe   = regexp.MustCompile(qNthW)
+	qLastDayRe   = regexp.MustCompile(`\b(?:on )?(?:the )?last day (?:of )?(?:every|each|the) month\b|\b(?:every month|monthly|each month) on the last day(?: of the month)?\b`)
 	qMonthDayRe  = regexp.MustCompile(`\b(?:on )?(?:the )?(\d{1,2})(?:st|nd|rd|th) (?:day )?(?:of )?(?:every|each|the) month\b|\b(?:every month|monthly|each month) on the (\d{1,2})` + qOrd + `\b`)
 	qTheNthRe    = regexp.MustCompile(`\b(?:on )?the (\d{1,2})(?:st|nd|rd|th)\b`)
 	qRangeRe     = regexp.MustCompile(`\b` + qPre + `(?:from )?(` + qDateW + `) ?(` + qConn + `) ?(` + qDateW + `|\d{1,2}` + qOrd + `)\b`)
@@ -91,6 +95,9 @@ var (
 	qWhitRe      = regexp.MustCompile(`\bwhit(?:ney)?\b`)
 	qBdayRe      = regexp.MustCompile(`\b(?:b-?day|birthday)s?\b`)
 	qOffRe       = regexp.MustCompile(`\b(?:time off|days? off|vacation|pto|off)\b`)
+	qShiftRe     = regexp.MustCompile(`^' *s? +(?:night |day )?(?:shifts?|works?)\b`)
+	qAfterWorkRe = regexp.MustCompile(`\b(?:after work|eod|end of (?:the )?day)\b`)
+	qRepeatWord  = regexp.MustCompile(`\b(?:every|everyday|daily|nightly|weekly|biweekly|fortnightly|monthly|yearly|annually|repeats?|repeating)\b`)
 
 	qISORe   = regexp.MustCompile(`^(\d{4})-(\d{1,2})-(\d{1,2})$`)
 	qMDRe    = regexp.MustCompile(`^([a-z]+)\.? ?(\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$`)
@@ -155,8 +162,8 @@ type quickParser struct {
 	freq     string
 	interval int
 	byDays   []int
-	monthDay int
-	nth      int
+	monthDay int // -1 is the last day of the month
+	nths     []int
 	nthDay   int
 	byMonth  int
 	count    int
@@ -356,11 +363,24 @@ func (q *quickParser) read() {
 		return true
 	})
 	q.take(qNthRe, "repeat", func(g []string, m []int) bool {
-		q.nth, q.nthDay = qNth[g[1]], dayIndex(g[2])
-		q.freq = "MONTHLY"
-		if g[3] != "month" {
-			q.freq, q.byMonth = "YEARLY", monthIndex(g[3])+1
+		if g[4] == "" && g[1] != "every " && g[1] != "each " {
+			return false
 		}
+		q.nths = nil
+		for _, w := range qNthWordRe.FindAllString(g[2], -1) {
+			if n := qNth[w]; !slices.Contains(q.nths, n) {
+				q.nths = append(q.nths, n)
+			}
+		}
+		q.nthDay = dayIndex(g[3])
+		q.freq = "MONTHLY"
+		if g[4] != "" && g[4] != "month" {
+			q.freq, q.byMonth = "YEARLY", monthIndex(g[4])+1
+		}
+		return true
+	})
+	q.take(qLastDayRe, "repeat", func(g []string, m []int) bool {
+		q.freq, q.monthDay = "MONTHLY", -1
 		return true
 	})
 	q.take(qMonthDayRe, "repeat", func(g []string, m []int) bool {
@@ -642,6 +662,12 @@ func (q *quickParser) read() {
 
 	q.weekdays()
 
+	q.take(qAfterWorkRe, "time", func(g []string, m []int) bool {
+		if !q.hasPart {
+			q.part, q.hasPart = clock{17, 30}, true
+		}
+		return true
+	})
 	q.take(qBareHourRe, "time", func(g []string, m []int) bool {
 		if len(q.times) > 0 {
 			return false
@@ -704,7 +730,7 @@ func (q *quickParser) read() {
 	})
 	q.take(qTheNthRe, "date", func(g []string, m []int) bool {
 		n, _ := strconv.Atoi(g[1])
-		if n < 1 || n > 31 || q.monthDay > 0 {
+		if n < 1 || n > 31 || q.monthDay != 0 {
 			return false
 		}
 		q.monthDay = n
@@ -722,7 +748,7 @@ func (q *quickParser) inExact(d time.Duration, pre string, tok [2]int) {
 }
 
 func (q *quickParser) hasDate() bool {
-	return len(q.dates) > 0 || q.freq != "" || q.interval > 0 || len(q.byDays) > 0 || q.monthDay > 0
+	return len(q.dates) > 0 || q.freq != "" || q.interval > 0 || len(q.byDays) > 0 || q.monthDay != 0
 }
 
 // weekdays reads day names. A list, a plural or a day next to a repeat is a
@@ -995,23 +1021,32 @@ func (q *quickParser) firstMatch(freq string, ds []int) time.Time {
 				return t
 			}
 		}
-	case q.nth != 0:
+	case len(q.nths) > 0:
 		for k := 0; k < 30; k++ {
 			y, m := q.today.Year(), q.today.Month()+time.Month(k)
 			if q.byMonth > 0 {
 				y, m = q.today.Year()+k, time.Month(q.byMonth)
 			}
-			if t, ok := qNthIn(y, m, q.nth, q.nthDay); ok && !t.Before(q.today) {
-				return t
+			var best time.Time
+			for _, n := range q.nths {
+				if t, ok := qNthIn(y, m, n, q.nthDay); ok && !t.Before(q.today) && (best.IsZero() || t.Before(best)) {
+					best = t
+				}
+			}
+			if !best.IsZero() {
+				return best
 			}
 		}
-	case q.monthDay > 0:
+	case q.monthDay != 0:
 		return q.nextMonthDay(q.monthDay)
 	}
 	return q.today
 }
 
 func (q *quickParser) nextMonthDay(n int) time.Time {
+	if n < 0 {
+		return time.Date(q.today.Year(), q.today.Month()+1, 0, 0, 0, 0, 0, time.UTC)
+	}
 	for k := 0; k < 24; k++ {
 		first := time.Date(q.today.Year(), q.today.Month()+time.Month(k), 1, 0, 0, 0, 0, time.UTC)
 		if n > daysIn(first.Month(), first.Year()) {
@@ -1031,27 +1066,50 @@ func (q *quickParser) category(marks map[string][][]int) string {
 	case len(marks["birthday"]) > 0:
 		return "birthday"
 	case q.whitLeads(marks["whitney"]):
+		if q.whitOff(marks["whitney"], marks["off"]) {
+			return "off"
+		}
 		return "whitney"
 	}
 	for _, m := range marks["off"] {
-		if q.leads(m[0]) {
+		if q.leads(m[0]) || q.offRange(m) {
 			return "off"
-		}
-		for _, r := range q.ranges {
-			if q.gapOK(m[1], r[0]) || q.gapOK(r[1], m[0]) {
-				return "off"
-			}
 		}
 	}
 	return "event"
 }
 
+func (q *quickParser) offRange(off []int) bool {
+	for _, r := range q.ranges {
+		if q.gapOK(off[1], r[0]) || q.gapOK(r[1], off[0]) {
+			return true
+		}
+	}
+	return false
+}
+
+// whitOff is "whitney off dec 24-26", her name and an off word together by a
+// date range, which is her time off and not a shift.
+func (q *quickParser) whitOff(names, offs [][]int) bool {
+	for _, n := range names {
+		for _, o := range offs {
+			if q.gapOK(n[1], o[0]) && q.offRange(o) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // whitLeads is her name opening the phrase as the one working, so "whitney's
-// dad over sunday" is an ordinary event and not one of her shifts.
+// dad over sunday" is an ordinary event but "whitney's shift" is hers.
 func (q *quickParser) whitLeads(marks [][]int) bool {
 	for _, m := range marks {
 		rest := string(q.mask[m[1]:])
-		if q.leads(m[0]) && !strings.HasPrefix(rest, "'") && !strings.HasPrefix(rest, "’") {
+		if !q.leads(m[0]) {
+			continue
+		}
+		if !strings.HasPrefix(rest, "'") || qShiftRe.MatchString(rest) {
 			return true
 		}
 	}
@@ -1170,14 +1228,18 @@ func (q *quickParser) result() Parsed {
 			r += ";INTERVAL=" + strconv.Itoa(q.interval)
 		}
 		switch {
-		case q.nth != 0:
+		case len(q.nths) > 0:
 			if q.byMonth > 0 {
 				r += ";BYMONTH=" + strconv.Itoa(q.byMonth)
 			}
-			r += ";BYDAY=" + strconv.Itoa(q.nth) + qCodes[q.nthDay]
+			var codes []string
+			for _, n := range q.nths {
+				codes = append(codes, strconv.Itoa(n)+qCodes[q.nthDay])
+			}
+			r += ";BYDAY=" + strings.Join(codes, ",")
 		case freq == "WEEKLY":
 			r += ";BYDAY=" + qByDay(ds)
-		case freq == "MONTHLY" && q.monthDay > 0:
+		case freq == "MONTHLY" && q.monthDay != 0:
 			r += ";BYMONTHDAY=" + strconv.Itoa(q.monthDay)
 		}
 		if q.count > 0 {
@@ -1236,6 +1298,12 @@ func (q *quickParser) result() Parsed {
 	}
 
 	p.Title = q.title(p.Category)
+	for _, m := range qRepeatWord.FindAllStringIndex(string(q.mask), -1) {
+		if !q.hyphened(m[0], m[1]) {
+			q.problems = append(q.problems, "couldn't read the repeat after \""+q.low[m[0]:m[1]]+"\"")
+			break
+		}
+	}
 	if p.Start == "" && (p.Category != "todo" || p.RRule != "" || p.End != "") {
 		q.problems = append(q.problems, "needs a date")
 	}
@@ -1281,7 +1349,9 @@ func (q *quickParser) title(cat string) string {
 		case q.low[i] == ' ':
 			cur = append(cur, ' ')
 		default:
-			cur = append(cur, q.in[i])
+			_, n := utf8.DecodeRuneInString(q.in[i:])
+			cur = append(cur, q.in[i:i+n]...)
+			i += n - 1
 		}
 	}
 	flush(false)
@@ -1416,19 +1486,29 @@ func (q *quickParser) sayRepeat(freq string, ds []int) string {
 		return every("week") + " on " + on
 	case "MONTHLY":
 		switch {
-		case q.nth != 0:
-			return "on the " + qSayNth(q.nth) + " " + capital(fullDays[q.nthDay]) + " of " + every("month")
+		case len(q.nths) > 0:
+			return "on the " + q.sayNths() + " of " + every("month")
+		case q.monthDay < 0:
+			return every("month") + " on the last day"
 		case q.monthDay > 0:
 			return every("month") + " on the " + ordinal(q.monthDay)
 		}
 		return every("month")
 	case "YEARLY":
-		if q.nth != 0 && q.byMonth > 0 {
-			return every("year") + " on the " + qSayNth(q.nth) + " " + capital(fullDays[q.nthDay]) + " of " + time.Month(q.byMonth).String()
+		if len(q.nths) > 0 && q.byMonth > 0 {
+			return every("year") + " on the " + q.sayNths() + " of " + time.Month(q.byMonth).String()
 		}
 		return every("year")
 	}
 	return ""
+}
+
+func (q *quickParser) sayNths() string {
+	var ns []string
+	for _, n := range q.nths {
+		ns = append(ns, qSayNth(n))
+	}
+	return qList(ns) + " " + capital(fullDays[q.nthDay])
 }
 
 func qSayNth(n int) string {
