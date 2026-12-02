@@ -36,6 +36,9 @@ func TestParseQuick(t *testing.T) {
 		{in: "partner nights fri sat sun 11p to 7a", want: "Partner nights|partner|2026-12-04||23:00|07:00|FREQ=WEEKLY;BYDAY=FR,SA,SU"},
 		{in: "partner works dec 1, 3, 5 11p to 7a", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=DAILY;UNTIL=20261205", ex: []string{"2026-12-02", "2026-12-04"}},
 		{in: "partner works dec 5 night 11p to 7a", want: "Partner works|partner|2026-12-05||23:00|07:00|"},
+		{in: "partner's shift tomorrow 11p-7a", want: "Partner's shift|partner|2026-12-02||23:00|07:00|"},
+		{in: "Partner’s shift sat 11p-7a", want: "Partner’s shift|partner|2026-12-05||23:00|07:00|"},
+		{in: "partner off mar 2-4", want: "Partner off|off|2026-12-24|2026-12-26|||"},
 
 		// Alerts
 		{in: "dentist thu 2:30p alert 1h", want: "Dentist|event|2026-12-03||14:30||", alerts: []QuickAlert{{MinutesBefore: 60, Timed: true}}},
@@ -104,6 +107,13 @@ func TestParseQuick(t *testing.T) {
 		{in: "water plants the 15th of every month", want: "Water plants|event|2026-12-15||||FREQ=MONTHLY;BYMONTHDAY=15"},
 		{in: "pay card on the 5th", want: "Pay card|event|2026-12-05||||"},
 		{in: "fourth of july party the 4th of july", want: "Fourth of july party|event|2027-07-04||||"},
+		{in: "last day of every month", want: "|event|2026-12-31||||FREQ=MONTHLY;BYMONTHDAY=-1"},
+		{in: "monthly on the last day", want: "|event|2026-12-31||||FREQ=MONTHLY;BYMONTHDAY=-1"},
+		{in: "pay credit card on the last day of every month", want: "Pay credit card|event|2026-12-31||||FREQ=MONTHLY;BYMONTHDAY=-1"},
+		{in: "every 2nd and 4th thursday", want: "|event|2026-12-10||||FREQ=MONTHLY;BYDAY=2TH,4TH"},
+		{in: "every 1st and 3rd monday 8am", want: "|event|2026-12-07||08:00||FREQ=MONTHLY;BYDAY=1MO,3MO"},
+		{in: "book club the 1st and last friday of the month", want: "Book club|event|2026-12-04||||FREQ=MONTHLY;BYDAY=1FR,-1FR"},
+		{in: "standup every quarter", want: "Standup every quarter|event|||||", problem: "couldn't read the repeat"},
 
 		// Weekly
 		{in: "lunch with sam every other friday at noon until march", want: "Lunch with sam|event|2026-12-04||12:00||FREQ=WEEKLY;INTERVAL=2;BYDAY=FR;UNTIL=20270331"},
@@ -147,6 +157,9 @@ func TestParseQuick(t *testing.T) {
 		{in: "meeting at 9am", want: "Meeting|event|2026-12-02||09:00||"},
 		{in: "fix dinner at 6pm", want: "Fix dinner|event|2026-12-01||18:00||"},
 		{in: "dinner tonight 8pm", want: "Dinner|event|2026-12-01||20:00||"},
+		{in: "call mom tomorrow after work", want: "Call mom|event|2026-12-02||17:30||"},
+		{in: "todo send report by eod", want: "Send report|todo|2026-12-01||17:30||"},
+		{in: "gym after work 6pm", want: "Gym|event|2026-12-01||18:00||"},
 		{in: "noon lunch with sam", want: "Lunch with sam|event|2026-12-02||12:00||"},
 		{in: "dinner with friends sat 6", want: "Dinner with friends|event|2026-12-05||18:00||"},
 		{in: "flight to denver jan 3 6:15a", want: "Flight to denver|event|2027-01-03||06:15||"},
@@ -239,6 +252,8 @@ func TestParseQuickSay(t *testing.T) {
 		{"off dec 24 to jan 1", "Time off from Thu Dec 24 to Fri Jan 1, 2027, all day."},
 		{"thanksgiving 4th thursday of november", "Thanksgiving, every year on the fourth Thursday of November from Thu Nov 25, 2027."},
 		{"todo buy milk", "Buy milk as a todo, with no date yet."},
+		{"every 2nd and 4th thursday", "Something, on the second and fourth Thursday of every month from Thu Dec 10."},
+		{"pay water bill on the last day of every month", "Pay water bill, every month on the last day from Thu Dec 31."},
 	}
 	for _, c := range cases {
 		if got := ParseQuick(c.in, now, loc).Say; got != c.say {
