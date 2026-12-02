@@ -30,8 +30,6 @@ func NewNotifier() *Notifier {
 	return &Notifier{client: ntfy.New(ntfyTopic, token)}
 }
 
-func (n *Notifier) configured() bool { return n.client.Configured() }
-
 // codeMessage says where the login was asked from, so a code from somewhere the
 // phone isn't is a code not to type. Priority low so a flood lands silently, and
 // only a session that actually opened buzzes.
@@ -79,14 +77,10 @@ func lockoutMessage(c reqContext) ntfy.Message {
 	}
 }
 
-func (n *Notifier) publish(ctx context.Context, m ntfy.Message) error {
-	return n.client.Publish(ctx, m)
-}
-
 // notify publishes without a caller to return to, for the alerts that must
 // never fail the request that triggered them.
 func (n *Notifier) notify(m ntfy.Message) {
-	if err := n.publish(context.Background(), m); err != nil {
+	if err := n.client.Publish(context.Background(), m); err != nil {
 		slog.Error("publishing an alert failed",
 			slog.String("component", "auth"),
 			slog.Any("err", err))

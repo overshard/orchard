@@ -85,7 +85,7 @@ func TestNotificationRequestsArePinned(t *testing.T) {
 	srv, got := captureNtfy(t, http.StatusOK)
 
 	n := pinNotifier(t, srv.URL)
-	if !n.configured() {
+	if !n.client.Configured() {
 		t.Fatal("a notifier with a token reads as unconfigured")
 	}
 	for _, m := range []ntfy.Message{
@@ -94,7 +94,7 @@ func TestNotificationRequestsArePinned(t *testing.T) {
 		recoveryMessage(pinVisitor, 7),
 		lockoutMessage(pinVisitor),
 	} {
-		if err := n.publish(t.Context(), m); err != nil {
+		if err := n.client.Publish(t.Context(), m); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -169,10 +169,10 @@ func TestNotificationFailureAndMissingTokenArePinned(t *testing.T) {
 	srv, got := captureNtfy(t, http.StatusTooManyRequests)
 
 	n := pinNotifier(t, srv.URL)
-	if n.configured() {
+	if n.client.Configured() {
 		t.Error("a notifier with no token reads as configured")
 	}
-	err := n.publish(t.Context(), lockoutMessage(pinVisitor))
+	err := n.client.Publish(t.Context(), lockoutMessage(pinVisitor))
 	if err == nil || err.Error() != "ntfy returned 429" {
 		t.Errorf("publish against a 429 returned %v", err)
 	}

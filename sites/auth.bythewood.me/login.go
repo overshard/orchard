@@ -89,7 +89,7 @@ func (s *site) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !s.notifier.configured() {
+	if !s.notifier.client.Configured() {
 		s.loginError(w, r, next,
 			"Codes cannot be delivered right now. Use a recovery code instead.", http.StatusServiceUnavailable)
 		return
@@ -117,7 +117,7 @@ func (s *site) loginSubmit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.notifier.publish(r.Context(), codeMessage(code, requestContext(r))); err != nil {
+	if err := s.notifier.client.Publish(r.Context(), codeMessage(code, requestContext(r))); err != nil {
 		s.fail(w, r, "publishing a login code", err)
 		return
 	}
