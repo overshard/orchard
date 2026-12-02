@@ -17,7 +17,12 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-type Store struct{ db *sql.DB }
+type Store struct {
+	db *sql.DB
+	// loc is the wall clock every event's dates and times are read on.
+	loc *time.Location
+	now func() time.Time
+}
 
 const schema = `
 CREATE TABLE IF NOT EXISTS jobs (
@@ -76,8 +81,80 @@ CREATE TABLE IF NOT EXISTS snoozes (
   priority   TEXT NOT NULL,
   link       TEXT NOT NULL,
   expires_at INTEGER NOT NULL,
-  job_id     INTEGER NOT NULL DEFAULT 0
+  job_id     INTEGER NOT NULL DEFAULT 0,
+  alert_id   INTEGER NOT NULL DEFAULT 0,
+  occ        TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  uid        TEXT NOT NULL UNIQUE,
+  title      TEXT NOT NULL,
+  category   TEXT NOT NULL DEFAULT 'event',
+  notes      TEXT NOT NULL DEFAULT '',
+  -- Dates are 2006-01-02 and end_date is the inclusive last day of a span,
+  -- empty for one day.
+  start_date TEXT NOT NULL,
+  end_date   TEXT NOT NULL DEFAULT '',
+  all_day    INTEGER NOT NULL DEFAULT 1,
+  -- Wall clock HH:MM, never an instant, and an end before the start is the
+  -- next morning.
+  start_time TEXT NOT NULL DEFAULT '',
+  end_time   TEXT NOT NULL DEFAULT '',
+  tz         TEXT NOT NULL DEFAULT 'America/New_York',
+  rrule      TEXT NOT NULL DEFAULT '',
+  created_by TEXT NOT NULL DEFAULT '',
+  updated_by TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  version    INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS events_start ON events(start_date);
+CREATE TABLE IF NOT EXISTS occurrences (
+  event_id    INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  orig_date   TEXT NOT NULL,
+  cancelled   INTEGER NOT NULL DEFAULT 0,
+  done_at     INTEGER NOT NULL DEFAULT 0,
+  moved_date  TEXT NOT NULL DEFAULT '',
+  moved_start TEXT NOT NULL DEFAULT '',
+  moved_end   TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (event_id, orig_date)
+);
+CREATE INDEX IF NOT EXISTS occurrences_moved ON occurrences(moved_date);
+CREATE TABLE IF NOT EXISTS alerts (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  event_id       INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  -- A day alert has at_time and fires days_before the date at that time, and
+  -- one without fires minutes_before a timed event starts.
+  days_before    INTEGER NOT NULL DEFAULT 0,
+  at_time        TEXT NOT NULL DEFAULT '',
+  minutes_before INTEGER NOT NULL DEFAULT 0,
+  enabled        INTEGER NOT NULL DEFAULT 1,
+  next_fire      INTEGER NOT NULL DEFAULT 0,
+  next_occ       TEXT NOT NULL DEFAULT '',
+  fired_occ      TEXT NOT NULL DEFAULT '',
+  failures       INTEGER NOT NULL DEFAULT 0,
+  snooze_at      INTEGER NOT NULL DEFAULT 0,
+  snooze_occ     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS alerts_event ON alerts(event_id);
+CREATE INDEX IF NOT EXISTS alerts_next ON alerts(enabled, next_fire);
+CREATE TABLE IF NOT EXISTS changes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  group_id    TEXT NOT NULL,
+  at          INTEGER NOT NULL,
+  by          TEXT NOT NULL,
+  event_id    INTEGER NOT NULL,
+  action      TEXT NOT NULL,
+  before_json TEXT NOT NULL DEFAULT '',
+  after_json  TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS changes_group ON changes(group_id);
+CREATE INDEX IF NOT EXISTS changes_at ON changes(at DESC);
+`
+
+// indexes go on columns migrate adds, so they run after it.
+const indexes = `
+CREATE INDEX IF NOT EXISTS runs_event ON runs(event_id, at DESC);
 `
 
 func OpenStore(path string) (*Store, error) {
@@ -97,8 +174,15 @@ func OpenStore(path string) (*Store, error) {
 	if err := migrate(db); err != nil {
 		return nil, err
 	}
+	if _, err := db.Exec(indexes); err != nil {
+		return nil, err
+	}
 	_, _ = db.Exec("PRAGMA optimize=0x10002")
-	return &Store{db: db}, nil
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil, err
+	}
+	return &Store{db: db, loc: loc, now: time.Now}, nil
 }
 
 // columns are added to tables made before them. Only ever added, since the
@@ -109,6 +193,10 @@ var columns = []struct{ table, name, def string }{
 	{"runs", "missed", "TEXT NOT NULL DEFAULT ''"},
 	{"jobs", "snooze_of", "INTEGER NOT NULL DEFAULT 0"},
 	{"snoozes", "job_id", "INTEGER NOT NULL DEFAULT 0"},
+	{"runs", "event_id", "INTEGER NOT NULL DEFAULT 0"},
+	{"runs", "alert_id", "INTEGER NOT NULL DEFAULT 0"},
+	{"snoozes", "alert_id", "INTEGER NOT NULL DEFAULT 0"},
+	{"snoozes", "occ", "TEXT NOT NULL DEFAULT ''"},
 }
 
 func migrate(db *sql.DB) error {
@@ -202,10 +290,14 @@ func (s *Store) Due(now time.Time) ([]Job, error) {
 	return s.jobs(`SELECT `+jobCols+` FROM jobs WHERE enabled=1 AND next_run>0 AND next_run<=? ORDER BY next_run`, now.Unix())
 }
 
-// Soonest is the next time anything is due, zero when nothing is.
+// Soonest is the next time anything is due, a job, an alert or an alert's
+// snooze, zero when nothing is.
 func (s *Store) Soonest() time.Time {
 	var n sql.NullInt64
-	_ = s.db.QueryRow(`SELECT MIN(next_run) FROM jobs WHERE enabled=1 AND next_run>0`).Scan(&n)
+	_ = s.db.QueryRow(`SELECT MIN(t) FROM (
+	  SELECT MIN(next_run) AS t FROM jobs WHERE enabled=1 AND next_run>0
+	  UNION ALL SELECT MIN(next_fire) FROM alerts WHERE enabled=1 AND next_fire>0
+	  UNION ALL SELECT MIN(snooze_at) FROM alerts WHERE snooze_at>0)`).Scan(&n)
 	return fromUnix(n.Int64)
 }
 
@@ -281,6 +373,10 @@ type Run struct {
 	Body   string
 	Err    string
 	Missed string
+	// EventID and AlertID are set on a run an event's alert made, which has
+	// no job.
+	EventID int64
+	AlertID int64
 
 	// dropped is set by Execute when the push itself never landed.
 	dropped bool
@@ -301,9 +397,9 @@ func (r Run) Result() string {
 }
 
 func (s *Store) AddRun(r Run) (int64, error) {
-	res, err := s.db.Exec(`INSERT INTO runs(job_id, name, kind, at, ms, ok, pushed, title, body, err, missed)
-	  VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-		r.JobID, r.Name, r.Kind, r.At.Unix(), r.MS, b2i(r.OK), b2i(r.Pushed), r.Title, r.Body, r.Err, r.Missed)
+	res, err := s.db.Exec(`INSERT INTO runs(job_id, name, kind, at, ms, ok, pushed, title, body, err, missed, event_id, alert_id)
+	  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		r.JobID, r.Name, r.Kind, r.At.Unix(), r.MS, b2i(r.OK), b2i(r.Pushed), r.Title, r.Body, r.Err, r.Missed, r.EventID, r.AlertID)
 	if err != nil {
 		return 0, err
 	}
@@ -324,13 +420,13 @@ var resultWhere = map[string]string{
 	"missed": `missed!=''`,
 }
 
-const runCols = `id, job_id, name, kind, at, ms, ok, pushed, title, body, err, missed`
+const runCols = `id, job_id, name, kind, at, ms, ok, pushed, title, body, err, missed, event_id, alert_id`
 
 func scanRun(r scanner) (Run, error) {
 	var run Run
 	var at int64
 	var ok, pushed int
-	err := r.Scan(&run.ID, &run.JobID, &run.Name, &run.Kind, &at, &run.MS, &ok, &pushed, &run.Title, &run.Body, &run.Err, &run.Missed)
+	err := r.Scan(&run.ID, &run.JobID, &run.Name, &run.Kind, &at, &run.MS, &ok, &pushed, &run.Title, &run.Body, &run.Err, &run.Missed, &run.EventID, &run.AlertID)
 	run.At, run.OK, run.Pushed = time.Unix(at, 0), ok == 1, pushed == 1
 	return run, err
 }
@@ -402,9 +498,9 @@ func (s *Store) Counts() (jobs, runs, pushed int) {
 	return
 }
 
-// Prune keeps a year of runs and drops snooze buttons nobody pressed.
+// Prune keeps two years of runs and drops snooze buttons nobody pressed.
 func (s *Store) Prune(now time.Time) {
-	_, _ = s.db.Exec(`DELETE FROM runs WHERE at<?`, now.AddDate(-1, 0, 0).Unix())
+	_, _ = s.db.Exec(`DELETE FROM runs WHERE at<?`, now.AddDate(-2, 0, 0).Unix())
 	_, _ = s.db.Exec(`DELETE FROM snoozes WHERE expires_at<?`, now.Unix())
 }
 
@@ -493,6 +589,10 @@ func (s *Store) DeleteKey(id int64) error {
 type Snooze struct {
 	Name, Title, Body, Priority, Link string
 	JobID                             int64
+	// AlertID and Occ are set on an alert's button, which snoozes that
+	// alert for that occurrence instead of making a job.
+	AlertID int64
+	Occ     Date
 }
 
 // AddSnooze returns the token that goes in the button's url. The url is the
@@ -502,16 +602,18 @@ func (s *Store) AddSnooze(n Snooze, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	_, err = s.db.Exec(`INSERT INTO snoozes(hash, name, title, body, priority, link, expires_at, job_id) VALUES(?,?,?,?,?,?,?,?)`,
-		hashSecret(tok), n.Name, n.Title, n.Body, n.Priority, n.Link, now.Add(7*24*time.Hour).Unix(), n.JobID)
+	_, err = s.db.Exec(`INSERT INTO snoozes(hash, name, title, body, priority, link, expires_at, job_id, alert_id, occ) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+		hashSecret(tok), n.Name, n.Title, n.Body, n.Priority, n.Link, now.Add(7*24*time.Hour).Unix(), n.JobID, n.AlertID, n.Occ.String())
 	return tok, err
 }
 
 // TakeSnooze spends a token.
 func (s *Store) TakeSnooze(tok string, now time.Time) (Snooze, bool) {
 	var n Snooze
+	var occ string
 	h := hashSecret(tok)
-	err := s.db.QueryRow(`DELETE FROM snoozes WHERE hash=? AND expires_at>=? RETURNING name, title, body, priority, link, job_id`,
-		h, now.Unix()).Scan(&n.Name, &n.Title, &n.Body, &n.Priority, &n.Link, &n.JobID)
+	err := s.db.QueryRow(`DELETE FROM snoozes WHERE hash=? AND expires_at>=? RETURNING name, title, body, priority, link, job_id, alert_id, occ`,
+		h, now.Unix()).Scan(&n.Name, &n.Title, &n.Body, &n.Priority, &n.Link, &n.JobID, &n.AlertID, &occ)
+	n.Occ = dateOrZero(occ)
 	return n, err == nil
 }
