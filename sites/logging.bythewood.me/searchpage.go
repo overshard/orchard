@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -12,7 +11,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"logging.bythewood.me/suite"
@@ -70,7 +68,7 @@ func (s *site) search(w http.ResponseWriter, r *http.Request) {
 	if q.Get("report") == "md" {
 		ctx, cancel := context.WithTimeout(r.Context(), searchBudget)
 		defer cancel()
-		rows := recentSearchRows(ctx, s.db, v)
+		rows := searchLines(ctx, s.db, v, searchPerPage+1, (v.Page-1)*searchPerPage)
 		v.HasMore = len(rows) > searchPerPage
 		if v.HasMore {
 			rows = rows[:searchPerPage]
@@ -112,11 +110,6 @@ func (s *site) search(w http.ResponseWriter, r *http.Request) {
 	data.Search = v
 	data.Suite.Status = searchStatus(v)
 	s.renderer.Render(w, http.StatusOK, "search.html", data)
-}
-
-func recentSearchRows(ctx context.Context, db *sql.DB, v *SearchView) []RecordRow {
-	var mu sync.Mutex
-	return searchLines(ctx, db, v, &mu, searchPerPage+1, (v.Page-1)*searchPerPage)
 }
 
 // newSearchView reads the window, the query and the mode out of the URL. The
