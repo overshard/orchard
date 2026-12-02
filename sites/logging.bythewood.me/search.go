@@ -406,17 +406,18 @@ func scanRecords(rows *sql.Rows, what string) ([]RecordRow, error) {
 	return out, rows.Err()
 }
 
-func searchLines(ctx context.Context, db *sql.DB, v *SearchView, mu *sync.Mutex, limit, offset int) []RecordRow {
+func searchLines(ctx context.Context, db *sql.DB, v *SearchView, limit, offset int) []RecordRow {
+	var mu sync.Mutex
 	w, args := searchWhere(v.FromMS, v.ToMS, v.terms, "")
 	rows, err := db.QueryContext(ctx, `SELECT `+recordCols+` FROM records WHERE `+w+`
 		ORDER BY ts DESC, id DESC LIMIT ? OFFSET ?`, append(args, limit, offset)...)
 	if err != nil {
-		searchFailed(v, mu, "search lines", err)
+		searchFailed(v, &mu, "search lines", err)
 		return nil
 	}
 	defer rows.Close()
 	out, err := scanRecords(rows, "search lines")
-	searchFailed(v, mu, "search lines rows", err)
+	searchFailed(v, &mu, "search lines rows", err)
 	return out
 }
 
