@@ -112,8 +112,8 @@ func TestDecideOrder(t *testing.T) {
 	if v := s.res.decide(d, "dns.bythewood.me"); v.Status != "pass" {
 		t.Errorf("my own domain must never block: %+v", v)
 	}
-	_ = s.store.PutRule("tracker.example", "allow", "")
-	_ = s.store.PutRule("fine.example", "block", "")
+	_ = s.store.PutRuleFor("tracker.example", "allow", "", 0, "")
+	_ = s.store.PutRuleFor("fine.example", "block", "", 0, "")
 	_ = s.reload()
 	if v := s.res.decide(d, "a.tracker.example"); v.Status != "allow" || v.Reason != "pro" {
 		t.Errorf("my allow beats a list: %+v", v)
@@ -272,7 +272,8 @@ func TestTokenFrom(t *testing.T) {
 }
 
 func TestParseSkipsComments(t *testing.T) {
-	ds, v, err := parse(strings.NewReader("# Version: 2026.1\n! x\n\nads.example.com\nnot a domain\n*.wild.example\n"))
+	var ds []string
+	_, v, err := scan(strings.NewReader("# Version: 2026.1\n! x\n\nads.example.com\nnot a domain\n*.wild.example\n"), 0, func(d string) { ds = append(ds, d) })
 	if err != nil || v != "2026.1" || len(ds) != 2 || ds[1] != "wild.example" {
 		t.Errorf("parse: %v %q %v", ds, v, err)
 	}
@@ -283,7 +284,7 @@ func TestPagesRender(t *testing.T) {
 	s.res.Answer(d, query("ads.example.net", dns.TypeA), "doh", "")
 	s.res.Answer(d, query("ok.example.org", dns.TypeA), "dot", "")
 	waitLogged(t, s, 2)
-	_ = s.store.PutRule("fine.example", "block", "testing")
+	_ = s.store.PutRuleFor("fine.example", "block", "testing", 0, "")
 	_ = s.store.PutRuleFor("nas.example", "rewrite", "", d.ID, "192.168.1.20")
 	pc, _ := s.store.AddDevice("desk", "computer")
 	_ = s.store.PauseDevice(pc.ID, time.Now().Add(time.Hour))
