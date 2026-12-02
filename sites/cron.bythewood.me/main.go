@@ -116,6 +116,10 @@ func realMain() error {
 		slog.Warn("no LLM_KEY, prompt jobs will fail")
 	}
 
+	if err := migrateJobsToEvents(store, loc); err != nil {
+		return fmt.Errorf("moving reminders onto the calendar: %w", err)
+	}
+
 	s := &site{auth: web.NewAuthenticator(), store: store, loc: loc}
 	s.sched = NewScheduler(store, push, model, loc)
 	if err := s.loadTemplates(); err != nil {
@@ -188,6 +192,9 @@ func (s *site) routes() http.Handler {
 	mux.HandleFunc("POST /api/jobs/{id}/try", s.api(s.apiTry))
 	mux.HandleFunc("GET /api/runs", s.api(s.apiRuns))
 	mux.HandleFunc("GET /api/preview", s.api(s.apiPreview))
+	s.eventAPIRoutes(mux)
+	s.calendarRoutes(mux)
+	s.importRoutes(mux)
 
 	mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
