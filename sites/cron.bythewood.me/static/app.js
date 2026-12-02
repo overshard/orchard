@@ -251,41 +251,139 @@ for (const f of document.querySelectorAll("form[data-confirm]")) {
   });
 }
 
-// ------------------------------------------------------------ the calendar filters
+// ------------------------------------------------------------ the calendar
 
-// Filters live in the address so they work without scripting, and this
-// remembers the last ones per device.
-const HIDE_KEY = "cron.hide";
-const store = {
-  get: () => {
-    try {
-      return localStorage.getItem(HIDE_KEY);
-    } catch {
-      return null;
-    }
-  },
-  set: (v) => {
-    try {
-      localStorage.setItem(HIDE_KEY, v);
-    } catch {
-      // private windows refuse storage, and the address still holds the filter
-    }
-  },
+// The month, the filters and the picked day swap in place from the page the
+// server would have sent, so a tap keeps the scroll. Any failure falls back to
+// a normal load.
+const band = $(".calband");
+const phone = matchMedia("(max-width: 700px)");
+let swap = null;
+
+const shutChanges = () => {
+  if (phone.matches) for (const d of $$("details.chg")) d.open = false;
 };
 
-const flt = $(".flt");
-if (flt) {
-  const here = new URL(location.href);
-  const saved = store.get();
-  if (!here.searchParams.has("hide") && saved) {
-    here.searchParams.set("hide", saved);
-    location.replace(here);
-  } else {
-    store.set(here.searchParams.get("hide") || "");
-  }
-  flt.addEventListener("click", (e) => {
-    const a = e.target.closest("a.fc");
-    if (a) store.set(a.dataset.hide || "");
+if (band) {
+  const parts = [".o-ph", ".flt", ".calband"];
+  const held = new Set();
+  let ctl;
+
+  const fallback = (url, f) => {
+    if (f) HTMLFormElement.prototype.submit.call(f);
+    else location.assign(url);
+  };
+
+  swap = async (url, { form, how = "push", toDay = false } = {}) => {
+    ctl?.abort();
+    ctl = new AbortController();
+    const opts = { credentials: "same-origin", signal: ctl.signal };
+    if (form) {
+      opts.method = "POST";
+      opts.body = new URLSearchParams(new FormData(form));
+    }
+    let doc, res;
+    try {
+      res = await fetch(url, opts);
+      if (!res.ok || !(res.headers.get("content-type") || "").includes("text/html")) throw new Error(`http ${res.status}`);
+      doc = new DOMParser().parseFromString(await res.text(), "text/html");
+      if (!$(".calband", doc)) throw new Error("not the calendar");
+    } catch (err) {
+      if (err.name !== "AbortError") fallback(url, form);
+      return false;
+    }
+    const wasOpen = $("details.chg")?.open;
+    // A form still waiting out its undo toast has to stay in the page to be sent.
+    for (const f of held) {
+      if (!f.isConnected || f.dataset.held) continue;
+      f.hidden = true;
+      f.dataset.held = "1";
+      document.body.append(f);
+    }
+    for (const sel of parts) {
+      const now = $(sel);
+      const next = $(sel, doc);
+      if (now && next) now.replaceWith(next);
+    }
+    const back = $("form[data-quick] input[name=back]");
+    const nb = $("form[data-quick] input[name=back]", doc);
+    if (back && nb) back.value = nb.value;
+    document.title = doc.title;
+    if (!wasOpen) shutChanges();
+    for (const n of $$("[data-toast]", doc)) toast(n.dataset.toast, { kind: n.dataset.kind || "" });
+    if (how === "push") history.pushState({ cal: 1 }, "", res.url);
+    else if (how === "replace") history.replaceState({ cal: 1 }, "", res.url);
+    if (toDay) $("#day")?.scrollIntoView({ block: "nearest" });
+    return true;
+  };
+
+  shutChanges();
+  history.replaceState({ cal: 1 }, "");
+  addEventListener("popstate", (e) => {
+    if (e.state?.cal) swap(location.href, { how: "none" });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest("a[href]");
+    if (!a || !a.closest(parts.join(", ")) || a.target) return;
+    const u = new URL(a.href, location.href);
+    if (u.origin !== location.origin || u.pathname !== "/") return;
+    e.preventDefault();
+    swap(u.href, { toDay: a.matches(".mc, .odc") });
+  });
+
+  // The suite holds back a data-undo form until its toast runs out, then
+  // submits it again, and that second submit is the one sent from here.
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    if (!(f instanceof HTMLFormElement) || f.method !== "post" || !(f.closest(".calband") || f.dataset.held)) return;
+    if (f.dataset.undo && !f.dataset.undoGo) {
+      held.add(f);
+      return;
+    }
+    if (e.defaultPrevented) return;
+    e.preventDefault();
+    held.delete(f);
+    const ck = f.matches(".ckf") ? $(".ck", f) : null;
+    if (!ck) {
+      swap(f.action, { form: f, how: "replace" }).then(() => f.dataset.held && f.remove());
+      return;
+    }
+    ck.classList.toggle("on");
+    const title = ck.getAttribute("aria-label").replace(/^[^:]*: /, "");
+    swap(f.action, { form: f, how: "replace" }).then((ok) => {
+      if (!ok) return;
+      toast(`${ck.classList.contains("on") ? "Ticked" : "Unticked"} ${title}`, {
+        ms: 5000,
+        undo: () => {
+          const u = $("details.chg form[action^='/changes/']");
+          if (u) swap(u.action, { form: u, how: "replace" });
+        },
+      });
+    });
+  });
+
+  let x0 = null;
+  let y0 = 0;
+  document.addEventListener(
+    "touchstart",
+    (e) => {
+      x0 = null;
+      if (!e.target.closest(".mo2") || e.touches.length !== 1) return;
+      x0 = e.touches[0].clientX;
+      y0 = e.touches[0].clientY;
+    },
+    { passive: true },
+  );
+  document.addEventListener("touchend", (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0;
+    const dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) <= 60 || Math.abs(dy) >= 40) return;
+    const a = $(`a[data-nav="${dx < 0 ? "next" : "prev"}"]`);
+    if (a) swap(a.href);
   });
 }
 
@@ -370,16 +468,53 @@ if (quick) {
     }
   };
 
+  const hints = () => ex.classList.toggle("has", box.value !== "");
+
   box.addEventListener("input", () => {
+    hints();
     clearTimeout(timer);
     timer = setTimeout(read, 150);
   });
+  box.addEventListener("focus", () => ex.classList.add("foc"));
+  box.addEventListener("blur", () => ex.classList.remove("foc"));
+  // A tap on a hint would blur the box first and hide the hints under it.
+  ex.addEventListener("mousedown", (e) => e.preventDefault());
   ex.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     box.value = b.textContent;
+    hints();
     box.focus();
     read();
+  });
+
+  // Sent before the preview is back, it waits for it and only adds what read.
+  const send = async () => {
+    if (add.disabled) {
+      clearTimeout(timer);
+      await read();
+      if (add.disabled) return;
+    }
+    if (!swap || quick.elements.confirm.value !== "1") {
+      HTMLFormElement.prototype.submit.call(quick);
+      return;
+    }
+    if (await swap(quick.action, { form: quick, how: "replace" })) {
+      box.value = "";
+      hints();
+      out.hidden = true;
+      add.disabled = true;
+      box.blur();
+    }
+  };
+  quick.addEventListener("submit", (e) => {
+    e.preventDefault();
+    send();
+  });
+  box.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !add.disabled || e.isComposing) return;
+    e.preventDefault();
+    if (box.value.trim()) send();
   });
 }
 
@@ -450,6 +585,8 @@ if (evf) {
       const p = await res.json();
       if (mine !== asked) return;
       nextBox.replaceChildren();
+      const next2 = $("[data-next2]", evf);
+      if (next2) next2.textContent = p.next?.length ? `next ${p.next.slice(0, 2).join(" · ")}` : "";
       if (p.error) {
         nextBox.append(node("p", "o-empty", p.error));
         return;

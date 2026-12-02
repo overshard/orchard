@@ -18,11 +18,36 @@
   <input type="hidden" name="version" value="{{.Ev.Version}}">
   {{if $f.Occ}}<input type="hidden" name="occ" value="{{$f.Occ}}">{{end}}
   {{if $f.KeepRule}}<input type="hidden" name="keep_rule" value="{{$f.KeepRule}}">{{end}}
+  <input type="hidden" name="back" value="{{.Back}}">
   <div class="o-form">
     <label class="o-field full">
       <span>Title</span>
       <input type="text" name="title" value="{{$f.Event.Title}}" required maxlength="200" placeholder="Dentist">
     </label>
+
+    <label class="o-field">
+      <span>Date</span>
+      <input type="date" name="date" value="{{$f.Date}}" required>
+    </label>
+    <details class="o-field span"{{if $f.End}} open{{end}}>
+      <summary>Spans more than one day</summary>
+      <label class="o-field">
+        <span>Last day</span>
+        <input type="date" name="end_date" value="{{$f.End}}">
+      </label>
+    </details>
+    <div class="times full" data-timed>
+      <label class="o-field">
+        <span>Starts <span class="hint">Eastern</span></span>
+        <input type="time" name="start_time" value="{{$f.StartTime}}">
+      </label>
+      <label class="o-field">
+        <span>Ends <span class="hint" data-nextday>{{if and $f.StartTime $f.EndTime}}{{if lt $f.EndTime $f.StartTime}}the next morning{{end}}{{end}}</span></span>
+        <input type="time" name="end_time" value="{{$f.EndTime}}">
+      </label>
+    </div>
+
+    <label class="o-check full"><input type="checkbox" name="all_day" {{if $f.AllDay}}checked{{end}} data-allday> All day</label>
 
     <fieldset class="o-field full">
       <legend>Category</legend>
@@ -31,28 +56,9 @@
       </div>
     </fieldset>
 
-    <label class="o-check full"><input type="checkbox" name="all_day" {{if $f.AllDay}}checked{{end}} data-allday> All day</label>
-
-    <label class="o-field">
-      <span>Date</span>
-      <input type="date" name="date" value="{{$f.Date}}" required>
-    </label>
-    <label class="o-field">
-      <span>Last day <span class="hint">for more than one day</span></span>
-      <input type="date" name="end_date" value="{{$f.End}}">
-    </label>
-    <label class="o-field" data-timed>
-      <span>Starts <span class="hint">Eastern</span></span>
-      <input type="time" name="start_time" value="{{$f.StartTime}}">
-    </label>
-    <label class="o-field" data-timed>
-      <span>Ends <span class="hint" data-nextday>{{if and $f.StartTime $f.EndTime}}{{if lt $f.EndTime $f.StartTime}}the next morning{{end}}{{end}}</span></span>
-      <input type="time" name="end_time" value="{{$f.EndTime}}">
-    </label>
-
     <fieldset class="o-field full rep">
       <legend>Repeats</legend>
-      <div class="o-seg">
+      <div class="o-seg reps">
         {{range .RepeatOpts}}<label><input type="radio" name="repeat" value="{{.}}" {{if eq . $f.Repeat}}checked{{end}}><span>{{.}}</span></label>{{end}}
         {{if $f.Custom}}<label><input type="radio" name="repeat" value="custom" {{if eq "custom" $f.Repeat}}checked{{end}}><span>as it is</span></label>{{end}}
       </div>
@@ -75,7 +81,7 @@
           </div>
         </fieldset>
         <fieldset class="o-field" data-rep-for="daily weekly monthly yearly">
-          <legend>Ends</legend>
+          <legend>Stops</legend>
           <div class="o-seg">
             <label><input type="radio" name="ends" value="never" {{if eq $f.Ends "never"}}checked{{end}}><span>never</span></label>
             <label><input type="radio" name="ends" value="on" {{if eq $f.Ends "on"}}checked{{end}}><span>on a date</span></label>
@@ -87,6 +93,7 @@
           </span>
         </fieldset>
       </div>
+      <p class="nx2" data-next2>{{range $i, $n := .Next}}{{if lt $i 2}}{{if $i}} &middot; {{else}}next {{end}}{{$n}}{{end}}{{end}}</p>
     </fieldset>
 
     <fieldset class="o-field full alerts">
@@ -97,12 +104,12 @@
         {{template "alertrow" $f.BlankAlert}}
       </div>
       <div><button type="button" class="o-btn o-btn-sm" data-add-alert hidden>Add an alert</button></div>
-      <span class="hint">0 days before is the day itself. An all-day event's alerts are days before at a time, and a row left empty is dropped.</span>
+      <span class="hint">0 days before is the day itself.</span>
     </fieldset>
 
     <label class="o-field full">
       <span>Notes</span>
-      <textarea name="notes" rows="4" maxlength="4000">{{$f.Event.Notes}}</textarea>
+      <textarea name="notes" rows="2" maxlength="4000">{{$f.Event.Notes}}</textarea>
     </label>
 
     {{if $f.Scope}}
@@ -116,7 +123,7 @@
     </fieldset>
     {{end}}
 
-    <div class="o-formbar full">
+    <div class="o-formbar full savebar">
       <button type="submit" class="o-btn o-btn-p o-btn-sm">{{if .Ev.ID}}Save{{else}}Add{{end}}</button>
       <a class="o-btn o-btn-sm" href="{{.Back}}">Cancel</a>
     </div>
@@ -142,14 +149,14 @@
   {{end}}
 
   {{if .Ev.ID}}
-  <section class="o-panel">
+  <section class="o-panel who">
     <div class="o-ph2"><h2>Who and when</h2></div>
     <dl class="o-kv">
       <dt>added by</dt><dd>{{or .Ev.CreatedBy "hand"}}, <span data-tip="{{eastern .Ev.Created}}">{{ago .Ev.Created}}</span></dd>
       <dt>changed by</dt><dd>{{or .Ev.UpdatedBy "hand"}}, <span data-tip="{{eastern .Ev.Updated}}">{{ago .Ev.Updated}}</span></dd>
       <dt>version</dt><dd class="o-mono">{{.Ev.Version}}</dd>
     </dl>
-    <form method="post" action="/events/{{.Ev.ID}}/delete" class="del"><button type="submit" class="o-btn o-btn-sm o-btn-bad">Delete</button><span class="hint">Recent changes on the calendar can put it back.</span></form>
+    <form method="post" action="/events/{{.Ev.ID}}/delete" class="del" data-undo="Deleted {{.Ev.Title}}"><input type="hidden" name="back" value="{{.Back}}"><button type="submit" class="o-btn o-btn-sm o-btn-bad">Delete</button><span class="hint">Recent changes on the calendar can put it back.</span></form>
   </section>
   {{end}}
 </div>
@@ -164,5 +171,5 @@
     <option value="days" {{if eq .Unit "days"}}selected{{end}}>days before</option>
   </select>
   <span class="at" data-at><span class="o-muted">at</span> <input type="time" name="alert_at" value="{{.At}}" aria-label="At"></span>
-  <button type="button" class="o-btn o-btn-sm" data-remove-alert hidden>Remove</button>
+  <button type="button" class="o-btn o-btn-sm rm" data-remove-alert hidden aria-label="Remove this alert">&times;</button>
 </div>{{end}}
