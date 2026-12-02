@@ -207,8 +207,11 @@
   .calband .tdl { grid-column: 2; grid-row: 2; align-self: stretch; contain: size; min-height: 220px; overflow-y: auto; scrollbar-width: thin; }
   .calband .tdl > .o-ph2 { position: sticky; top: 0; z-index: 2; background: var(--o-panel); margin: 0; padding-bottom: 8px; }
   .calband .chg { grid-column: 1 / -1; grid-row: 3; }
-  .calband .chg::details-content { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); column-gap: 18px; }
+  .calband .chg::details-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
   .calband .chg > .ev { border-top: 1px solid var(--o-line-soft); }
+}
+@media (min-width: 1400px) {
+  .calband .chg::details-content { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 /* On a phone the grid keeps its seven columns with thin bars and a glyph an
