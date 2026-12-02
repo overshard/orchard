@@ -281,7 +281,7 @@ func collectYears(posts []*Post) []string {
 
 func byTag(posts []*Post, tag string) (matched, others []*Post) {
 	for _, p := range posts {
-		if containsFold(p.Tags, tag) {
+		if slices.Contains(p.Tags, tag) {
 			matched = append(matched, p)
 		} else {
 			others = append(others, p)
@@ -303,10 +303,6 @@ func byYear(posts []*Post, year string) (matched, others []*Post) {
 		}
 	}
 	return matched, others
-}
-
-func containsFold(haystack []string, needle string) bool {
-	return slices.Contains(haystack, needle)
 }
 
 // neighbours finds the posts either side of post in publish order, and nil at
