@@ -1,11 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"html/template"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -111,11 +113,7 @@ func sortUses(u []RuleUse) []RuleUse {
 		}
 		return x.Hits + x.Watched
 	}
-	for i := 1; i < len(out); i++ {
-		for j := i; j > 0 && key(out[j]) > key(out[j-1]); j-- {
-			out[j], out[j-1] = out[j-1], out[j]
-		}
-	}
+	slices.SortStableFunc(out, func(a, b RuleUse) int { return cmp.Compare(key(b), key(a)) })
 	return out
 }
 
