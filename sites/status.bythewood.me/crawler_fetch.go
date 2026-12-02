@@ -2,11 +2,11 @@ package main
 
 import (
 	"context"
+	"encoding/xml"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
@@ -277,7 +277,16 @@ func fetchPageAllowingText(ctx context.Context, client *http.Client, rawURL stri
 	return result
 }
 
-var locPattern = regexp.MustCompile(`(?is)<loc>\s*([^<]+?)\s*</loc>`)
+// sitemapDoc reads both a urlset and a sitemapindex, so the root element says
+// which one it is.
+type sitemapDoc struct {
+	URLs     []sitemapLoc `xml:"url"`
+	Sitemaps []sitemapLoc `xml:"sitemap"`
+}
+
+type sitemapLoc struct {
+	Loc string `xml:"loc"`
+}
 
 // loadSitemap collects the page URLs a site advertises. Sitemaps nest, so it
 // follows index documents too, capped at twenty against a self-referring one.
@@ -313,15 +322,17 @@ func loadSitemap(ctx context.Context, client *http.Client, origin, robotsText st
 		if result.Status != http.StatusOK {
 			continue
 		}
-		for _, m := range locPattern.FindAllStringSubmatch(string(result.Body), -1) {
-			loc := strings.TrimSpace(m[1])
-			if loc == "" {
-				continue
-			}
-			lower := strings.ToLower(loc)
-			if strings.HasSuffix(lower, ".xml") || strings.Contains(lower, "sitemap") {
+		var doc sitemapDoc
+		if xml.Unmarshal(result.Body, &doc) != nil {
+			continue
+		}
+		for _, s := range doc.Sitemaps {
+			if loc := strings.TrimSpace(s.Loc); loc != "" {
 				queue = append(queue, loc)
-			} else {
+			}
+		}
+		for _, u := range doc.URLs {
+			if loc := strings.TrimSpace(u.Loc); loc != "" {
 				urls = append(urls, loc)
 			}
 		}
