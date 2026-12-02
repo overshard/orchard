@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"html"
 	"io"
 	"log/slog"
 	"net/http"
@@ -15,6 +14,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 // Security advisories for what the VPS and Isaac's machines run. Only the big
@@ -420,16 +422,10 @@ type trackerFix struct {
 	known       bool
 }
 
-var (
-	trRow  = regexp.MustCompile(`(?s)<tr>(.*?)</tr>`)
-	trCell = regexp.MustCompile(`(?s)<td>(.*?)</td>`)
-	trTag  = regexp.MustCompile(`<[^>]+>`)
-)
-
-func trackerCells(row string) []string {
+func trackerCells(row *html.Node) []string {
 	var cells []string
-	for _, m := range trCell.FindAllStringSubmatch(row, -1) {
-		cells = append(cells, strings.TrimSpace(html.UnescapeString(trTag.ReplaceAllString(m[1], ""))))
+	for _, td := range elements(row, tagIs(atom.Td), nil) {
+		cells = append(cells, textOf(td))
 	}
 	return cells
 }
@@ -441,8 +437,8 @@ func parseTracker(page, pkg string) trackerFix {
 	var f trackerFix
 	var unstableUrgency string
 	current := ""
-	for _, m := range trRow.FindAllStringSubmatch(page, -1) {
-		c := trackerCells(m[1])
+	for _, row := range elements(parseHTML(page), tagIs(atom.Tr), nil) {
+		c := trackerCells(row)
 		switch len(c) {
 		case 4:
 			if c[0] != "" {
