@@ -71,29 +71,6 @@
 <p class="o-foot"><span data-xs-when>sparks are the last 14 days by Eastern day</span></p>
 </div>
 
-<section class="o-panel">
-  <div class="o-ph2"><h2>This week</h2><span class="o-pm"><span>fires<b>{{.Week.Fires}}</b></span><span>reminders<b>{{.Week.Reminders}}</b></span><span>checks<b>{{.Week.Check}}</b></span><span>Eastern</span><span><a href="/calendar">month &rarr;</a></span></span></div>
-  <div class="wk" data-week>
-    {{range .Week.Days}}
-    <div data-day="{{.Day.Format "2006-01-02"}}" {{if .Today}}class="today"{{end}}>
-      <h4>{{.Day.Format "Mon 2"}}{{if .Today}} &middot; today{{end}}</h4>
-      {{range .Items}}
-      <a class="card{{if .Once}} once{{end}}" href="/jobs/{{.JobID}}" data-min="{{minuteOf .At}}" {{if .Once}}draggable="true" data-id="{{.JobID}}" data-name="{{.Name}}" data-tip="Drag to another day"{{else}}draggable="false" data-tip="Repeats, edit the job to change its days"{{end}}>
-        <span class="t">{{short .At}}</span><span class="n">{{.Name}}</span>
-        {{if .Count}}<span class="o-muted">&times;{{.Count}}</span>{{end}}
-        {{if and (not .Once) (not .Count)}}<span class="o-muted rep" aria-label="repeats">&#8635;</span>{{end}}
-        {{if .Snooze}}<span class="o-chip warn">snoozed</span>{{end}}
-        {{if eq .Kind "prompt"}}<span class="o-chip {{if .Failing}}bad{{end}}">check</span>{{end}}
-      </a>
-      {{else}}
-      <p class="none">nothing</p>
-      {{end}}
-    </div>
-    {{end}}
-  </div>
-  <p class="o-hint wkhint">Drag a one-off to another day to move it, same time. Repeating ones stay put.</p>
-</section>
-
 <section class="o-panel flush">
   <div class="o-ph2"><h2>Jobs</h2><span class="o-pm"><span>{{if .Sum.Failing}}failing first{{else}}soonest first{{end}}</span></span></div>
   {{if .Jobs}}

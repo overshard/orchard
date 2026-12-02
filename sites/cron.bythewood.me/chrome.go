@@ -15,9 +15,9 @@ import (
 // page tab that is lit.
 func (s *site) chrome(on string, jobs []Job) suite.Page {
 	p := suite.Page{Tool: "cron", SignedIn: true, Source: sourceURL, Author: author, Year: time.Now().Year()}
-	for _, t := range []suite.Tab{{Name: "jobs", Href: "/"}, {Name: "calendar", Href: "/calendar"}, {Name: "runs", Href: "/runs"}, {Name: "new", Href: "/jobs/new"}, {Name: "keys", Href: "/keys"}} {
-		t.On = t.Name == on
-		p.Tabs = append(p.Tabs, t)
+	for _, t := range []struct{ id, name, href string }{{"calendar", "Calendar", "/"}, {"jobs", "Jobs", "/jobs"},
+		{"runs", "Runs", "/runs"}, {"keys", "Keys & import", "/keys"}} {
+		p.Tabs = append(p.Tabs, suite.Tab{Name: t.name, Href: t.href, On: t.id == on})
 	}
 	sum := summarize(jobs)
 	p.Status = append(p.Status, suite.Seg{Text: plural(sum.Active, "job", "jobs")})

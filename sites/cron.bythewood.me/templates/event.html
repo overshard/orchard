@@ -1,0 +1,168 @@
+{{template "head" .}}
+{{if .Flash}}<span hidden data-toast="{{.Flash}}" data-kind="{{.FlashKind}}"></span>{{end}}
+{{$f := .Form}}
+<div class="o-ph">
+  <div>
+    <span class="o-lab">cron &middot; {{if .Ev.ID}}event{{else}}new event{{end}}</span>
+    <h1>{{if .Ev.ID}}{{.Ev.Title}}{{else}}A new <em>event</em>.{{end}}</h1>
+    {{if .Ev.ID}}<p>Added by {{or .Ev.CreatedBy "hand"}} {{ago .Ev.Created}}{{if gt .Ev.Version 1}}, last changed by {{or .Ev.UpdatedBy "hand"}} {{ago .Ev.Updated}}{{end}}.{{if .Repeat}} Repeats {{.Repeat}}.{{end}}</p>{{end}}
+  </div>
+  <div class="o-acts"><a class="o-btn o-btn-sm" href="{{.Back}}">&larr; Calendar</a></div>
+</div>
+
+{{if .Error}}<div class="o-note bad" role="alert"><span class="o-lab plain o-bad">not saved</span>{{.Error}}</div>{{end}}
+
+<div class="o-cols evcols">
+<form class="o-panel evf" method="post" action="{{if .Ev.ID}}/events/{{.Ev.ID}}{{else}}/events{{end}}" data-event="{{.Ev.ID}}">
+  <input type="hidden" name="id" value="{{.Ev.ID}}">
+  <input type="hidden" name="version" value="{{.Ev.Version}}">
+  {{if $f.Occ}}<input type="hidden" name="occ" value="{{$f.Occ}}">{{end}}
+  {{if $f.KeepRule}}<input type="hidden" name="keep_rule" value="{{$f.KeepRule}}">{{end}}
+  <div class="o-form">
+    <label class="o-field full">
+      <span>Title</span>
+      <input type="text" name="title" value="{{$f.Event.Title}}" required maxlength="200" placeholder="Dentist">
+    </label>
+
+    <fieldset class="o-field full">
+      <legend>Category</legend>
+      <div class="o-seg cats">
+        {{range .Cats}}<label class="c-{{.}}"><input type="radio" name="category" value="{{.}}" {{if eq . $f.Event.Category}}checked{{end}}><span><i class="sw" aria-hidden="true"></i>{{catLabel .}}</span></label>{{end}}
+      </div>
+    </fieldset>
+
+    <label class="o-check full"><input type="checkbox" name="all_day" {{if $f.AllDay}}checked{{end}} data-allday> All day</label>
+
+    <label class="o-field">
+      <span>Date</span>
+      <input type="date" name="date" value="{{$f.Date}}" required>
+    </label>
+    <label class="o-field">
+      <span>Last day <span class="hint">for more than one day</span></span>
+      <input type="date" name="end_date" value="{{$f.End}}">
+    </label>
+    <label class="o-field" data-timed>
+      <span>Starts <span class="hint">Eastern</span></span>
+      <input type="time" name="start_time" value="{{$f.StartTime}}">
+    </label>
+    <label class="o-field" data-timed>
+      <span>Ends <span class="hint" data-nextday>{{if and $f.StartTime $f.EndTime}}{{if lt $f.EndTime $f.StartTime}}the next morning{{end}}{{end}}</span></span>
+      <input type="time" name="end_time" value="{{$f.EndTime}}">
+    </label>
+
+    <fieldset class="o-field full rep">
+      <legend>Repeats</legend>
+      <div class="o-seg">
+        {{range .RepeatOpts}}<label><input type="radio" name="repeat" value="{{.}}" {{if eq . $f.Repeat}}checked{{end}}><span>{{.}}</span></label>{{end}}
+        {{if $f.Custom}}<label><input type="radio" name="repeat" value="custom" {{if eq "custom" $f.Repeat}}checked{{end}}><span>as it is</span></label>{{end}}
+      </div>
+      {{if $f.Custom}}<span class="hint">As it is means {{$f.Custom}}, which these fields can't say, so it's kept until you pick another.</span>{{end}}
+      <div class="repin" data-rep-fields>
+        <label class="o-field" data-rep-for="daily weekly monthly yearly">
+          <span>Every</span>
+          <span class="inl"><input type="number" name="every" min="1" max="99" value="{{$f.Every}}" aria-label="Every how many"><span class="o-muted" data-unit>days, weeks, months or years</span></span>
+        </label>
+        <fieldset class="o-field" data-rep-for="weekly">
+          <legend>On <span class="hint">weekly</span></legend>
+          <div class="days">{{range $f.DayChips}}<label class="dchip"><input type="checkbox" name="byday" value="{{.Code}}" {{if .On}}checked{{end}}><span>{{.Name}}</span></label>{{end}}</div>
+        </fieldset>
+        <fieldset class="o-field" data-rep-for="monthly">
+          <legend>Which day <span class="hint">monthly</span></legend>
+          <div class="o-seg">
+            <label><input type="radio" name="monthly" value="date" {{if eq $f.Monthly "date"}}checked{{end}}><span data-words="date">{{$f.DateWords}}</span></label>
+            <label><input type="radio" name="monthly" value="nth" {{if eq $f.Monthly "nth"}}checked{{end}}><span data-words="nth">{{$f.NthWords}}</span></label>
+            <label {{if not $f.LastWords}}hidden{{end}} data-last><input type="radio" name="monthly" value="last" {{if eq $f.Monthly "last"}}checked{{end}}><span data-words="last">{{$f.LastWords}}</span></label>
+          </div>
+        </fieldset>
+        <fieldset class="o-field" data-rep-for="daily weekly monthly yearly">
+          <legend>Ends</legend>
+          <div class="o-seg">
+            <label><input type="radio" name="ends" value="never" {{if eq $f.Ends "never"}}checked{{end}}><span>never</span></label>
+            <label><input type="radio" name="ends" value="on" {{if eq $f.Ends "on"}}checked{{end}}><span>on a date</span></label>
+            <label><input type="radio" name="ends" value="after" {{if eq $f.Ends "after"}}checked{{end}}><span>after</span></label>
+          </div>
+          <span class="inl">
+            <input type="date" name="until" value="{{$f.Until}}" aria-label="Last date" data-ends-for="on">
+            <input type="number" name="count" min="1" max="999" value="{{if $f.Count}}{{$f.Count}}{{end}}" placeholder="times" aria-label="How many times" data-ends-for="after">
+          </span>
+        </fieldset>
+      </div>
+    </fieldset>
+
+    <fieldset class="o-field full alerts">
+      <legend>Alerts</legend>
+      {{if not .Ev.ID}}<label class="o-check"><input type="checkbox" name="alerts_default" {{if $f.Defaults}}checked{{end}} data-defaults> Use the category's usual alerts</label>{{end}}
+      <div class="arows" data-alerts>
+        {{range $f.Alerts}}{{template "alertrow" .}}{{end}}
+        {{template "alertrow" $f.BlankAlert}}
+      </div>
+      <div><button type="button" class="o-btn o-btn-sm" data-add-alert hidden>Add an alert</button></div>
+      <span class="hint">0 days before is the day itself. An all-day event's alerts are days before at a time, and a row left empty is dropped.</span>
+    </fieldset>
+
+    <label class="o-field full">
+      <span>Notes</span>
+      <textarea name="notes" rows="4" maxlength="4000">{{$f.Event.Notes}}</textarea>
+    </label>
+
+    {{if $f.Scope}}
+    <fieldset class="o-field full scope">
+      <legend>This repeats, so change</legend>
+      <div class="o-seg">
+        <label><input type="radio" name="scope" value="one" {{if ne $f.ScopePick "all"}}checked{{end}}><span>only this one, {{$f.OccName}}</span></label>
+        <label><input type="radio" name="scope" value="all" {{if eq $f.ScopePick "all"}}checked{{end}}><span>every time</span></label>
+      </div>
+      <span class="hint">Only this one moves this day's date and time. Every time changes the whole series, and a new date shifts every one by as many days.</span>
+    </fieldset>
+    {{end}}
+
+    <div class="o-formbar full">
+      <button type="submit" class="o-btn o-btn-p o-btn-sm">{{if .Ev.ID}}Save{{else}}Add{{end}}</button>
+      <a class="o-btn o-btn-sm" href="{{.Back}}">Cancel</a>
+    </div>
+  </div>
+</form>
+
+<div class="side">
+  <section class="o-panel">
+    <div class="o-ph2"><h2>Next dates</h2><span class="o-pm"><span>Eastern</span></span></div>
+    <div data-next aria-live="polite">{{range .Next}}<div class="o-ev"><span class="x">{{.}}</span></div>{{else}}<p class="o-empty"><b>No dates ahead.</b>Pick a date and the next few show here.</p>{{end}}</div>
+  </section>
+
+  {{if .Skipped}}
+  <section class="o-panel flush">
+    <div class="o-ph2"><h2>Skipped</h2><span class="o-pm"><span>{{len .Skipped}}</span></span></div>
+    {{range .Skipped}}
+    <div class="ev">
+      <span class="w2">{{calDay . $.Today}}</span>
+      <form method="post" action="/events/{{$.Ev.ID}}/putback"><input type="hidden" name="orig" value="{{.}}"><input type="hidden" name="back" value="/events/{{$.Ev.ID}}"><button type="submit" class="o-btn o-btn-sm">Put back</button></form>
+    </div>
+    {{end}}
+  </section>
+  {{end}}
+
+  {{if .Ev.ID}}
+  <section class="o-panel">
+    <div class="o-ph2"><h2>Who and when</h2></div>
+    <dl class="o-kv">
+      <dt>added by</dt><dd>{{or .Ev.CreatedBy "hand"}}, <span data-tip="{{eastern .Ev.Created}}">{{ago .Ev.Created}}</span></dd>
+      <dt>changed by</dt><dd>{{or .Ev.UpdatedBy "hand"}}, <span data-tip="{{eastern .Ev.Updated}}">{{ago .Ev.Updated}}</span></dd>
+      <dt>version</dt><dd class="o-mono">{{.Ev.Version}}</dd>
+    </dl>
+    <form method="post" action="/events/{{.Ev.ID}}/delete" class="del"><button type="submit" class="o-btn o-btn-sm o-btn-bad">Delete</button><span class="hint">Recent changes on the calendar can put it back.</span></form>
+  </section>
+  {{end}}
+</div>
+</div>
+{{template "foot" .}}
+
+{{define "alertrow"}}<div class="arow">
+  <input type="number" name="alert_n" min="0" max="40320" value="{{if not .Blank}}{{.N}}{{end}}" aria-label="How many" placeholder="{{if .Blank}}add{{end}}">
+  <select name="alert_unit" aria-label="Before what">
+    <option value="minutes" {{if eq .Unit "minutes"}}selected{{end}}>minutes before</option>
+    <option value="hours" {{if eq .Unit "hours"}}selected{{end}}>hours before</option>
+    <option value="days" {{if eq .Unit "days"}}selected{{end}}>days before</option>
+  </select>
+  <span class="at" data-at><span class="o-muted">at</span> <input type="time" name="alert_at" value="{{.At}}" aria-label="At"></span>
+  <button type="button" class="o-btn o-btn-sm" data-remove-alert hidden>Remove</button>
+</div>{{end}}

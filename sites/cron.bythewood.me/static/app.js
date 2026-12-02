@@ -1,5 +1,5 @@
-// cron's own page behaviour. Everything works without it, the When box and the
-// advanced fields both post, and the week just doesn't drag.
+// cron's own page behaviour. Everything works without it, the forms all post
+// and the quick add box shows what it read on a page of its own instead.
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -228,71 +228,6 @@ if (tryBtn) {
   }
 }
 
-// ------------------------------------------------------------ the week
-
-const wk = $("[data-week]");
-
-if (wk) {
-  let dragging = null;
-
-  const settle = (day) => {
-    const cards = $$(".card", day).sort((a, b) => a.dataset.min - b.dataset.min);
-    for (const p of $$(".none", day)) p.remove();
-    day.append(...cards);
-    if (!cards.length) day.append(node("p", "none", "nothing"));
-  };
-
-  const move = async (card, from, to) => {
-    const body = await post(`/jobs/${card.dataset.id}/move`, { day: to.dataset.day });
-    to.append(card);
-    settle(to);
-    settle(from);
-    return body;
-  };
-
-  wk.addEventListener("dragstart", (e) => {
-    const c = e.target.closest?.(".card");
-    if (!c?.classList.contains("once")) {
-      e.preventDefault();
-      return;
-    }
-    dragging = c;
-    c.classList.add("drag");
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", c.dataset.id);
-  });
-  wk.addEventListener("dragend", () => {
-    for (const x of $$(".drag, .over", wk)) x.classList.remove("drag", "over");
-    dragging = null;
-  });
-  wk.addEventListener("dragover", (e) => {
-    const d = e.target.closest("[data-day]");
-    if (!d || !dragging) return;
-    e.preventDefault();
-    for (const x of $$(".over", wk)) if (x !== d) x.classList.remove("over");
-    d.classList.add("over");
-  });
-  wk.addEventListener("drop", async (e) => {
-    const to = e.target.closest("[data-day]");
-    const card = dragging;
-    if (!to || !card) return;
-    e.preventDefault();
-    to.classList.remove("over");
-    const from = card.closest("[data-day]");
-    if (from === to) return;
-    try {
-      const moved = await move(card, from, to);
-      toast(`Moved ${card.dataset.name} to ${moved.text}`, {
-        ms: 6000,
-        undo: () =>
-          move(card, to, from).catch((err) => toast(`Couldn't move it back, ${err.message}`, { kind: "bad" })),
-      });
-    } catch (err) {
-      toast(`Couldn't move ${card.dataset.name}, ${err.message}`, { kind: "bad" });
-    }
-  });
-}
-
 // ------------------------------------------------------------ the jobs table
 
 // The bulk form has one undo line, so it's written for the button pressed.
@@ -313,5 +248,375 @@ for (const f of document.querySelectorAll("form[data-autosubmit]")) {
 for (const f of document.querySelectorAll("form[data-confirm]")) {
   f.addEventListener("submit", (e) => {
     if (!confirm(f.dataset.confirm)) e.preventDefault();
+  });
+}
+
+// ------------------------------------------------------------ the calendar filters
+
+// Filters live in the address so they work without scripting, and this
+// remembers the last ones per device.
+const HIDE_KEY = "cron.hide";
+const store = {
+  get: () => {
+    try {
+      return localStorage.getItem(HIDE_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set: (v) => {
+    try {
+      localStorage.setItem(HIDE_KEY, v);
+    } catch {
+      // private windows refuse storage, and the address still holds the filter
+    }
+  },
+};
+
+const flt = $(".flt");
+if (flt) {
+  const here = new URL(location.href);
+  const saved = store.get();
+  if (!here.searchParams.has("hide") && saved) {
+    here.searchParams.set("hide", saved);
+    location.replace(here);
+  } else {
+    store.set(here.searchParams.get("hide") || "");
+  }
+  flt.addEventListener("click", (e) => {
+    const a = e.target.closest("a.fc");
+    if (a) store.set(a.dataset.hide || "");
+  });
+}
+
+// ------------------------------------------------------------ quick add
+
+const quick = $("form[data-quick]");
+
+if (quick) {
+  const box = quick.elements.q;
+  const add = quick.querySelector('button[type="submit"]');
+  const out = $("[data-quick-out]");
+  const ex = $("[data-quick-ex]");
+  quick.elements.confirm.value = "1";
+  add.disabled = true;
+  ex.hidden = false;
+  let timer;
+  let asked = 0;
+
+  const field = (label, text, sw) => {
+    const d = node("div");
+    d.append(node("small", "", label));
+    if (sw) d.append(node("span", `sw2 c-${sw}`));
+    d.append(text);
+    return d;
+  };
+
+  const draw = (p) => {
+    out.replaceChildren();
+    const mir = node("div", "mir");
+    for (const sg of p.segs || []) {
+      if (!sg.kind) {
+        mir.append(sg.text);
+        continue;
+      }
+      const t = node("span", `tk ${sg.kind}`, sg.text);
+      t.dataset.tip = sg.kind;
+      mir.append(t);
+    }
+    out.append(mir);
+    if (p.ok) {
+      const pv = node("div", "pv");
+      pv.append(field("title", p.title), field("category", p.label, p.category), field("when", p.when), field("repeats", p.repeat), field("alerts", p.alerts));
+      out.append(pv);
+      if (p.next?.length) {
+        const nx = node("div", "nx");
+        nx.append(node("small", "", "next"));
+        for (const n of p.next) nx.append(node("span", "", n));
+        out.append(nx);
+      }
+    } else if (p.error) {
+      out.append(node("div", "err", p.error));
+    }
+    if (p.problems?.length) {
+      const pr = node("div", "pr");
+      for (const x of p.problems) pr.append(node("span", "", x));
+      out.append(pr);
+    }
+    out.hidden = false;
+    add.disabled = !p.ok;
+  };
+
+  const read = async () => {
+    const q = box.value.trim();
+    const mine = ++asked;
+    if (!q) {
+      out.hidden = true;
+      add.disabled = true;
+      return;
+    }
+    try {
+      const p = await post("/events/parse", { q });
+      if (mine === asked) {
+        quick.elements.confirm.value = "1";
+        draw(p);
+      }
+    } catch {
+      // Without a preview the server shows its own page before adding.
+      if (mine === asked) {
+        quick.elements.confirm.value = "";
+        add.disabled = false;
+      }
+    }
+  };
+
+  box.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(read, 150);
+  });
+  ex.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    box.value = b.textContent;
+    box.focus();
+    read();
+  });
+}
+
+// ------------------------------------------------------------ the event form
+
+const evf = $("form.evf");
+
+if (evf) {
+  const el = evf.elements;
+  const allDay = $("[data-allday]", evf);
+  const rows = $("[data-alerts]", evf);
+  const defaults = $("[data-defaults]", evf);
+  const nextBox = $("[data-next]");
+  const unitWords = { daily: "days", weekly: "weeks", monthly: "months", yearly: "years" };
+  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const nth = ["first", "second", "third", "fourth", "fifth"];
+  const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  let timer;
+  let asked = 0;
+
+  const pick = (name) => evf.querySelector(`input[name="${name}"]:checked`)?.value || "";
+
+  const showRow = (row) => {
+    const unit = row.querySelector('select[name="alert_unit"]');
+    const at = row.querySelector("[data-at]");
+    at.hidden = unit.value !== "days";
+    for (const o of unit.options) o.disabled = allDay.checked && o.value !== "days";
+    if (allDay.checked && unit.value !== "days") {
+      unit.value = "days";
+      at.hidden = false;
+    }
+    row.querySelector("[data-remove-alert]").hidden = false;
+  };
+
+  const blank = rows.lastElementChild.cloneNode(true);
+
+  const sync = () => {
+    for (const f of $$("[data-timed]", evf)) f.hidden = allDay.checked;
+    const rep = pick("repeat");
+    for (const f of $$("[data-rep-for]", evf)) f.hidden = !f.dataset.repFor.split(" ").includes(rep);
+    const unit = $("[data-unit]", evf);
+    if (unit) unit.textContent = unitWords[rep] || "";
+    const ends = pick("ends");
+    for (const f of $$("[data-ends-for]", evf)) f.hidden = f.dataset.endsFor !== ends;
+    rows.hidden = defaults?.checked || false;
+    $("[data-add-alert]", evf).hidden = rows.hidden;
+    for (const r of $$(".arow", rows)) showRow(r);
+    const st = el.start_time.value;
+    const et = el.end_time.value;
+    $("[data-nextday]", evf).textContent = st && et && et < st ? "the next morning" : "";
+    const d = el.date.value ? new Date(el.date.value + "T12:00:00") : null;
+    if (d) {
+      const dn = d.getDate();
+      $('[data-words="date"]', evf).textContent = `on the ${ord(dn)}`;
+      $('[data-words="nth"]', evf).textContent = `on the ${nth[Math.min(Math.floor((dn - 1) / 7), 4)]} ${dayNames[d.getDay()]}`;
+      const last = new Date(d);
+      last.setDate(dn + 7);
+      const isLast = last.getMonth() !== d.getMonth();
+      $('[data-words="last"]', evf).textContent = `on the last ${dayNames[d.getDay()]}`;
+      $("[data-last]", evf).hidden = !isLast;
+    }
+  };
+
+  const dates = async () => {
+    const mine = ++asked;
+    try {
+      const res = await fetch("/events/dates", { method: "POST", credentials: "same-origin", body: new URLSearchParams(new FormData(evf)) });
+      const p = await res.json();
+      if (mine !== asked) return;
+      nextBox.replaceChildren();
+      if (p.error) {
+        nextBox.append(node("p", "o-empty", p.error));
+        return;
+      }
+      if (!p.next?.length) {
+        nextBox.append(node("p", "o-empty", "No dates ahead."));
+        return;
+      }
+      for (const n of p.next) {
+        const row = node("div", "o-ev");
+        row.append(node("span", "x", n));
+        nextBox.append(row);
+      }
+    } catch {
+      // the list from the page stays, which is still right for what's saved
+    }
+  };
+
+  evf.addEventListener("input", () => {
+    sync();
+    clearTimeout(timer);
+    timer = setTimeout(dates, 250);
+  });
+  evf.addEventListener("change", () => {
+    sync();
+    clearTimeout(timer);
+    timer = setTimeout(dates, 100);
+  });
+  evf.addEventListener("click", (e) => {
+    const rm = e.target.closest("[data-remove-alert]");
+    if (rm) {
+      rm.closest(".arow").remove();
+      dates();
+      return;
+    }
+    if (e.target.closest("[data-add-alert]")) {
+      const r = blank.cloneNode(true);
+      rows.append(r);
+      showRow(r);
+      r.querySelector("input").focus();
+    }
+  });
+  // The empty row is for posting without scripting, the button adds one here.
+  rows.lastElementChild.remove();
+  sync();
+}
+
+// ------------------------------------------------------------ import
+
+const imp = $("form[data-import-form]");
+
+if (imp) {
+  const out = $("[data-import-out]");
+  const cats = ["holiday", "birthday", "event", "todo", "off", "whitney"];
+  let file = null;
+
+  const send = async (dry, retag) => {
+    const fd = new FormData();
+    fd.append("ics", file);
+    if (dry) fd.append("dry_run", "1");
+    if (imp.elements.from.value) fd.append("from", imp.elements.from.value);
+    if (retag && Object.keys(retag).length) fd.append("retag", JSON.stringify(retag));
+    const res = await fetch("/import", { method: "POST", credentials: "same-origin", body: fd });
+    const body = await res.json().catch(() => ({ error: "the answer didn't parse" }));
+    if (!res.ok) throw new Error(body.error || `http ${res.status}`);
+    return body;
+  };
+
+  const kv = (pairs) => {
+    const dl = node("dl", "o-kv");
+    for (const [k, v] of pairs) dl.append(node("dt", "", k), node("dd", "", String(v)));
+    return dl;
+  };
+
+  const report = (r, dry) => {
+    out.replaceChildren();
+    out.hidden = false;
+    const head = node("p", "", dry ? "This is what it would do. Nothing is saved yet." : "Imported. It undoes as one, here or under recent changes.");
+    const counts = [
+      ["new", r.new],
+      ["updated", r.updated],
+      ["skipped", r.skipped],
+    ];
+    for (const [k, v] of Object.entries(r.categories || {})) counts.push([k, v]);
+    out.append(head, kv(counts));
+    if (r.flagged?.length) {
+      out.append(node("span", "o-lab plain o-warn", `flagged · ${r.flagged.length}`));
+      const ul = node("div");
+      for (const f of r.flagged) {
+        const row = node("div", "o-ev");
+        row.append(node("span", "t", f.date), node("span", "x", `${f.title} · ${f.why}`));
+        ul.append(row);
+      }
+      out.append(ul);
+    }
+    const selects = [];
+    if (dry && r.rows?.length) {
+      out.append(node("span", "o-lab plain o-muted", "categories it picked, change any before importing"));
+      const wrap = node("div", "o-scroll");
+      const t = node("table", "o-tbl");
+      const tb = node("tbody");
+      for (const row of r.rows) {
+        const tr = node("tr");
+        const sel = node("select");
+        sel.setAttribute("aria-label", `Category for ${row.title}`);
+        for (const c of cats) {
+          const o = node("option", "", c);
+          o.value = c;
+          o.selected = c === row.category;
+          sel.append(o);
+        }
+        sel.dataset.uid = row.uid;
+        sel.dataset.was = row.category;
+        selects.push(sel);
+        const td = node("td");
+        td.append(sel);
+        tr.append(node("td", "n o-muted", row.date), node("td", "", row.title), td, node("td", "o-muted", row.action || ""));
+        tb.append(tr);
+      }
+      t.append(tb);
+      wrap.append(t);
+      out.append(wrap);
+    }
+    const bar = node("div", "o-formbar");
+    if (dry) {
+      const go = node("button", "o-btn o-btn-p o-btn-sm", "Import it");
+      go.type = "button";
+      go.addEventListener("click", async () => {
+        const retag = {};
+        for (const s of selects) if (s.value !== s.dataset.was) retag[s.dataset.uid] = s.value;
+        go.disabled = true;
+        try {
+          report(await send(false, retag), false);
+          toast("Imported");
+        } catch (err) {
+          go.disabled = false;
+          toast(`Not imported, ${err.message}`, { kind: "bad" });
+        }
+      });
+      bar.append(go);
+    } else if (r.group) {
+      const undo = node("button", "o-btn o-btn-sm", "Undo this import");
+      undo.type = "button";
+      undo.addEventListener("click", async () => {
+        undo.disabled = true;
+        try {
+          await post("/changes/undo-group", { group: r.group });
+          toast("Import undone");
+          out.hidden = true;
+        } catch (err) {
+          undo.disabled = false;
+          toast(`Couldn't undo it, ${err.message}`, { kind: "bad" });
+        }
+      });
+      bar.append(undo);
+    }
+    out.append(bar);
+  };
+
+  imp.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    file = imp.elements.ics.files[0];
+    if (!file) return;
+    try {
+      report(await send(true), true);
+    } catch (err) {
+      toast(`Couldn't read it, ${err.message}`, { kind: "bad" });
+    }
   });
 }

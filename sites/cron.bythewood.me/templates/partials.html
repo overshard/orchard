@@ -37,9 +37,10 @@
   <thead><tr><th>When</th><th>Job</th><th>Result</th><th>What went out</th><th class="r">Took</th></tr></thead>
   <tbody>
   {{range .}}
-    <tr data-href="/jobs/{{.JobID}}" {{if and .Err (ne .Missed "down")}}class="hot"{{end}}>
+    {{$href := printf "/jobs/%d" .JobID}}{{if .EventID}}{{$href = printf "/events/%d" .EventID}}{{end}}
+    <tr data-href="{{$href}}" {{if and .Err (ne .Missed "down")}}class="hot"{{end}}>
       <td class="n" data-tip="{{eastern .At}}">{{ago .At}}</td>
-      <td class="nw lead"><a href="/jobs/{{.JobID}}">{{.Name}}</a></td>
+      <td class="nw lead"><a href="{{$href}}">{{.Name}}</a>{{if .EventID}} <span class="o-chip">alert</span>{{end}}</td>
       <td>{{template "runchip" .}}</td>
       <td class="clip full {{if eq .Missed "down"}}o-warn{{else if .Err}}o-bad{{else}}o-muted{{end}}" data-tip="{{if .Err}}{{.Err}}{{else}}{{.Title}}: {{.Body}}{{end}}">{{if .Err}}{{.Err}}{{else if .Pushed}}{{.Title}} &middot; {{.Body}}{{else}}{{.Body}}{{end}}</td>
       <td class="r n">{{if eq .Missed "down"}}<span class="o-muted">down</span>{{else}}{{ms .MS}}{{end}}</td>
