@@ -185,6 +185,8 @@ type calBar struct {
 	A, B, Row    int
 	ClipL, ClipR bool
 	Time         string
+	// Wide is a bar across two days or more, which has room for its title on a phone.
+	Wide bool
 }
 
 type calCell struct {
@@ -286,7 +288,7 @@ func calGrid(start, end, today, sel Date, month time.Month, occs []Occurrence, j
 				lanes[lane] = b
 			}
 			bar := calBar{EventID: oc.Event.ID, Title: oc.Event.Title, Cat: oc.Event.Category, Mark: calCatNames[oc.Event.Category].Mark,
-				A: a.Sub(ws) + 1, B: b.Sub(ws) + 2, Row: lane + 2, ClipL: oc.Date.Before(ws), ClipR: oc.End.After(we)}
+				A: a.Sub(ws) + 1, B: b.Sub(ws) + 2, Row: lane + 2, ClipL: oc.Date.Before(ws), ClipR: oc.End.After(we), Wide: b.Sub(a) >= 1}
 			if oc.StartTime != "" && !bar.ClipL {
 				bar.Time = calClock(oc.StartTime)
 			}

@@ -335,3 +335,45 @@ func TestCalRepeatWords(t *testing.T) {
 		}
 	}
 }
+
+func TestCalendarKeepsFiltersAndBack(t *testing.T) {
+	s, _ := newTestSite(t)
+	today := DateOf(time.Now().In(ny))
+	ev := mustEvent(t, s, Event{Title: "Dentist", Category: "event", Start: today, StartTime: "14:30"}, nil)
+
+	w := calGet(t, s.calendarHome, "/?hide=partner")
+	var saved *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == calHideCookie {
+			saved = c
+		}
+	}
+	if saved == nil {
+		t.Fatal("the filter wasn't saved")
+	}
+	body := w.Body.String()
+	if !strings.Contains(body, `#day"`) || !strings.Contains(body, "&amp;back=") {
+		t.Error("day links don't land on the list, or events don't know the way back")
+	}
+
+	r := httptest.NewRequest("GET", "/", nil)
+	r.AddCookie(saved)
+	w = httptest.NewRecorder()
+	s.calendarHome(w, r)
+	if !strings.Contains(w.Body.String(), `class="fc c-partner off"`) {
+		t.Error("the saved filter wasn't used")
+	}
+
+	id := strconv.FormatInt(ev.ID, 10)
+	back := "/?d=" + today.String() + "&hide=partner&m=" + today.String()[:7] + "#day"
+	w = calGet(t, s.calEventPage, "/events/"+id+"?back="+url.QueryEscape(back), "id", id)
+	if !strings.Contains(w.Body.String(), `name="back" value="/?d=`+today.String()+`&amp;hide=partner&amp;m=`) {
+		t.Error("the event page lost the way back")
+	}
+	form := url.Values{"title": {"Dentist"}, "category": {"event"}, "date": {today.String()}, "start_time": {"15:00"},
+		"repeat": {"none"}, "version": {"1"}, "back": {back}}
+	w = calPost(t, s.calSave, "/events/"+id, form, "id", id)
+	if loc := w.Header().Get("Location"); !strings.Contains(loc, "hide=partner") || !strings.HasSuffix(loc, "#day") {
+		t.Errorf("save went to %q", loc)
+	}
+}

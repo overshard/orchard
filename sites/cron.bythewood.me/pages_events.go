@@ -77,6 +77,10 @@ func calBackTo(back string, d Date) string {
 	return u.String()
 }
 
+// calHideCookie keeps the last filters on this device, for an address that
+// doesn't say any.
+const calHideCookie = "cal_hide"
+
 // ------------------------------------------------------------ words
 
 func calDay(d, today Date) string {
@@ -379,7 +383,17 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now().In(s.loc)
 	today := DateOf(now)
+	if !q.Has("hide") {
+		if c, err := r.Cookie(calHideCookie); err == nil {
+			h, _ := url.QueryUnescape(c.Value)
+			q.Set("hide", h)
+		}
+	}
 	v := calViewOf(q, today)
+	if r.URL.Query().Has("hide") {
+		http.SetCookie(w, &http.Cookie{Name: calHideCookie, Value: url.QueryEscape(strings.Join(v.Hide, ",")), Path: "/",
+			Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: 400 * 24 * 3600})
+	}
 	last := v.Month.AddDays(40)
 	last = NewDate(last.Year, last.Month, 1).AddDays(-1)
 	start := v.Month.AddDays(-int(v.Month.Weekday()))
@@ -406,7 +420,7 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 		overdue, _ = s.store.OpenOverdue(today)
 	}
 	weeks := calGrid(start, end, today, v.Day, v.Month.Month, occs, checks, len(overdue), s.loc, func(d Date) string {
-		return v.url(v.Month, d, v.Hide)
+		return v.url(v.Month, d, v.Hide) + "#day"
 	})
 
 	// The head counts the month and the year's time off over everything, so a
@@ -462,7 +476,12 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 			hide = append(hide, c.ID)
 			slices.Sort(hide)
 		}
-		chips = append(chips, calChip{calCat: c, On: !v.hidden(c.ID), Href: v.url(v.Month, v.Day, hide), Hide: strings.Join(hide, ",")})
+		// An empty hide is kept in the link so it can clear the saved filters.
+		href := v.url(v.Month, v.Day, hide)
+		if len(hide) == 0 {
+			href += "&hide="
+		}
+		chips = append(chips, calChip{calCat: c, On: !v.hidden(c.ID), Href: href, Hide: strings.Join(hide, ",")})
 	}
 
 	dayList := s.calDayList(v, occs, checks, today)
@@ -480,6 +499,16 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 			changes = append(changes, calChangeOf(c))
 		}
 	}
+	back := v.URL() + "#day"
+	withBack := func(list []calEntry) {
+		for i := range list {
+			if list[i].EventID > 0 {
+				list[i].Href += "&back=" + url.QueryEscape(back)
+			}
+		}
+	}
+	withBack(dayList)
+	withBack(od)
 	kind, text := calTakeFlash(w, r)
 	prev := NewDate(v.Month.AddDays(-1).Year, v.Month.AddDays(-1).Month, 1)
 	next := last.AddDays(1)
@@ -495,8 +524,8 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 		"Prev": prev, "Next": next, "PrevHref": v.url(prev, pick(prev), v.Hide), "NextHref": v.url(next, pick(next), v.Hide),
 		"TodayHref": v.url(NewDate(today.Year, today.Month, 1), today, v.Hide),
 		"DayList":   dayList, "Overdue": od, "DayName": calDay(v.Day, today), "IsToday": v.Day == today,
-		"Changes": changes, "Back": v.URL(), "FlashKind": kind, "Flash": text, "Examples": calExamples,
-		"NewHref": "/events/new?d=" + v.Day.String(),
+		"Changes": changes, "Back": back, "FlashKind": kind, "Flash": text, "Examples": calExamples,
+		"NewHref": "/events/new?d=" + v.Day.String() + "&back=" + url.QueryEscape(back), "MonthName": name, "OverdueN": len(overdue),
 	})
 }
 
@@ -531,7 +560,7 @@ func (s *site) calEntryOf(oc Occurrence, today Date, alerts map[int64][]Alert) c
 	}
 	e := calEntry{EventID: ev.ID, Orig: oc.Orig, Title: ev.Title, Cat: ev.Category, Mark: calCatNames[ev.Category].Mark,
 		When: calTimes(oc.StartTime, oc.EndTime), Repeat: calRepeatWords(ev), Alerts: calAlertsWords(list),
-		By: ev.CreatedBy, Todo: ev.Category == "todo", Done: oc.Done, Repeats: ev.RRule != "",
+		By: calByWords(ev.CreatedBy), Todo: ev.Category == "todo", Done: oc.Done, Repeats: ev.RRule != "",
 		Href: "/events/" + strconv.FormatInt(ev.ID, 10) + "?d=" + oc.Orig.String()}
 	if oc.End.After(oc.Date) {
 		e.When = calShortDay(oc.Date, today) + " to " + calShortDay(oc.End, today)
@@ -540,6 +569,15 @@ func (s *site) calEntryOf(oc Occurrence, today Date, alerts map[int64][]Alert) c
 		e.Mark = ev.Category
 	}
 	return e
+}
+
+// calByWords is who added something, left out when it was added here, since
+// that's most of them.
+func calByWords(by string) string {
+	if by == calWho.By {
+		return ""
+	}
+	return by
 }
 
 func (s *site) calDayList(v calView, occs []Occurrence, checks []Job, today Date) []calEntry {
@@ -1146,7 +1184,9 @@ func (s *site) calEventForm(w http.ResponseWriter, r *http.Request, code int, f 
 	jobs, _ := s.liveJobs()
 	on := "calendar"
 	back := "/"
-	if d := f.date(); !d.IsZero() {
+	if r.FormValue("back") != "" {
+		back = calBack(r)
+	} else if d := f.date(); !d.IsZero() {
 		back = calBackTo("/", d)
 	}
 	kind, text := calTakeFlash(w, r)
@@ -1198,7 +1238,7 @@ func (s *site) calCreate(w http.ResponseWriter, r *http.Request) {
 	}
 	s.sched.Wake()
 	calFlash(w, "ok", "Added "+ev.Title)
-	http.Redirect(w, r, calBackTo("/", ev.Start), http.StatusSeeOther)
+	http.Redirect(w, r, calBackTo(calBack(r), ev.Start), http.StatusSeeOther)
 }
 
 // calSave saves the form over an event. From a day of a repeat, only this one
@@ -1247,7 +1287,7 @@ func (s *site) calSave(w http.ResponseWriter, r *http.Request) {
 		}
 		s.sched.Wake()
 		calFlash(w, "ok", "Moved that day of "+ev.Title)
-		http.Redirect(w, r, calBackTo("/", nv.Start), http.StatusSeeOther)
+		http.Redirect(w, r, calBackTo(calBack(r), nv.Start), http.StatusSeeOther)
 		return
 	}
 	shift := nv.Start.Sub(oc.Date)
@@ -1275,7 +1315,7 @@ func (s *site) calSave(w http.ResponseWriter, r *http.Request) {
 	}
 	s.sched.Wake()
 	calFlash(w, "ok", "Saved "+got.Title)
-	http.Redirect(w, r, calBackTo("/", oc.Date.AddDays(shift)), http.StatusSeeOther)
+	http.Redirect(w, r, calBackTo(calBack(r), oc.Date.AddDays(shift)), http.StatusSeeOther)
 }
 
 func calSameAlerts(a, b []Alert) bool {
@@ -1302,7 +1342,7 @@ func (s *site) calDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	s.sched.Wake()
 	calFlash(w, "", "Deleted "+ev.Title+", undo it under recent changes")
-	http.Redirect(w, r, calBackTo("/", ev.Start), http.StatusSeeOther)
+	http.Redirect(w, r, calBackTo(calBack(r), ev.Start), http.StatusSeeOther)
 }
 
 // calDates is the next dates the event form would give, for its live list.

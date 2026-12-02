@@ -1,22 +1,22 @@
 {{template "head" .}}
 {{if .Flash}}<span hidden data-toast="{{.Flash}}" data-kind="{{.FlashKind}}"></span>{{end}}
-<div class="o-ph">
+<div class="o-ph calph">
   <div>
     <span class="o-lab">cron &middot; calendar</span>
-    <h1>{{.Headline}}</h1>
+    <h1><span class="hl">{{.Headline}}</span><span class="hs">{{.MonthName}}</span>{{if .OverdueN}}<a class="odc" href="{{.TodayHref}}#day" aria-label="{{plural .OverdueN "todo" "todos"}} overdue">!{{.OverdueN}}</a>{{end}}</h1>
     <div class="o-pm"><span>events<b>{{.Events}}</b></span><span>todos open<b>{{.Open}}</b></span><span>time off this year<b>{{plural .OffDays "day" "days"}}</b></span><span>tz<b>Eastern</b></span></div>
   </div>
   <div class="o-acts">
-    <a class="o-btn o-btn-sm" href="{{.PrevHref}}" aria-label="Previous month">&larr; {{slice .Prev.Month.String 0 3}}</a>
+    <a class="o-btn o-btn-sm" href="{{.PrevHref}}" aria-label="Previous month" data-nav="prev">&larr;<span class="mn"> {{slice .Prev.Month.String 0 3}}</span></a>
     <a class="o-btn o-btn-sm" href="{{.TodayHref}}">Today</a>
-    <a class="o-btn o-btn-sm" href="{{.NextHref}}" aria-label="Next month">{{slice .Next.Month.String 0 3}} &rarr;</a>
-    <a class="o-btn o-btn-p o-btn-sm" href="{{.NewHref}}" data-act="new event">New event</a>
+    <a class="o-btn o-btn-sm" href="{{.NextHref}}" aria-label="Next month" data-nav="next"><span class="mn">{{slice .Next.Month.String 0 3}} </span>&rarr;</a>
+    <a class="o-btn o-btn-p o-btn-sm newb" href="{{.NewHref}}" data-act="new event" aria-label="New event"><span class="pl" aria-hidden="true">+</span><span class="lt">New event</span></a>
   </div>
 </div>
 
 <form class="qa" method="post" action="/events/quick" data-quick>
   <span class="k" aria-hidden="true">+</span>
-  <input type="text" name="q" aria-label="Quick add" placeholder="Add anything, like dentist thu 2:30p, off dec 24 to jan 1, or todo call the bank friday" autocomplete="off" spellcheck="false" required maxlength="300">
+  <input type="text" name="q" aria-label="Quick add" placeholder="Add anything, like dentist thu 2:30p" enterkeyhint="send" autocomplete="off" spellcheck="false" required maxlength="300">
   <input type="hidden" name="back" value="{{.Back}}">
   <input type="hidden" name="confirm" value="">
   <button class="o-btn o-btn-p o-btn-sm" type="submit">Add</button>
@@ -34,7 +34,7 @@
     {{range .Weeks}}
     <div class="mw l{{.Lanes}}">
       {{range .Cells}}<a class="mc{{if not .In}} out{{end}}{{if .Today}} today{{end}}{{if .Past}} past{{end}}{{if .Sel}} sel{{end}}" href="{{.Href}}" style="grid-column: {{.Col}}" aria-label="{{.Label}}"{{if .Sel}} aria-current="date"{{end}}><span class="dn">{{.Number}}</span></a>{{end}}
-      {{range .Bars}}<span class="bar c-{{.Cat}}{{if .ClipL}} cl{{end}}{{if .ClipR}} cr{{end}}" style="grid-column: {{.A}} / {{.B}}; grid-row: {{.Row}}" aria-hidden="true"><span class="m">{{.Mark}}</span>{{if .Time}}<span class="t">{{.Time}}</span>{{end}}<span class="n">{{.Title}}</span></span>{{end}}
+      {{range .Bars}}<span class="bar c-{{.Cat}}{{if .ClipL}} cl{{end}}{{if .ClipR}} cr{{end}}{{if .Wide}} wide{{end}}" style="grid-column: {{.A}} / {{.B}}; grid-row: {{.Row}}" aria-hidden="true"><span class="m">{{.Mark}}</span>{{if .Time}}<span class="t">{{.Time}}</span>{{end}}<span class="n">{{.Title}}</span></span>{{end}}
       {{range .Cells}}<div class="mi{{if .Past}} past{{end}}" style="grid-column: {{.Col}}" aria-hidden="true">
         {{- range .Items}}{{if .Overdue}}<span class="it od">{{.Overdue}} overdue</span>{{else}}<span class="it c-{{.Cat}}{{if .Todo}} todo{{end}}{{if .Done}} done{{end}}{{if .Job}} job{{end}}{{if .Morning}} morn{{end}}{{if and (not .Timed) (not .Todo) (not .Morning)}} allday{{end}}"><i class="g"></i>{{if .Time}}<span class="t">{{.Time}}</span>{{end}}<span class="n">{{.Title}}</span></span>{{end}}{{end -}}
         {{if .More}}<span class="more">+{{.More}} more</span>{{end -}}
@@ -45,33 +45,39 @@
 
   <aside class="calside">
     <section class="o-panel flush day" id="day">
-      <div class="o-ph2"><h2>{{.DayName}}{{if .IsToday}} &middot; today{{end}}</h2><span class="o-pm"><span>{{plural (len .DayList) "item" "items"}}</span><span><a href="{{.NewHref}}">add to this day</a></span></span></div>
+      <div class="o-ph2"><h2>{{.DayName}}{{if .IsToday}} &middot; today{{end}}</h2><span class="o-pm"><span>{{plural (len .DayList) "item" "items"}}</span><span class="addt"><a href="{{.NewHref}}">add to this day</a></span></span><a class="o-btn o-btn-sm addp" href="{{.NewHref}}" aria-label="Add to this day">+</a></div>
       {{if .Overdue}}
       <div class="grp warn">overdue &middot; {{len .Overdue}}</div>
+      <ul class="evl">
       {{range .Overdue}}
-      <div class="ev">
+      <li class="ev">
         {{template "calcheck" (calPair . $.Back)}}
         <div class="b"><a class="ti" href="{{.Href}}">{{.Title}}</a><div class="ds"><span>{{.When}}</span>{{if .Repeat}}<span>&#8635; {{.Repeat}}</span>{{end}}{{if .By}}<span class="src">added by {{.By}}</span>{{end}}</div></div>
-        <form method="post" action="/events/{{.EventID}}/move"><input type="hidden" name="orig" value="{{.Orig}}"><input type="hidden" name="to" value="{{$.Today}}"><input type="hidden" name="back" value="{{$.Back}}"><button type="submit" class="o-btn o-btn-sm">Move to today</button></form>
-      </div>
+        <form method="post" action="/events/{{.EventID}}/move"><input type="hidden" name="orig" value="{{.Orig}}"><input type="hidden" name="to" value="{{$.Today}}"><input type="hidden" name="back" value="{{$.Back}}"><button type="submit" class="o-btn o-btn-sm mv" aria-label="Move to today: {{.Title}}">&rarr; today</button></form>
+      </li>
       {{end}}
+      </ul>
       <div class="grp">on the day</div>
       {{end}}
+      {{if .DayList}}
+      <ul class="evl">
       {{range .DayList}}
-      <div class="ev">
+      <li class="ev">
         {{if .Todo}}{{template "calcheck" (calPair . $.Back)}}{{else}}<span class="tag c-{{.Cat}}">{{.Mark}}</span>{{end}}
         <span class="w">{{.When}}</span>
-        <div class="b"><a class="ti{{if .Done}} done{{end}}" href="{{.Href}}">{{.Title}}</a><div class="ds">{{if .Repeat}}<span>&#8635; {{.Repeat}}</span>{{end}}<span>{{.Alerts}}</span>{{if .By}}<span class="src">added by {{.By}}</span>{{end}}</div></div>
-        {{if .Repeats}}<form method="post" action="/events/{{.EventID}}/skip"><input type="hidden" name="orig" value="{{.Orig}}"><input type="hidden" name="back" value="{{$.Back}}"><button type="submit" class="o-btn o-btn-sm">Skip this one</button></form>{{end}}
-      </div>
+        <div class="b"><a class="ti{{if .Done}} done{{end}}" href="{{.Href}}">{{.Title}}</a><div class="ds"><span class="wi">{{.When}}</span>{{if .Repeat}}<span>&#8635; {{.Repeat}}</span>{{end}}<span{{if eq .Alerts "no alert"}} class="na"{{end}}>{{.Alerts}}</span>{{if .By}}<span class="src">added by {{.By}}</span>{{end}}</div></div>
+        {{if .Repeats}}<form method="post" action="/events/{{.EventID}}/skip" data-undo="Skipping {{.Title}}"><input type="hidden" name="orig" value="{{.Orig}}"><input type="hidden" name="back" value="{{$.Back}}"><button type="submit" class="o-btn o-btn-sm">Skip this one</button></form>{{end}}
+      </li>
+      {{end}}
+      </ul>
       {{else}}
       <p class="o-empty"><b>Nothing on this day.</b>Type in the box above, or ask Claude to add something.</p>
       {{end}}
       <p class="o-foot">pick a day to see it here &middot; hidden categories stay hidden</p>
     </section>
 
-    <section class="o-panel flush">
-      <div class="o-ph2"><h2>Recent changes</h2><span class="o-pm"><span>newest first</span></span></div>
+    <details class="o-panel flush chg" open>
+      <summary class="o-ph2"><h2>Recent changes<span class="cn"> &middot; {{len .Changes}}</span></h2><span class="o-pm"><span>newest first</span></span></summary>
       {{range .Changes}}
       <div class="ev">
         <span class="tag c-{{.Cat}}">{{.Mark}}</span>
@@ -81,7 +87,7 @@
       {{else}}
       <p class="o-empty"><b>No changes yet.</b>Each add, edit, skip or tick shows here with a way to undo it.</p>
       {{end}}
-    </section>
+    </details>
   </aside>
 </div>
 {{template "foot" .}}
