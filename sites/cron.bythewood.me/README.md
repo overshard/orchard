@@ -1,10 +1,12 @@
 # cron.bythewood.me
 
-Reminders and scheduled checks, pushed to a phone over the `reminders` ntfy
-topic. A job is either a reminder, which sends its message as written, or a
-check, which hands its message to the model gateway with web search and pushes
-whatever comes back, or nothing if the model says there's nothing to tell. Jobs
-run once at a time or on a cron line, and every time is Eastern. The pages are
+A calendar with alerts and scheduled checks, pushed to a phone over the
+`reminders` ntfy topic. Events sit on a month view, one day or a span, timed or
+all day, repeating on an RFC 5545 rule, and each one carries its own alerts.
+Todos can have a date or sit on a list without one, and anything can be added
+in plain words. Jobs are the checks, which hand a message to the model gateway
+with web search and push whatever comes back, or nothing if there's nothing to
+tell, and stock quotes. Every time is Eastern. The pages are
 behind auth.bythewood.me and the API takes a key.
 
 ## Requirements
