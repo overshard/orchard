@@ -503,7 +503,7 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	var changes []calChange
-	if cs, err := s.store.Changes(5); err == nil {
+	if cs, err := s.store.Changes(8); err == nil {
 		for _, c := range cs {
 			changes = append(changes, calChangeOf(c))
 		}
