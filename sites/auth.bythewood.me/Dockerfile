@@ -1,7 +1,7 @@
 # Build context is this directory alone: the site is its own Go module with its
 # own copy of web/. Base images are pinned by digest because :1-debian floats.
 
-FROM oven/bun:1-debian@sha256:93d5032fe06d163427822dc1598f420363759bb18155c9cc90eb1be05a64a19e AS frontend
+FROM oven/bun:1-debian@sha256:3dddea58e1f8f2240eca906b023fedb944f9a8352515a35309fd0c879fe00aaa AS frontend
 WORKDIR /src
 # bunfig.toml has to arrive before install runs, or install.peer = false
 # silently does nothing.
@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 COPY frontend/ ./
 RUN bun run build
 
-FROM golang:1.27-trixie@sha256:c47c3fda018d13d43a6bf5ebac3e5bba8a23a35782aa4faf531afaf47c64c39f AS build
+FROM golang:1.27-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
 WORKDIR /src
 
 COPY go.mod go.sum ./

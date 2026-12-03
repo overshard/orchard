@@ -3,7 +3,7 @@
 # own filesystem and mounts it empty instead of failing.
 #
 # Stock Caddy built from source, static, so it runs on Debian as is.
-FROM golang:1.27-trixie@sha256:c47c3fda018d13d43a6bf5ebac3e5bba8a23a35782aa4faf531afaf47c64c39f AS build
+FROM golang:1.27-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
 
 ARG CADDY_VERSION=v2.11.9
 RUN --mount=type=cache,target=/go/pkg/mod \
@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOBIN=/ go install github.com/caddyserver/caddy/v2/cmd/caddy@${CADDY_VERSION} && \
     /caddy version
 
-FROM debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 # curl is for the compose health check and nothing else.
 RUN apt-get update && \

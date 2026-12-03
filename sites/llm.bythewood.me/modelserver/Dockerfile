@@ -10,7 +10,7 @@
 # whatever else the machine is doing. Without it the weights sit resident
 # forever, which on a desktop that is also a workstation is the card gone.
 
-FROM debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad AS build
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 
 # CUDA 13.2 produces gibberish from low-bit quants, so pin away from it.
 ARG CUDA=13-3
@@ -85,7 +85,7 @@ RUN curl -fsSL -o /tmp/swap.tgz \
     install -m 0755 /tmp/llama-swap /usr/local/bin/llama-swap
 
 
-FROM debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 ARG CUDA=13-3
 
