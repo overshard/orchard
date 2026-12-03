@@ -55,7 +55,9 @@ func (s *site) landing(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *site) loginForm(w http.ResponseWriter, r *http.Request) {
-	if _, err := lookupSession(s.db, r); err == nil {
+	// again=1 is requireSudo asking a live session to sign in once more, which
+	// would loop straight back to it without this.
+	if _, err := lookupSession(s.db, r); err == nil && r.URL.Query().Get("again") == "" {
 		http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
 		return
 	}
@@ -208,10 +210,16 @@ func (s *site) recoverySubmit(w http.ResponseWriter, r *http.Request) {
 // openSession is the one place a session is created, so the alert and the audit
 // record cannot drift apart from the cookie.
 func (s *site) openSession(w http.ResponseWriter, r *http.Request, next, how, method string) {
+	old, oldErr := lookupSession(s.db, r)
 	value, err := newSession(s.db, r, method)
 	if err != nil {
 		s.fail(w, r, "opening a session", err)
 		return
+	}
+	// Signing in again for sudo replaces this browser's cookie, so the old row
+	// would otherwise stay live with nothing holding it.
+	if oldErr == nil {
+		_ = revokeSession(s.db, old.ID)
 	}
 	writeSessionCookie(w, value)
 	if err := writeDeviceCookie(s.db, w); err != nil {
