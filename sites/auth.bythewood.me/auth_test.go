@@ -621,3 +621,33 @@ func TestStrangersCannotLockOutAKnownDevice(t *testing.T) {
 		t.Fatalf("a forged device cookie got %d, want 429", rec.Code)
 	}
 }
+
+// requireSudo sends a live but stale session to /login, which used to send any
+// live session straight back to next and so loop between the two.
+func TestStaleSudoGetsTheLoginFormNotALoop(t *testing.T) {
+	s, stub := newTestSite(t)
+	if err := runInit(s.db); err != nil {
+		t.Fatal(err)
+	}
+	cookie := signIn(t, s, stub)
+	if _, err := s.db.Exec("UPDATE sessions SET sudo_at = 0"); err != nil {
+		t.Fatal(err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/connect", nil)
+	req.AddCookie(cookie)
+	rec := httptest.NewRecorder()
+	s.handler().ServeHTTP(rec, req)
+	loc := rec.Header().Get("Location")
+	if rec.Code != http.StatusSeeOther || !strings.HasPrefix(loc, "/login?") {
+		t.Fatalf("stale sudo on /connect: %d to %q, want a redirect to /login", rec.Code, loc)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, loc, nil)
+	req.AddCookie(cookie)
+	rec = httptest.NewRecorder()
+	s.handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET %s with a live session: %d to %q, want the form", loc, rec.Code, rec.Header().Get("Location"))
+	}
+}

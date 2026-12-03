@@ -151,7 +151,7 @@ func (s *site) requireAuth(next func(http.ResponseWriter, *http.Request, live)) 
 func (s *site) requireSudo(next func(http.ResponseWriter, *http.Request, live)) http.HandlerFunc {
 	return s.requireAuth(func(w http.ResponseWriter, r *http.Request, l live) {
 		if !l.inSudo() {
-			http.Redirect(w, r, "/login?next="+returnTo(r), http.StatusSeeOther)
+			http.Redirect(w, r, "/login?again=1&next="+returnTo(r), http.StatusSeeOther)
 			return
 		}
 		next(w, r, l)
