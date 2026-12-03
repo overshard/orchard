@@ -189,7 +189,7 @@ func realMain() error {
 	mux.HandleFunc("GET /login", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, web.LoginURL(r), http.StatusSeeOther)
 	})
-	mux.HandleFunc("POST /keys", s.auth.RequireAuth(s.keyCreate))
+	mux.HandleFunc("POST /keys", s.auth.RequireSudo(s.keyCreate))
 	mux.HandleFunc("POST /keys/{id}/revoke", s.auth.RequireAuth(s.keyRevoke))
 	mux.HandleFunc("POST /keys/{id}/cap", s.auth.RequireAuth(s.keyCap))
 	mux.HandleFunc("POST /keys/{id}/delete", s.auth.RequireAuth(s.keyDelete))

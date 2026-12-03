@@ -163,7 +163,7 @@ func realMain() error {
 	})
 
 	mux.HandleFunc("GET /settings", s.requireLogin(s.settings))
-	mux.HandleFunc("POST /settings/tokens", s.requireLogin(s.createToken))
+	mux.HandleFunc("POST /settings/tokens", s.auth.RequireSudo(s.createToken))
 	mux.HandleFunc("POST /settings/tokens/{id}/revoke", s.requireLogin(s.revokeToken))
 	mux.HandleFunc("POST /settings/mirrors", s.requireLogin(s.addMirrorSource))
 	mux.HandleFunc("POST /settings/mirrors/{id}/delete", s.requireLogin(s.deleteMirrorSource))
