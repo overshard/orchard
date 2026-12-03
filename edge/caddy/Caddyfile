@@ -73,6 +73,19 @@
 	# Every app names the kind of route it served, and an edge row is its own
 	# kind, so the log store can group by this without a hole where Caddy is.
 	log_append component edge
+
+	import encoded
+}
+
+# Caddy matches on the decoded, cleaned path but proxies the raw one, so
+# /admin/%2e%2e/alive passes @vw on pass as /alive and reaches Vaultwarden's
+# admin, which resolves the dots itself. Nothing here links an encoded dot,
+# slash or backslash in a path, so refuse them before any handle runs.
+(encoded) {
+	@encoded expression `{http.request.orig_uri}.matches("^[^?]*(?i)%(2e|2f|5c)")`
+	handle @encoded {
+		respond 400
+	}
 }
 
 # Every site asks gate.bythewood.me about each request before it sees it, and
