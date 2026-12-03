@@ -493,6 +493,21 @@ func TestSignedInSkipsRules(t *testing.T) {
 	}
 }
 
+// Rotating random cookies from one address must not cost auth a lookup each,
+// so once one is refused the next isn't asked about, even a good one.
+func TestRefusedAddressIsNotAskedAgain(t *testing.T) {
+	s := testSite(t)
+	if w := ask(s, "GET", "blog.bythewood.me", "/wp-login.php", stranger, "Cookie", web.SessionCookie+"="+strings.Repeat("r", 43)); w.Code != 404 {
+		t.Fatalf("a dead session got %d", w.Code)
+	}
+	if w := ask(s, "GET", "blog.bythewood.me", "/wp-login.php", stranger, "Cookie", web.SessionCookie+"="+goodSession); w.Code != 404 {
+		t.Fatalf("auth was asked again for the same address, got %d", w.Code)
+	}
+	if w := ask(s, "GET", "blog.bythewood.me", "/wp-login.php", "192.0.2.44", "Cookie", web.SessionCookie+"="+goodSession); w.Code != 204 {
+		t.Fatalf("another address with a good session got %d", w.Code)
+	}
+}
+
 func TestCrawlers(t *testing.T) {
 	c := NewCrawlers()
 	c.ranges["google"] = []netip.Prefix{netip.MustParsePrefix("66.249.64.0/27")}
