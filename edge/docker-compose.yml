@@ -122,7 +122,7 @@ services:
 networks:
   edge:
     name: orchard-edge
-  # Vaultwarden sits on this one alone, so only Caddy, the pass page and dash
+  # Vaultwarden sits on this one alone, so only Caddy and the pass page
   # reach it, and its admin API isn't open to every container on the bridge.
   # The edge owns it since make up starts the edge first.
   pass:
