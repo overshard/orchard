@@ -48,6 +48,7 @@ type engine struct {
 	spent  spent
 
 	refusedSessions noCache
+	refusedAddrs    noCache
 
 	mu      sync.Mutex
 	windows map[windowKey]*window
@@ -272,7 +273,7 @@ func (e *engine) decide(q *req, r *http.Request) verdict {
 	ban, banned := e.bans[banKey(q.IP)]
 	e.mu.Unlock()
 	if banned && now.Before(ban.Until) && mode == modeOn {
-		return e.unlessSignedIn(r, verdict{kind: vBanned, ban: ban.Rule})
+		return e.unlessSignedIn(r, q.IP, verdict{kind: vBanned, ban: ban.Rule})
 	}
 
 	var out verdict
@@ -321,7 +322,7 @@ func (e *engine) decide(q *req, r *http.Request) verdict {
 		}
 		return verdict{kind: vPass}
 	}
-	out = e.unlessSignedIn(r, out)
+	out = e.unlessSignedIn(r, q.IP, out)
 	if out.kind == vExempt {
 		matched = nil
 	} else {
@@ -335,21 +336,25 @@ func (e *engine) decide(q *req, r *http.Request) verdict {
 
 // unlessSignedIn asks auth only once something would have refused the request.
 // A cookie auth couldn't have made, or one it refused a minute ago, isn't
-// asked about again, so a flood carrying a junk cookie can't lean on auth.
-func (e *engine) unlessSignedIn(r *http.Request, v verdict) verdict {
+// asked about again, so a flood carrying a junk cookie can't lean on auth. An
+// address auth refused gets no second lookup that minute, since a new random
+// cookie on every request would otherwise be one lookup each.
+func (e *engine) unlessSignedIn(r *http.Request, ip netip.Addr, v verdict) verdict {
 	c, err := r.Cookie(web.SessionCookie)
 	if err != nil || !sessionShaped(c.Value) {
 		return v
 	}
 	k := sha256.Sum256([]byte(r.Method + " " + c.Value))
+	a := sha256.Sum256(banKey(ip).AsSlice())
 	now := time.Now()
-	if e.refusedSessions.has(k, now) {
+	if e.refusedSessions.has(k, now) || e.refusedAddrs.has(a, now) {
 		return v
 	}
 	if e.auth.Authenticated(r) {
 		return verdict{kind: vExempt}
 	}
 	e.refusedSessions.add(k, now)
+	e.refusedAddrs.add(a, now)
 	return v
 }
 
