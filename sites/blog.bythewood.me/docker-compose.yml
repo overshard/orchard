@@ -11,6 +11,8 @@ services:
       dockerfile: Dockerfile
     container_name: orchard-blog
     restart: unless-stopped
+    # Reaps the child processes this site execs, which would pile up as zombies.
+    init: true
     environment:
       GOMEMLIMIT: 150MiB
       LOGGING_TOKEN: ${LOGGING_TOKEN:?run make logging-token}
