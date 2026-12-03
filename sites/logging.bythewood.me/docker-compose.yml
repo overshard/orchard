@@ -12,6 +12,8 @@ services:
       dockerfile: Dockerfile
     container_name: orchard-logging
     restart: unless-stopped
+    # Reaps the child processes this site execs, which would pile up as zombies.
+    init: true
     # Longer than Docker's 10s default, because shutdown drains the log shipper
     # queue and commits what the writer holds. Without it a slow drain means
     # SIGKILL and a skipped db.Close().

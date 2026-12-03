@@ -11,6 +11,8 @@ services:
       dockerfile: Dockerfile
     container_name: orchard-llm
     restart: unless-stopped
+    # Reaps the child processes this site execs, which would pile up as zombies.
+    init: true
     # Longer than Docker's ten second default so a generation in flight finishes
     # and the call log closes cleanly rather than being killed mid write.
     stop_grace_period: 30s
