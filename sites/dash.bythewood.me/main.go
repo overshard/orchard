@@ -79,8 +79,6 @@ type site struct {
 	auth    *web.Authenticator
 	briefer *Briefer
 
-	intradayBook *intradayBook
-
 	script string
 	styles []string
 }
@@ -145,14 +143,13 @@ func realMain() error {
 	store.LoadAdvisories(filepath.Join(dataDir, "advisories.json"))
 
 	s := &site{
-		renderer:     renderer,
-		store:        store,
-		hub:          hub,
-		guard:        guard,
-		auth:         web.NewAuthenticator(),
-		intradayBook: newIntradayBook(guard),
-		script:       assets.Script("index.js"),
-		styles:       assets.Styles("index.js"),
+		renderer: renderer,
+		store:    store,
+		hub:      hub,
+		guard:    guard,
+		auth:     web.NewAuthenticator(),
+		script:   assets.Script("index.js"),
+		styles:   assets.Styles("index.js"),
 	}
 
 	// Cancelled on shutdown so an in-flight fetch is abandoned instead of
@@ -160,19 +157,13 @@ func realMain() error {
 	pollCtx, stopPolling := context.WithCancel(context.Background())
 	defer stopPolling()
 
-	model := NewModel(dir("LLM_URL", "http://orchard-llm:8000"), os.Getenv("LLM_KEY"))
-	briefer := NewBriefer(store, guard, model, dataDir)
+	briefer := NewBriefer(store, guard, NewModel(dir("LLM_URL", "http://orchard-llm:8000"), os.Getenv("LLM_KEY")), dataDir)
 	s.briefer = briefer
-	store.moves = openMoves(filepath.Join(dataDir, "moves.json"))
 
 	store.Prime(pollCtx, guard)
 	go func() {
 		waitForListener(pollCtx)
 		go briefer.Run(pollCtx)
-		if model != nil {
-			x := &Explainer{store: store, guard: guard, model: model, book: store.moves, archive: briefArchive{dir: dataDir}}
-			go x.Run(pollCtx)
-		}
 		store.Run(pollCtx, guard)
 	}()
 
@@ -191,7 +182,6 @@ func realMain() error {
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /events", s.events)
 	mux.HandleFunc("GET /api/state", s.state)
-	mux.HandleFunc("GET /api/chart/{key}", s.chart)
 	mux.HandleFunc("GET /api/host", s.hostCheck)
 	mux.HandleFunc("GET /api/rebuild", s.rebuildState)
 	mux.HandleFunc("POST /api/rebuild", s.rebuildStart)
