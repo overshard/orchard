@@ -77,20 +77,34 @@ func (c *certs) note(s string) {
 	}
 }
 
-func (c *certs) readNotAfter() time.Time {
+func (c *certs) readCert() *x509.Certificate {
 	b, err := os.ReadFile(filepath.Join(c.dir, "cert.pem"))
 	if err != nil {
-		return time.Time{}
+		return nil
 	}
 	blk, _ := pem.Decode(b)
 	if blk == nil {
-		return time.Time{}
+		return nil
 	}
 	cert, err := x509.ParseCertificate(blk.Bytes)
 	if err != nil {
-		return time.Time{}
+		return nil
 	}
-	return cert.NotAfter
+	return cert
+}
+
+func (c *certs) readNotAfter() time.Time {
+	if cert := c.readCert(); cert != nil {
+		return cert.NotAfter
+	}
+	return time.Time{}
+}
+
+// p384 is false for a P-256 key left from before the move to P-384, which
+// gets replaced since P-256 is being phased out.
+func p384(pub any) bool {
+	k, ok := pub.(*ecdsa.PublicKey)
+	return ok && k.Curve == elliptic.P384()
 }
 
 // keep runs once a day and renews when the certificate is missing or inside
@@ -124,7 +138,7 @@ func (c *certs) once() bool {
 	c.mu.Lock()
 	na := c.notAfter
 	c.mu.Unlock()
-	if time.Until(na) > renewAhead {
+	if cert := c.readCert(); time.Until(na) > renewAhead && cert != nil && p384(cert.PublicKey) {
 		c.note("valid, nothing to do")
 		return true
 	}
@@ -144,10 +158,16 @@ func (c *certs) once() bool {
 func (c *certs) account() (crypto.Signer, error) {
 	if b, err := os.ReadFile(c.acctKey); err == nil {
 		if blk, _ := pem.Decode(b); blk != nil {
-			return x509.ParseECPrivateKey(blk.Bytes)
+			k, err := x509.ParseECPrivateKey(blk.Bytes)
+			if err != nil {
+				return nil, err
+			}
+			if p384(k.Public()) {
+				return k, nil
+			}
 		}
 	}
-	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	k, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +234,7 @@ func (c *certs) issue(ctx context.Context) error {
 	if order, err = cl.WaitOrder(ctx, order.URI); err != nil {
 		return fmt.Errorf("order: %w", err)
 	}
-	certKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	certKey, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return err
 	}
