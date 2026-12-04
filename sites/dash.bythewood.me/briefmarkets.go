@@ -608,11 +608,15 @@ func marketProblems(lines []marketLine, out map[string]marketAnswer, events []cl
 }
 
 // sayable is what a line may name without a story having it, its own
-// sessions and move when it's closed and the week so far when it's forward.
+// sessions and move when it's closed, and the week so far and the months
+// releases cover when it's forward.
 func (l marketLine) sayable(at time.Time) string {
 	var names []string
 	if l.forward {
 		names = slices.DeleteFunc(slices.Clone(weekdays), func(d string) bool { return !pastDay(d, at) })
+		// A release is named for the month it measures, like the November jobs report.
+		t := at.In(easternTime())
+		names = append(names, t.Format("January"), t.AddDate(0, 0, -t.Day()).Format("January"))
 	} else {
 		for d := l.after.AddDate(0, 0, 1); l.covers(d); d = d.AddDate(0, 0, 1) {
 			names = append(names, d.Format("Monday"))
