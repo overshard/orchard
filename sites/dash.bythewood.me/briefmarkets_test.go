@@ -308,3 +308,11 @@ func TestPerSessionKeepsEachSessionsShare(t *testing.T) {
 		t.Error("the ranking order changed")
 	}
 }
+
+func TestForwardLineMayNameReleaseMonth(t *testing.T) {
+	at := time.Date(2026, 12, 4, 9, 0, 0, 0, easternTime())
+	l := marketLine{label: "MONDAY", forward: true}
+	if miss := unsupported("Futures trim losses after the November jobs report.", l.sayable(at)); len(miss) > 0 {
+		t.Errorf("last month's release should pass, got %v", miss)
+	}
+}
