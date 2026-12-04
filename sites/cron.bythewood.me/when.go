@@ -113,36 +113,36 @@ func ParseWhen(raw string, now time.Time, loc *time.Location) (When, error) {
 		body = "day"
 	}
 	if m := dailyRe.FindStringSubmatch(body); m != nil {
-		def, ok := map[string]clock{"morning": {8, 0}, "evening": {18, 0}, "night": {21, 0}}[m[1]]
+		def, ok := map[string]clock{"morning": {6, 0}, "evening": {18, 0}, "night": {21, 0}}[m[1]]
 		if !ok {
-			def = clock{9, 0}
+			def = clock{6, 0}
 		}
 		t := at(def)
 		return When{Cron: t.cron("* * *"), Say: "Every day at " + t.String()}, nil
 	}
 	switch strings.TrimPrefix(strings.TrimPrefix(body, "every "), "on ") {
 	case "weekday", "weekdays":
-		t := at(clock{9, 0})
+		t := at(clock{6, 0})
 		return When{Cron: t.cron("* * 1-5"), Say: "Monday to Friday at " + t.String()}, nil
 	case "weekend", "weekends":
-		t := at(clock{9, 0})
+		t := at(clock{6, 0})
 		return When{Cron: t.cron("* * 0,6"), Say: "Saturday and Sunday at " + t.String()}, nil
 	}
 
-	if w, ok, err := monthly(body, at(clock{9, 0})); ok {
+	if w, ok, err := monthly(body, at(clock{6, 0})); ok {
 		return w, err
 	}
 
 	switch body {
 	case "today", "tonight", "tomorrow", "tomorrow morning", "tomorrow evening", "tomorrow night", "this morning", "this evening":
-		def := clock{9, 0}
+		def := clock{6, 0}
 		switch {
 		case strings.HasSuffix(body, "evening"):
 			def = clock{18, 0}
 		case strings.HasSuffix(body, "night"):
 			def = clock{21, 0}
 		case strings.HasSuffix(body, "morning"):
-			def = clock{8, 0}
+			def = clock{6, 0}
 		}
 		day := now
 		if strings.HasPrefix(body, "tomorrow") {
@@ -184,13 +184,13 @@ func ParseWhen(raw string, now time.Time, loc *time.Location) (When, error) {
 		return once(t.Truncate(time.Minute), now)
 	}
 
-	if w, ok, err := date(body, at(clock{9, 0}), now, loc); ok {
+	if w, ok, err := date(body, at(clock{6, 0}), now, loc); ok {
 		return w, err
 	}
 
 	if m := nextDayRe.FindStringSubmatch(body); m != nil {
 		if d := dayIndex(m[2]); d >= 0 {
-			t := at(clock{9, 0})
+			t := at(clock{6, 0})
 			ahead := (d - int(now.Weekday()) + 7) % 7
 			cand := t.on(now.AddDate(0, 0, ahead), loc)
 			if ahead == 0 && (m[1] == "next" || !cand.After(now)) {
@@ -201,7 +201,7 @@ func ParseWhen(raw string, now time.Time, loc *time.Location) (When, error) {
 	}
 
 	if days, ok := plainDays(body); ok {
-		t := at(clock{9, 0})
+		t := at(clock{6, 0})
 		return When{Cron: t.cron("* * " + days.field()), Say: days.say() + " at " + t.String()}, nil
 	}
 

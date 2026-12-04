@@ -44,12 +44,12 @@ func TestParseQuick(t *testing.T) {
 		{in: "dentist thu 2:30p alert 1h", want: "Dentist|event|2026-12-03||14:30||", alerts: []QuickAlert{{MinutesBefore: 60, Timed: true}}},
 		{in: "dentist dec 10 at 2:30 remind me 30 mins before", want: "Dentist|event|2026-12-10||14:30||", alerts: []QuickAlert{{MinutesBefore: 30, Timed: true}}},
 		{in: "dentist dec 10 2:30p remind me 1 day before and 2 hours before", want: "Dentist|event|2026-12-10||14:30||", alerts: []QuickAlert{{MinutesBefore: 1440, Timed: true}, {MinutesBefore: 120, Timed: true}}},
-		{in: "dentist dec 10 2:30p remind me the day before", want: "Dentist|event|2026-12-10||14:30||", alerts: []QuickAlert{{DaysBefore: 1, At: "09:00"}}},
-		{in: "mom bday may 3 remind week before and day of", want: "Mom bday|birthday|2027-05-03||||FREQ=YEARLY", alerts: []QuickAlert{{DaysBefore: 7, At: "09:00"}, {DaysBefore: 0, At: "09:00"}}},
-		{in: "alex bday dec 9 and remind me the morning of", want: "Alex bday|birthday|2026-12-09||||FREQ=YEARLY", alerts: []QuickAlert{{DaysBefore: 0, At: "09:00"}}},
+		{in: "dentist dec 10 2:30p remind me the day before", want: "Dentist|event|2026-12-10||14:30||", alerts: []QuickAlert{{DaysBefore: 1, At: "06:00"}}},
+		{in: "mom bday may 3 remind week before and day of", want: "Mom bday|birthday|2027-05-03||||FREQ=YEARLY", alerts: []QuickAlert{{DaysBefore: 7, At: "06:00"}, {DaysBefore: 0, At: "06:00"}}},
+		{in: "alex bday dec 9 and remind me the morning of", want: "Alex bday|birthday|2026-12-09||||FREQ=YEARLY", alerts: []QuickAlert{{DaysBefore: 0, At: "06:00"}}},
 		{in: "trash every tue and remind me at 7pm", want: "Trash|event|2026-12-01||||FREQ=WEEKLY;BYDAY=TU", alerts: []QuickAlert{{DaysBefore: 0, At: "19:00"}}},
 		{in: "off dec 24 remind day before at 6pm", want: "Time off|off|2026-12-24||||", alerts: []QuickAlert{{DaysBefore: 1, At: "18:00"}}},
-		{in: "renew license jan 15 remind me 2 weeks before", want: "Renew license|event|2027-01-15||||", alerts: []QuickAlert{{DaysBefore: 14, At: "09:00"}}},
+		{in: "renew license jan 15 remind me 2 weeks before", want: "Renew license|event|2027-01-15||||", alerts: []QuickAlert{{DaysBefore: 14, At: "06:00"}}},
 
 		// Time off
 		{in: "off dec 24 to jan 1", want: "Time off|off|2026-12-24|2027-01-01|||"},

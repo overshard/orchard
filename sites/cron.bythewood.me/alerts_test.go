@@ -36,15 +36,15 @@ func TestBirthdayAlertsFireOncePerOccurrence(t *testing.T) {
 	s, push, clock := alertSite(t, at("2026-11-20 12:00"))
 	ev := mustCreate(t, s.store, Event{Title: "Mom's birthday", Category: "birthday", Start: dt("1960-12-09"), RRule: "FREQ=YEARLY"}, nil)
 	alerts := alertsOf(t, s, ev.ID)
-	if !alerts[0].NextFire.Equal(at("2026-12-02 09:00")) || alerts[0].NextOcc != dt("2026-12-09") ||
-		!alerts[1].NextFire.Equal(at("2026-12-09 09:00")) {
+	if !alerts[0].NextFire.Equal(at("2026-12-02 06:00")) || alerts[0].NextOcc != dt("2026-12-09") ||
+		!alerts[1].NextFire.Equal(at("2026-12-09 06:00")) {
 		t.Fatalf("planned %+v", alerts)
 	}
-	if got := s.store.Soonest(); !got.Equal(at("2026-12-02 09:00")) {
+	if got := s.store.Soonest(); !got.Equal(at("2026-12-02 06:00")) {
 		t.Errorf("soonest %s", got)
 	}
 
-	*clock = at("2026-12-02 09:00")
+	*clock = at("2026-12-02 06:00")
 	fireAll(s)
 	fireAll(s)
 	if push.count() != 1 || push.sent[0].Title != "Mom's birthday" || push.sent[0].Body != "In a week, Wed Dec 9" {
@@ -54,7 +54,7 @@ func TestBirthdayAlertsFireOncePerOccurrence(t *testing.T) {
 		t.Error("no snooze button")
 	}
 	alerts = alertsOf(t, s, ev.ID)
-	if alerts[0].FiredOcc != dt("2026-12-09") || !alerts[0].NextFire.Equal(at("2027-12-02 09:00")) {
+	if alerts[0].FiredOcc != dt("2026-12-09") || !alerts[0].NextFire.Equal(at("2027-12-02 06:00")) {
 		t.Errorf("after firing %+v", alerts[0])
 	}
 	runs, _ := s.store.Runs(0, 10)
@@ -69,7 +69,7 @@ func TestBirthdayAlertsFireOncePerOccurrence(t *testing.T) {
 		t.Fatal(err)
 	}
 	fireAll(s)
-	*clock = at("2026-12-09 09:00")
+	*clock = at("2026-12-09 06:00")
 	fireAll(s)
 	if push.count() != 2 || push.sent[1].Body != "Today, all day\n\ncall her" {
 		t.Errorf("sent %+v", push.sent)
@@ -246,7 +246,7 @@ func TestCancelledDoneAndDeletedNeverFire(t *testing.T) {
 
 	// Marked done after it was planned, but before it fired.
 	*clock = at("2026-12-08 12:00")
-	if a := alertsOf(t, s, trash.ID)[0]; !a.NextFire.Equal(at("2026-12-09 08:00")) {
+	if a := alertsOf(t, s, trash.ID)[0]; !a.NextFire.Equal(at("2026-12-09 06:00")) {
 		t.Fatalf("next %s", a.NextFire)
 	}
 	_, _ = s.store.db.Exec(`INSERT INTO occurrences(event_id, orig_date, done_at) VALUES(?,?,?)`, trash.ID, "2026-12-09", clock.Unix())
@@ -392,12 +392,12 @@ func TestAlertAtStartFires(t *testing.T) {
 
 // A day alert later than a timed todo's start fires at the start.
 func TestDayAlertClampsToStart(t *testing.T) {
-	s, push, clock := alertSite(t, at("2026-12-01 06:00"))
-	ev := mustCreate(t, s.store, Event{Title: "Pills", Category: "todo", Start: dt("2026-12-01"), StartTime: "07:30"}, nil)
-	if a := alertsOf(t, s, ev.ID)[0]; !a.NextFire.Equal(at("2026-12-01 07:30")) || a.NextOcc != dt("2026-12-01") {
+	s, push, clock := alertSite(t, at("2026-12-01 04:00"))
+	ev := mustCreate(t, s.store, Event{Title: "Pills", Category: "todo", Start: dt("2026-12-01"), StartTime: "05:30"}, nil)
+	if a := alertsOf(t, s, ev.ID)[0]; !a.NextFire.Equal(at("2026-12-01 05:30")) || a.NextOcc != dt("2026-12-01") {
 		t.Fatalf("planned %+v", a)
 	}
-	*clock = at("2026-12-01 07:30")
+	*clock = at("2026-12-01 05:30")
 	fireAll(s)
 	if push.count() != 1 {
 		t.Errorf("sent %+v", push.sent)

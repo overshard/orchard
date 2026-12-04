@@ -260,7 +260,7 @@ func TestEventAPIUndatedTodo(t *testing.T) {
 	w = call("PATCH", "/api/events/"+id, `{"start":"`+date+`","version":`+itoa(int64(res.Event.Version))+`}`, key)
 	res = apiEvResult{}
 	apiEvBody(t, w, &res)
-	if w.Code != 200 || res.Event.Start.String() != date || len(res.Alerts) != 1 || res.Alerts[0].AtTime != "08:00" || len(res.Next) != 1 {
+	if w.Code != 200 || res.Event.Start.String() != date || len(res.Alerts) != 1 || res.Alerts[0].AtTime != "06:00" || len(res.Next) != 1 {
 		t.Fatalf("given a date %d %s", w.Code, w.Body)
 	}
 	if w := call("POST", "/api/events/"+id+"/done", "", key); w.Code != 422 {
@@ -366,12 +366,12 @@ func TestEventAPIFixes(t *testing.T) {
 	w = call("POST", "/api/events/batch", dry, key)
 	var batch struct{ Events []apiEvResult }
 	apiEvBody(t, w, &batch)
-	if w.Code != 200 || len(batch.Events) != 1 || len(batch.Events[0].Alerts) != 1 || batch.Events[0].Alerts[0].AtTime != "09:00" {
+	if w.Code != 200 || len(batch.Events) != 1 || len(batch.Events[0].Alerts) != 1 || batch.Events[0].Alerts[0].AtTime != "06:00" {
 		t.Fatalf("dry run %d %s", w.Code, w.Body)
 	}
 	w = call("POST", "/api/events", `{"uid":"gym","title":"Gym","start":"2030-01-01","rrule":"FREQ=WEEKLY","all_day":true}`, key)
 	apiEvBody(t, w, &res)
-	if w.Code != 200 || len(res.Alerts) != 1 || res.Alerts[0].AtTime != "09:00" {
+	if w.Code != 200 || len(res.Alerts) != 1 || res.Alerts[0].AtTime != "06:00" {
 		t.Errorf("save over onto all day %d %s", w.Code, w.Body)
 	}
 

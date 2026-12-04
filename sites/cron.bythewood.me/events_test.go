@@ -40,13 +40,13 @@ func TestEventDefaultAlerts(t *testing.T) {
 		ev   Event
 		want []spec
 	}{
-		{Event{Title: "Christmas", Category: "holiday", Start: dt("2026-12-25"), RRule: "FREQ=YEARLY"}, []spec{{7, "09:00", 0}}},
-		{Event{Title: "Mom", Category: "birthday", Start: dt("1960-03-03"), RRule: "FREQ=YEARLY"}, []spec{{7, "09:00", 0}, {0, "09:00", 0}}},
-		{Event{Title: "Taxes", Category: "todo", Start: dt("2027-04-15")}, []spec{{0, "08:00", 0}}},
+		{Event{Title: "Christmas", Category: "holiday", Start: dt("2026-12-25"), RRule: "FREQ=YEARLY"}, []spec{{7, "06:00", 0}}},
+		{Event{Title: "Mom", Category: "birthday", Start: dt("1960-03-03"), RRule: "FREQ=YEARLY"}, []spec{{7, "06:00", 0}, {0, "06:00", 0}}},
+		{Event{Title: "Taxes", Category: "todo", Start: dt("2027-04-15")}, []spec{{0, "06:00", 0}}},
 		{Event{Title: "Off", Category: "off", Start: dt("2026-12-24")}, []spec{{1, "18:00", 0}}},
 		{Event{Title: "Shift", Category: "whitney", Start: dt("2026-12-05"), StartTime: "19:00", EndTime: "07:00"}, nil},
 		{Event{Title: "Dentist", Start: dt("2026-12-09"), StartTime: "15:00"}, []spec{{0, "", 60}}},
-		{Event{Title: "Fair", Start: dt("2026-12-09"), End: dt("2026-12-11")}, []spec{{0, "09:00", 0}}},
+		{Event{Title: "Fair", Start: dt("2026-12-09"), End: dt("2026-12-11")}, []spec{{0, "06:00", 0}}},
 	}
 	for _, c := range cases {
 		ev := mustCreate(t, s, c.ev, nil)
@@ -390,7 +390,7 @@ func TestUndatedTodo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a, _ := s.Alerts(got.ID); len(a) != 1 || a[0].AtTime != "08:00" || a[0].NextFire.IsZero() {
+	if a, _ := s.Alerts(got.ID); len(a) != 1 || a[0].AtTime != "06:00" || a[0].NextFire.IsZero() {
 		t.Errorf("a dated todo's alerts %+v", a)
 	}
 	if occs, _ := s.Occurrences(dt("2026-12-01"), dt("2026-12-31")); len(occs) != 1 || occs[0].Event.ID != bread.ID {

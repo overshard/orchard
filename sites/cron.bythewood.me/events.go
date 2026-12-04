@@ -120,18 +120,18 @@ func defaultAlerts(ev Event) []Alert {
 	day := func(n int, at string) Alert { return Alert{DaysBefore: n, AtTime: at, Enabled: true} }
 	switch ev.Category {
 	case "holiday":
-		return []Alert{day(7, "09:00")}
+		return []Alert{day(7, "06:00")}
 	case "birthday":
-		return []Alert{day(7, "09:00"), day(0, "09:00")}
+		return []Alert{day(7, "06:00"), day(0, "06:00")}
 	case "todo":
-		return []Alert{day(0, "08:00")}
+		return []Alert{day(0, "06:00")}
 	case "off":
 		return []Alert{day(1, "18:00")}
 	case "whitney":
 		return []Alert{}
 	}
 	if ev.AllDay {
-		return []Alert{day(0, "09:00")}
+		return []Alert{day(0, "06:00")}
 	}
 	return []Alert{{MinutesBefore: 60, Enabled: true}}
 }
