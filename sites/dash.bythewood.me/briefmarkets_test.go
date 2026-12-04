@@ -316,3 +316,9 @@ func TestForwardLineMayNameReleaseMonth(t *testing.T) {
 		t.Errorf("last month's release should pass, got %v", miss)
 	}
 }
+
+func TestCarriedLineOnlyStaleOnFigures(t *testing.T) {
+	if miss := staleFigures("Futures fell 1.75% on OpenAI revenue concerns.", "futures"); !slices.Equal(miss, []string{"1.75"}) {
+		t.Errorf("want only the figure, got %v", miss)
+	}
+}
