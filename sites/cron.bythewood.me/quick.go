@@ -1269,10 +1269,10 @@ func (q *quickParser) result() Parsed {
 	}
 
 	for _, a := range q.alerts {
-		at := "09:00"
+		at := "06:00"
 		if a.hasAt {
 			at = fmt.Sprintf("%02d:%02d", a.at.h, a.at.m)
-		} else if c, ok := qParts[a.dayPart]; ok {
+		} else if c, ok := qParts[a.dayPart]; ok && a.dayPart != "morning" {
 			at = fmt.Sprintf("%02d:%02d", c.h, c.m)
 		}
 		switch a.unit {

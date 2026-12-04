@@ -940,7 +940,7 @@ func (f calForm) date() Date { return dateOrZero(f.Date) }
 // without scripting.
 func (f calForm) BlankAlert() calAlertRow {
 	if f.AllDay {
-		return calAlertRow{Unit: "days", At: "09:00", Blank: true}
+		return calAlertRow{Unit: "days", At: "06:00", Blank: true}
 	}
 	return calAlertRow{Unit: "minutes", Blank: true}
 }
@@ -1176,7 +1176,7 @@ func (f calForm) event() (Event, []Alert, error) {
 		default:
 			a.DaysBefore, a.AtTime = row.N, row.At
 			if a.AtTime == "" {
-				a.AtTime = "09:00"
+				a.AtTime = "06:00"
 			}
 		}
 		alerts = append(alerts, a)

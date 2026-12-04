@@ -135,7 +135,7 @@ func TestICSImport(t *testing.T) {
 	if a, _ := s.store.Alerts(get("past-1").ID); len(a) != 0 {
 		t.Errorf("a past event got alerts %+v", a)
 	}
-	if a, _ := s.store.Alerts(get("one-1").ID); len(a) != 1 || a[0].AtTime != "09:00" {
+	if a, _ := s.store.Alerts(get("one-1").ID); len(a) != 1 || a[0].AtTime != "06:00" {
 		t.Errorf("a future event got alerts %+v", a)
 	}
 	if _, err := s.store.EventByUID("gone-1"); err == nil {
