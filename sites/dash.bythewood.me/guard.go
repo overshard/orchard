@@ -29,12 +29,9 @@ type budget struct {
 }
 
 var budgets = map[string]budget{
-	"yahoo": {perHour: 900, pace: 2 * time.Second},
-	// One symbol a call for the five minute chart views, only while a sheet
-	// is open, on its own key so a public endpoint can't spend the strip's.
-	"yahoochart": {perHour: 240, pace: time.Second},
-	"algolia":    {perHour: 120, pace: 2 * time.Second},
-	"lobsters":   {perHour: 120, pace: 2 * time.Second},
+	"yahoo":    {perHour: 900, pace: 2 * time.Second},
+	"algolia":  {perHour: 120, pace: 2 * time.Second},
+	"lobsters": {perHour: 120, pace: 2 * time.Second},
 	// A request per comment, three on every row as it turns over and eight on
 	// each row at a brief slot, which is about 120 calls in the slot's hour.
 	"hnitem": {perHour: 300, pace: 250 * time.Millisecond},
@@ -54,11 +51,6 @@ var budgets = map[string]budget{
 	"fox":        {perHour: 30, pace: 2 * time.Second},
 	"examiner":   {perHour: 30, pace: 2 * time.Second},
 	"cnbc":       {perHour: 30, pace: 2 * time.Second},
-	// What the move explainer reads when the S&P jumps. The search is paid,
-	// about a cent a call, so its budget is the spending cap.
-	"truth":      {perHour: 30, pace: 2 * time.Second},
-	"whitehouse": {perHour: 30, pace: 2 * time.Second},
-	"search":     {perHour: 20, pace: time.Second},
 	"bls":        {perHour: 10, pace: 2 * time.Second},
 	"bea":        {perHour: 10, pace: 2 * time.Second},
 	"nasdaq":     {perHour: 120, pace: 2 * time.Second},
@@ -341,7 +333,6 @@ type Feed struct {
 // does not reshuffle between polls the way a map range would.
 var feedOrder = []struct{ key, label string }{
 	{"yahoo", "YAHOO"},
-	{"yahoochart", "YAHOO CHARTS"},
 	{"algolia", "HN"},
 	{"hnitem", "HN THREADS"},
 	{"lobsters", "LOBSTERS"},
@@ -357,9 +348,6 @@ var feedOrder = []struct{ key, label string }{
 	{"fox", "FOX"},
 	{"examiner", "EXAMINER"},
 	{"cnbc", "CNBC"},
-	{"truth", "TRUTH SOCIAL"},
-	{"whitehouse", "WHITE HOUSE"},
-	{"search", "WEB SEARCH"},
 	{"bls", "BLS"},
 	{"bea", "BEA"},
 	{"nasdaq", "NASDAQ"},
