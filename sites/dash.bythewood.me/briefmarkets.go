@@ -155,7 +155,9 @@ func (b *Briefer) compileMarkets(ctx context.Context, slot briefSlot, at time.Ti
 		}
 		slog.Info("brief markets retried", slog.String("component", "brief"), slog.Int("try", try+1), slog.String("problems", strings.Join(slices.Collect(maps.Values(bad)), "; ")))
 		if try == 1 {
-			for key := range bad {
+			for key, problem := range bad {
+				slog.Info("brief markets line dropped", slog.String("component", "brief"), slog.String("line", key),
+					slog.String("raw", out[key].Text), slog.String("problem", problem))
 				delete(out, key)
 			}
 			break
