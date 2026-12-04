@@ -187,8 +187,9 @@ func (b *Briefer) compileMarkets(ctx context.Context, slot briefSlot, at time.Ti
 		pt, ok := marketPoint(l, ans, events)
 		if !ok && l.forward {
 			if pt, ok = carriedLine(st.Briefs.Markets, brief, l.label); ok {
-				// Figures in the old line go stale as the market moves.
-				if miss := unsupported(pt.Text, source+l.sayable(at)); len(miss) > 0 {
+				// Figures in the old line go stale as the market moves, and its
+				// names were held to the stories it cited when it was written.
+				if miss := staleFigures(pt.Text, source+l.sayable(at)); len(miss) > 0 {
 					ok = false
 					slog.Info("brief markets carry dropped", slog.String("component", "brief"), slog.String("label", l.label), slog.String("stale", strings.Join(miss, ", ")))
 				} else {
@@ -320,6 +321,12 @@ func heldLine(prev, b Brief, label string) (Point, bool) {
 		return Point{}, false
 	}
 	return carriedLine(prev, b, label)
+}
+
+func staleFigures(line, source string) []string {
+	return slices.DeleteFunc(unsupported(line, source), func(w string) bool {
+		return !strings.ContainsAny(w, "0123456789")
+	})
 }
 
 // carriedLine is the last brief's line for the same session or week, which also
