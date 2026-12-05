@@ -275,7 +275,7 @@ button.linkish {
   font-size: var(--t-sm);
 }
 
-form.inline { display: inline-flex; gap: 0.5rem; align-items: center; }
+form.inline { display: inline-flex; gap: 0.5rem; align-items: stretch; }
 
 input[type="text"], input[type="password"], input[type="url"] {
   font-family: var(--mono);
