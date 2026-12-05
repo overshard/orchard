@@ -404,7 +404,9 @@ func (f TrafficFilter) eventWhere(now time.Time) ([]string, []any) {
 	if f.Rule != "" {
 		w, args = append(w, "rule = ?"), append(args, f.Rule)
 	}
-	if f.Verdict != "" {
+	if f.Verdict == "refused" {
+		w = append(w, "verdict IN ('block','limit','banned')")
+	} else if f.Verdict != "" {
 		w, args = append(w, "verdict = ?"), append(args, f.Verdict)
 	}
 	return w, args
@@ -443,22 +445,9 @@ func (s *Store) Events(f TrafficFilter, watch string, limit int, now time.Time) 
 // TopPaths is the paths a filter's refused or watched requests asked for most,
 // from the sampled events.
 func (s *Store) TopPaths(f TrafficFilter, limit int, now time.Time) []Group {
-	w := []string{"at > ?"}
-	args := []any{now.Add(-f.Window).UnixMilli()}
-	if f.ASN != 0 {
-		w, args = append(w, "asn = ?"), append(args, f.ASN)
-	}
-	if f.Host != "" {
-		w, args = append(w, "host = ?"), append(args, f.Host)
-	}
-	if f.Rule != "" {
-		w, args = append(w, "rule = ?"), append(args, f.Rule)
-	}
-	if f.IP != "" {
-		w, args = append(w, "ip = ?"), append(args, f.IP)
-	}
+	w, args := f.eventWhere(now)
 	if f.Verdict == "refused" {
-		w = append(w, "watch = 0 AND verdict IN ('block','limit','banned')")
+		w = append(w, "watch = 0")
 	}
 	rows, err := s.db.Query(`SELECT host || path, COUNT(*) AS c FROM events WHERE `+strings.Join(w, " AND ")+
 		` GROUP BY host, path ORDER BY c DESC LIMIT ?`, append(args, limit)...)
@@ -484,20 +473,7 @@ func (s *Store) TopPaths(f TrafficFilter, limit int, now time.Time) []Group {
 
 // TopIPs is the addresses with the most refused or watched requests.
 func (s *Store) TopIPs(f TrafficFilter, limit int, now time.Time) []Group {
-	w := []string{"at > ?"}
-	args := []any{now.Add(-f.Window).UnixMilli()}
-	if f.ASN != 0 {
-		w, args = append(w, "asn = ?"), append(args, f.ASN)
-	}
-	if f.Host != "" {
-		w, args = append(w, "host = ?"), append(args, f.Host)
-	}
-	if f.Rule != "" {
-		w, args = append(w, "rule = ?"), append(args, f.Rule)
-	}
-	if f.Country != "" {
-		w, args = append(w, "country = ?"), append(args, f.Country)
-	}
+	w, args := f.eventWhere(now)
 	orgs := s.Orgs()
 	rows, err := s.db.Query(`SELECT ip, COUNT(*) AS c, MAX(asn), MAX(country) FROM events WHERE `+strings.Join(w, " AND ")+
 		` GROUP BY ip ORDER BY c DESC LIMIT ?`, append(args, limit)...)
