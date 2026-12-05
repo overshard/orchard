@@ -24,7 +24,8 @@
 .ev .w { color: var(--o-muted); font-size: 0.7rem; white-space: nowrap; }
 
 .waitp { border-color: rgba(217, 180, 90, 0.45); }
-.prop { padding: 10px 14px 12px; border-top: 1px solid var(--o-line-soft); display: grid; gap: 8px; }
+.prop { padding: 10px 14px 12px; border-top: 1px solid var(--o-line-soft); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.prop p { overflow-wrap: anywhere; }
 .prop:first-of-type { border-top: 0; }
 .prop .ph { display: flex; align-items: center; gap: 6px; font-size: 0.84rem; }
 .prop p { margin: 0; color: var(--o-muted); font-size: 0.82rem; }
