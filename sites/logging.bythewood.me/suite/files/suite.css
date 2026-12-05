@@ -517,7 +517,7 @@ a.o-tile:hover { border-color: var(--o-line-strong); }
 
 /* A panel head's summary as mono key and value pairs. */
 .o-pm { display: flex; flex-wrap: wrap; gap: 2px 0; font: 0.7rem var(--o-mono); color: var(--o-muted); }
-.o-pm > span { padding: 0 8px; border-left: 1px solid var(--o-line); white-space: nowrap; }
+.o-pm > span { padding: 0 8px; border-left: 1px solid var(--o-line); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .o-pm > span:first-child { border-left: 0; padding-left: 0; }
 .o-pm b { color: var(--o-text); font-weight: 500; margin-left: 4px; }
 .o-pm b.ok { color: var(--o-ok); }
