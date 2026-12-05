@@ -84,7 +84,7 @@ func (s *site) askTools(ctx context.Context, c *http.Cookie) merged {
 // running low.
 func (s *site) ownState() suite.State {
 	var sessions int
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE expires > ?`, time.Now().Unix()).Scan(&sessions)
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE revoked = 0 AND expires > ?`, time.Now().Unix()).Scan(&sessions)
 	codes, _ := countRecoveryCodes(s.db)
 	low := ""
 	if codes < 3 {
