@@ -1061,3 +1061,7 @@ section.o-panel { margin: 0; }
   .daylog .who, .tree .lcol { display: none; }
 }
 .repoband .o-foot { padding: 6px 8px 8px; margin: 0; }
+
+@media (max-width: 700px) {
+  .tokens { display: block; overflow-x: auto; }
+}
