@@ -46,7 +46,7 @@
           <span>New username</span>
           <input type="text" name="username" id="id_new_username" value="{{ .User.Username }}" required autocapitalize="none" spellcheck="false">
         </label>
-        <button type="submit" class="o-btn o-btn-sm">Rename</button>
+        <button type="submit" class="o-btn">Rename</button>
       </form>
       {{ else }}
       <div class="o-formbar"><span class="o-muted small">Renaming needs a sign in from the last few minutes.</span><span class="o-sp"></span><a href="/login?next=/account" class="o-btn o-btn-sm">Sign in again</a></div>
