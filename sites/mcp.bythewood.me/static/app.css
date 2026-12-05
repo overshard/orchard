@@ -31,6 +31,7 @@ h3.sub:first-of-type { margin-top: 0; }
 .tooltbl .arg { margin-bottom: 4px; font-size: 0.8rem; }
 .tooltbl .arg code { font-size: 0.74rem; color: var(--o-brass); }
 
+.callsearch { align-items: stretch; }
 .callsearch .o-in { display: inline-block; width: auto; flex: 1 1 18rem; min-width: 0; }
 .calltbl td.clip { max-width: 24rem; }
 .calltbl td.mono { font-family: var(--o-mono); font-size: 0.74rem; }
