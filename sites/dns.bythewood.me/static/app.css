@@ -32,7 +32,7 @@ form.inl { display: inline; }
 .ev .n { flex: 1; min-width: 0; }
 .ev .w { color: var(--o-muted); font-size: 0.7rem; white-space: nowrap; }
 
-.setup { display: grid; gap: 4px; }
+.setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .setup .way { padding: 12px 0; border-top: 1px solid var(--o-line-soft); }
 .setup .way:first-of-type { border-top: 0; padding-top: 0; }
 .setup .way p { margin: 6px 0 8px; }
