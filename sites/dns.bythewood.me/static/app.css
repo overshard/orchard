@@ -18,6 +18,8 @@ form.inl { display: inline; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .filters.lf { padding: 10px 14px; border-bottom: 1px solid var(--o-line-soft); }
 .srch .o-in { width: 16rem; max-width: 100%; }
+.filters .o-seg { align-self: center; }
+.filters .srch .o-in { padding-block: 4px; font-size: 0.74rem; }
 
 .drawer { padding: 4px 0; gap: 18px; }
 .drawer .pick form { display: grid; gap: 6px; margin-top: 6px; }
