@@ -22,11 +22,11 @@
     {{range .In}}<div class="o-rw"><span class="o-dot bad"></span><span class="n o-mono">{{.}}</span><span class="m">{{listName .}}</span></div>{{else}}<p class="o-empty"><b>In no list.</b></p>{{end}}
     <div class="o-formbar">
       {{if .Mine}}
-      <form method="post" action="/rules/{{.Mine.ID}}/delete" data-undo="Removing my rule for {{.Mine.Domain}}"><input type="hidden" name="back" value="/check?domain={{.Name}}"><button class="o-btn o-btn-p o-btn-sm" type="submit">Remove my {{.Mine.Action}} for {{.Mine.Domain}}</button></form>
+      <form method="post" action="/rules/{{.Mine.ID}}/delete" data-undo="Removing my rule for {{.Mine.Domain}}"><input type="hidden" name="back" value="/check?domain={{.Name}}"><button class="o-btn o-btn-p o-btn-sm" type="submit">Remove my {{.Mine.Action}}</button></form>
       {{else if eq .V.Status "block"}}
-      <form method="post" action="/rules" data-undo="Allowing {{.Name}}"><input type="hidden" name="domain" value="{{.Name}}"><input type="hidden" name="action" value="allow"><input type="hidden" name="back" value="/check?domain={{.Name}}"><button class="o-btn o-btn-p o-btn-sm" type="submit">Allow {{.Name}}</button></form>
+      <form method="post" action="/rules" data-undo="Allowing {{.Name}}"><input type="hidden" name="domain" value="{{.Name}}"><input type="hidden" name="action" value="allow"><input type="hidden" name="back" value="/check?domain={{.Name}}"><button class="o-btn o-btn-p o-btn-sm" type="submit">Allow it</button></form>
       {{else}}
-      <form method="post" action="/rules" data-undo="Blocking {{.Name}}"><input type="hidden" name="domain" value="{{.Name}}"><input type="hidden" name="action" value="block"><input type="hidden" name="back" value="/check?domain={{.Name}}"><button class="o-btn o-btn-sm o-btn-bad" type="submit">Block {{.Name}}</button></form>
+      <form method="post" action="/rules" data-undo="Blocking {{.Name}}"><input type="hidden" name="domain" value="{{.Name}}"><input type="hidden" name="action" value="block"><input type="hidden" name="back" value="/check?domain={{.Name}}"><button class="o-btn o-btn-sm o-btn-bad" type="submit">Block it</button></form>
       {{end}}
       <a class="o-btn o-btn-sm" href="/lists?domain={{.Name}}">Write a wider rule</a>
     </div>
