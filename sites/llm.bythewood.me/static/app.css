@@ -3,6 +3,7 @@
 .o-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .o-filters .o-chip { font-size: 0.72rem; padding: 3px 9px; }
 .o-filters .o-sep { width: 1px; height: 16px; background: var(--o-line-strong); margin: 0 4px; }
+.callsearch { align-items: stretch; }
 .callsearch .o-in { display: inline-block; width: auto; }
 .callsearch [type="search"] { flex: 1 1 18rem; min-width: 0; }
 .callsearch [type="date"] { flex: 0 0 auto; }
