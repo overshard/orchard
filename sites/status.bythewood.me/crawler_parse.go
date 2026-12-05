@@ -74,6 +74,8 @@ type FormInput struct {
 	Name      *string `json:"name"`
 	ID        *string `json:"id"`
 	AriaLabel *string `json:"aria_label"`
+	// InLabel is an input inside a <label>, which labels it with no for.
+	InLabel bool `json:"in_label"`
 }
 
 func attr(n *html.Node, name string) (string, bool) {
@@ -333,8 +335,8 @@ func parseForm(form *html.Node, base *url.URL, pageURL string) Form {
 	}
 
 	seenLabels := map[string]bool{}
-	var walk func(*html.Node)
-	walk = func(n *html.Node) {
+	var walk func(*html.Node, bool)
+	walk = func(n *html.Node, inLabel bool) {
 		if n.Type == html.ElementNode {
 			switch n.DataAtom {
 			case atom.Input, atom.Textarea, atom.Select:
@@ -345,19 +347,21 @@ func parseForm(form *html.Node, base *url.URL, pageURL string) Form {
 					Name:      attrPtr(n, "name"),
 					ID:        attrPtr(n, "id"),
 					AriaLabel: attrPtr(n, "aria-label"),
+					InLabel:   inLabel,
 				})
 			case atom.Label:
 				if v, ok := attr(n, "for"); ok && !seenLabels[v] {
 					seenLabels[v] = true
 					f.LabelFors = append(f.LabelFors, v)
 				}
+				inLabel = true
 			}
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			walk(c)
+			walk(c, inLabel)
 		}
 	}
-	walk(form)
+	walk(form, false)
 
 	return f
 }
