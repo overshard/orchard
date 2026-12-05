@@ -101,7 +101,7 @@
       <label class="o-check"><input type="checkbox" name="watching" {{if or .Rule.Watching .New}}checked{{end}}> Only watch</label>
       <label class="o-check"><input type="checkbox" name="quiet" {{if .Rule.Quiet}}checked{{end}}> Keep out of the access log</label>
       <span class="o-sp"></span>
-      <a class="o-btn o-btn-sm" href="/rules">Cancel</a>
+      <a class="o-btn" href="/rules">Cancel</a>
       <button type="submit" class="o-btn o-btn-p">{{if .New}}Add rule{{else}}Save changes{{end}}</button>
     </div>
   </div>
