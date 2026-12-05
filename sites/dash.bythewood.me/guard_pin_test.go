@@ -427,3 +427,16 @@ func TestGuardFileFormatIsPinned(t *testing.T) {
 		t.Errorf("the file holds %d endpoints, want 2", len(back))
 	}
 }
+
+// Probes that were already in flight when the breaker opened must not each
+// trip it again and double the backoff.
+func TestGuardInFlightFailuresDoNotEscalate(t *testing.T) {
+	g := NewGuard(t.TempDir())
+	for range 12 {
+		g.Fail("uptime", 0, 0)
+	}
+	err := g.Allow("uptime")
+	if got := pinNormal(fmt.Sprint(err)); got != "uptime: circuit open for another 30s" {
+		t.Errorf("got %q", got)
+	}
+}

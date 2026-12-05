@@ -278,7 +278,13 @@ func (g *Guard) Fail(name string, status int, retryAfter time.Duration) {
 	if status == 429 || status == 503 {
 		kind = guard.Refused
 	}
-	wait := g.guard.Fail(name, time.Now(), guard.Failure{Kind: kind, RetryAfter: retryAfter})
+	now := time.Now()
+	// The uptime strip fires every probe at once, so without this one blip
+	// trips the breaker once per probe still in flight and doubles it to 30m.
+	if open, _ := g.guard.Open(name, now); open && kind == guard.Failed {
+		return
+	}
+	wait := g.guard.Fail(name, now, guard.Failure{Kind: kind, RetryAfter: retryAfter})
 	if wait == 0 {
 		return
 	}
