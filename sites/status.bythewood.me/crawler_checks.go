@@ -674,7 +674,7 @@ func checkFormInputsUnlabeled(ctx *checkCtx) []Insight {
 				if ignore[input.Type] {
 					continue
 				}
-				if input.AriaLabel != nil {
+				if input.AriaLabel != nil || input.InLabel {
 					continue
 				}
 				if input.ID != nil && labeled[*input.ID] {
