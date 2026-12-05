@@ -43,7 +43,7 @@
       <tbody>
       {{range .Keys}}
         <tr>
-          <td>{{.Name}}</td>
+          <td class="nw">{{.Name}}</td>
           <td><span class="o-chip{{if eq .Scope "all"}} warn{{end}}">{{.Scope}}</span></td>
           <td class="n o-muted">{{.Prefix}}&hellip;</td>
           <td class="n o-muted">{{ago .Created}}</td>
