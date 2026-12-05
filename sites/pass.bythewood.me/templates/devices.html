@@ -18,7 +18,7 @@
       <thead><tr><th>Device</th><th>Kind</th><th>Live sync</th><th>First seen</th><th class="r">Last active</th></tr></thead>
       <tbody>
       {{range .Devices}}
-        <tr class="{{if lt (since .Created).Hours 24.0}}nw{{else if gt (since .LastSeen).Hours 720.0}}gone{{end}}">
+        <tr class="{{if lt (since .Created).Hours 24.0}}fresh{{else if gt (since .LastSeen).Hours 720.0}}gone{{end}}">
           <td class="lead">{{.Name}}</td>
           <td class="nw small" data-l="kind">{{kind .Type}}</td>
           <td class="nw small" data-l="live">{{if .Push}}push{{else}}when open{{end}}</td>

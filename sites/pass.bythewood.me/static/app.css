@@ -5,7 +5,7 @@
 .o-tbl td.mono { font-family: var(--o-mono); font-size: 0.74rem; overflow-wrap: anywhere; }
 .o-tbl tr.hot td { background: rgba(240, 107, 91, 0.05); }
 .o-tbl tr.hot { box-shadow: inset 2px 0 0 var(--o-bad); }
-.o-tbl tr.acct, .o-tbl tr.nw { box-shadow: inset 2px 0 0 var(--o-warn); }
+.o-tbl tr.acct, .o-tbl tr.fresh { box-shadow: inset 2px 0 0 var(--o-warn); }
 .o-tbl tr.gone td { opacity: 0.55; }
 
 .dv { padding: 7px 14px; }
