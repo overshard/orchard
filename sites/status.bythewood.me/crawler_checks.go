@@ -597,12 +597,12 @@ func checkPagesMissingFromSitemap(ctx *checkCtx) []Insight {
 	}
 	listed := make(map[string]bool, len(ctx.sitemapURLs))
 	for _, u := range ctx.sitemapURLs {
-		listed[u] = true
+		listed[normalizeURL(u)] = true
 	}
 
 	var out []Insight
 	for _, p := range ctx.htmlPages {
-		if listed[p.URL] {
+		if listed[normalizeURL(p.URL)] {
 			continue
 		}
 		if strings.Contains(strings.ToLower(p.HTML.RobotsMeta), "noindex") {

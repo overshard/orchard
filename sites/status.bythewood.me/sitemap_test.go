@@ -34,3 +34,13 @@ func TestLoadSitemapFollowsIndex(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+func TestSitemapRootWithoutSlashCountsAsListed(t *testing.T) {
+	ctx := &checkCtx{
+		htmlPages:   []*Page{{URL: "https://example.com/", IsHTML: true, HTML: &ParsedHTML{}}},
+		sitemapURLs: []string{"https://example.com"},
+	}
+	if got := checkPagesMissingFromSitemap(ctx); len(got) != 0 {
+		t.Fatalf("root reported missing: %+v", got)
+	}
+}
