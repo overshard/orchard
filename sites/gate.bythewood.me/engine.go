@@ -335,10 +335,8 @@ func (e *engine) decide(q *req, r *http.Request) verdict {
 }
 
 // unlessSignedIn asks auth only once something would have refused the request.
-// A cookie auth couldn't have made, or one it refused a minute ago, isn't
-// asked about again, so a flood carrying a junk cookie can't lean on auth. An
-// address auth refused gets no second lookup that minute, since a new random
-// cookie on every request would otherwise be one lookup each.
+// A malformed cookie, or a cookie or address auth refused in the last minute,
+// isn't asked about again, so a flood of junk cookies can't lean on auth.
 func (e *engine) unlessSignedIn(r *http.Request, ip netip.Addr, v verdict) verdict {
 	c, err := r.Cookie(web.SessionCookie)
 	if err != nil || !sessionShaped(c.Value) {
