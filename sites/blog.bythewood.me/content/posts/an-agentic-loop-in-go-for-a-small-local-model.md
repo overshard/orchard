@@ -8,7 +8,7 @@ description: I run my own assistant on a 9B at home and the tool calling loop in
 cover_image: agentic-loop-cover.webp
 ---
 
-I run my own assistant at <https://chat.bythewood.me/>. It's the general purpose kind like Claude or ChatGPT except it's a 9B model running on my own 3070, with tools, attachments, history, and a memory. The agentic loop under it is a few hundred lines of Go with no framework and the loop itself was the easy part. Most of the work went into deciding whether the model actually answered when it stopped calling tools.
+I run my own assistant at chat.bythewood.me. It's the general purpose kind like Claude or ChatGPT except it's a 9B model running on my own 3070, with tools, attachments, history, and a memory. The agentic loop under it is a few hundred lines of Go with no framework and the loop itself was the easy part. Most of the work went into deciding whether the model actually answered when it stopped calling tools.
 
 The basic loop is what you'd expect, offer the tool schemas, run any tool calls that come back, append the results, and go around again:
 
@@ -148,4 +148,6 @@ Asked for a playlist, Ornith made 65 calls checking every track against a music 
 
 I built this from watching it fail and only went looking afterwards, and a lot of it is already in the literature done properly with trained models instead of a regex and a couple of extra calls. [Self-RAG](https://arxiv.org/abs/2310.11511) is the closest, it trains a model to decide when to retrieve and to critique its own draft, which covers both my freshness check and the gate. [CRITIC](https://arxiv.org/abs/2305.11738), [Corrective RAG](https://arxiv.org/abs/2401.15884), and [Reflexion](https://arxiv.org/abs/2303.11366) are all variations on checking an answer and feeding text back into the next attempt. [Efficient Guided Generation](https://arxiv.org/abs/2307.09702) is the theory behind the constrained JSON, and [Small Language Models are the Future of Agentic AI](https://arxiv.org/abs/2506.02153) makes the case for small models in agents in general. If you're doing this seriously read those first.
 
-The gate adds about a second to a turn that usually takes twenty and it got the model to stop offering to look things up. The code is in [orchard](https://github.com/overshard/orchard) under `sites/chat.bythewood.me`, `chat.go` for the loop and `research.go` for the gate.
+The gate adds about a second to a turn that usually takes twenty and it got the model to stop offering to look things up. The code is in [orchard](https://github.com/overshard/orchard/tree/1ab82894ee55d4c87d3e95e406b23a8645bdd717/sites/chat.bythewood.me) under `sites/chat.bythewood.me`, `chat.go` for the loop and `research.go` for the gate.
+
+**NOTE:** chat.bythewood.me has since been shut down, so that link goes to the last version of the code that ran on the local model.
