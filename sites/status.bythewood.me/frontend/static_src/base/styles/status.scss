@@ -252,9 +252,9 @@ details.more:not([open]) > summary.o-ph2 { margin-bottom: 0; border-bottom: 0; }
   .issue .cat, .issue summary .o-chip { display: none; }
 }
 
-// On a phone a menu opens across the whole action bar, or right: 0 pushes it off the left edge.
+// On a phone a menu opens across the page header, or right: 0 pushes it off the left edge.
 @media (max-width: 700px) {
-  .o-acts { position: relative; }
+  .o-ph { position: relative; }
   .o-acts .menu { position: static; }
   .o-acts .menu-body, .o-acts .menu-body.wide, .o-acts .menu-body.narrow { left: 0; right: 0; width: auto; }
 }
