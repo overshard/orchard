@@ -233,11 +233,11 @@
 
 /* ------------------------------------------------------------------ page */
 
-.o-main { display: grid; gap: 14px; align-content: start; padding-top: 18px; padding-bottom: 28px; }
+.o-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; padding-top: 18px; padding-bottom: 28px; }
 .o-ph { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 8px; }
 .o-ph > div:first-child { min-width: 0; flex: 1 1 22rem; }
 .o-ph h1 { font-size: clamp(1.45rem, 3vw, 1.85rem); margin-top: 4px; }
-.o-ph p { margin: 6px 0 0; color: var(--o-muted); font-size: 0.86rem; max-width: 70ch; }
+.o-ph p { margin: 6px 0 0; color: var(--o-muted); font-size: 0.86rem; max-width: 70ch; overflow-wrap: anywhere; }
 .o-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .o-acts form { display: contents; }
 
