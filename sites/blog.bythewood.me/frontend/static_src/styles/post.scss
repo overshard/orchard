@@ -87,6 +87,11 @@ article {
     margin: 2rem auto;
     border-collapse: collapse;
 
+    @media (max-width: 700px) {
+      display: block;
+      overflow-x: auto;
+    }
+
     th, td {
       padding: 0.5rem 0.75rem;
       border-bottom: 1px solid rgba(107, 158, 120, 0.08);
