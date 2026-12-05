@@ -422,6 +422,7 @@ a.o-tile:hover { border-color: var(--o-line-strong); }
 .o-check { display: inline-flex; align-items: center; gap: 8px; font-size: 0.84rem; cursor: pointer; }
 .o-check input { accent-color: var(--o-brass); width: 15px; height: 15px; }
 .o-formbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 4px; }
+.o-formbar:has(> .o-field) { align-items: flex-end; }
 
 /* ------------------------------------------------------------------ home */
 
