@@ -14,6 +14,7 @@ const draw = () => {
     let px = w.x + w.w + 18;
     const left = px > cw.clientWidth - 12;
     if (left) px = w.x - 18;
+    cw.classList.toggle("nopins", left && px < 12);
     if (left && px < 12) {
       ov.replaceChildren();
       continue;
@@ -23,7 +24,7 @@ const draw = () => {
     [...win.querySelectorAll("[data-co]")].forEach((el, i) => {
       const r = rel(el);
       const cy = r.y + Math.min(r.h / 2, 14);
-      const sx = left ? r.x - 2 : r.x + r.w + 2;
+      const sx = left ? w.x : w.x + w.w;
       lines += `<line x1="${sx}" y1="${cy}" x2="${left ? px + 10 : px - 10}" y2="${cy}" stroke="rgba(238,240,242,.4)" stroke-width="1"/>`;
       pins += `<span class="anc" style="left:${sx}px;top:${cy}px;--d:${i * 0.6}s"></span><span class="pin" style="left:${px}px;top:${cy}px">${i + 1}</span>`;
     });
