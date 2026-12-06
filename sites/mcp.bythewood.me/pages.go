@@ -267,6 +267,8 @@ func filterURL(f CallFilter, key, val string) string {
 func waysFor() suite.Ways {
 	return suite.Ways{
 		Host:       "mcp.bythewood.me",
+		Lab:        "setup",
+		Title:      "Add it to Claude",
 		APITitle:   "One url",
 		APIText:    "Add it as a connector on claude.ai or in Claude Code and sign in once through auth.",
 		API:        `<span class="a">claude</span> mcp add --transport http \` + "\n" + `  orchard https://mcp.bythewood.me/mcp`,

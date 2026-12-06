@@ -153,9 +153,9 @@ type Page struct {
 	Author   string
 }
 
-// Ways fills the three ways in band and the run your own band on a home page.
+// Ways fills the API and agent band and the run your own band on a home page.
 type Ways struct {
-	Host                  string
+	Host, Lab, Title      string
 	APITitle, APIText     string
 	API                   template.HTML
 	AgentTitle, AgentText string

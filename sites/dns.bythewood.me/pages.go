@@ -950,6 +950,8 @@ func (s *site) suiteState(r *http.Request) suite.State {
 func waysFor() suite.Ways {
 	return suite.Ways{
 		Host:       "dns.bythewood.me",
+		Lab:        "setup",
+		Title:      "Point a phone or browser at it",
 		APITitle:   "A token per device",
 		APIText:    "Each device gets its own DoT name and DoH URL, so every lookup in the log says which device asked.",
 		API:        `<span class="c"># Android, Private DNS</span>` + "\n" + `<span class="w">k3x9…</span>.dns.example.com` + "\n" + `<span class="c"># a browser</span>` + "\n" + `https://dns.example.com/q/<span class="w">k3x9…</span>`,

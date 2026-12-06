@@ -85,9 +85,8 @@
 
 {{define "suite-ways"}}
 <section class="o-hsec">
-  <div class="o-hh"><span class="o-lab">three ways in</span><h2 class="o-big">The same data, however you like to ask</h2></div>
+  <div class="o-hh"><span class="o-lab">{{.Lab}}</span><h2 class="o-big">{{.Title}}</h2></div>
   <div class="o-ways">
-    <div class="o-way"><span class="o-lab">browser</span><h3>Sign in once</h3><p>One account across every tool, with a six digit code sent to your phone.</p><pre class="o-code"><span class="w">{{.Host}}</span> &rarr; <span class="g">signed in everywhere</span></pre></div>
     <div class="o-way"><span class="o-lab">API</span><h3>{{.APITitle}}</h3><p>{{.APIText}}</p><pre class="o-code">{{.API}}</pre></div>
     <div class="o-way"><span class="o-lab">agent</span><h3>{{.AgentTitle}}</h3><p>{{.AgentText}}</p><pre class="o-code">{{.Agent}}</pre></div>
   </div>
@@ -109,7 +108,7 @@
 {{define "suite-footer"}}
 <footer class="o-footer">
   <div class="o-fcols">
-    <div><span class="o-lab">{{.Tool}}</span><p>{{.About}}</p></div>
+    <div><span class="o-lab raw">{{.Tool}}</span><p>{{.About}}</p></div>
     <div><span class="o-lab">elsewhere</span><ul><li><a href="https://isaacbythewood.com/">Portfolio</a></li><li><a href="https://blog.bythewood.me/">Blog</a></li><li><a href="https://github.com/overshard">GitHub</a></li></ul></div>
     <div><span class="o-lab">pages</span><ul>{{range .Pages}}<li><a href="{{.Href}}">{{.Name}}</a></li>{{end}}<li><a href="{{.Source}}" target="_blank" rel="noopener">Source</a></li></ul></div>
     <div><span class="o-lab">operator</span><ul><li><a href="/login">Sign in</a></li><li><a href="https://auth.bythewood.me/">All tools</a></li></ul></div>

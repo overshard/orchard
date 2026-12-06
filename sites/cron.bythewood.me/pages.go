@@ -208,6 +208,8 @@ func (s *site) root(w http.ResponseWriter, r *http.Request) {
 			Right: []suite.Seg{{Text: "sign in at auth.bythewood.me"}}},
 		"Ways": suite.Ways{
 			Host:     "cron.bythewood.me",
+			Lab:      "from code",
+			Title:    "Add events without opening it",
 			APITitle: "A small JSON API", APIText: "Add, change and undo events or jobs with a key from the Keys page, one key per caller and scoped to what it needs.",
 			API: `<span class="a">curl</span> -H <span class="g">"Authorization: Bearer cron-…"</span> \
   cron.bythewood.me/api/events -d <span class="w">'{"title":…, "start_date":…}'</span>`,

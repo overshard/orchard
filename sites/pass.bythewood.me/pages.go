@@ -515,6 +515,8 @@ func (s *site) suiteState(r *http.Request) suite.State {
 func waysFor() suite.Ways {
 	return suite.Ways{
 		Host:       "pass.bythewood.me",
+		Lab:        "setup",
+		Title:      "Sign in from the Bitwarden apps",
 		APITitle:   "The Bitwarden apps",
 		APIText:    "The browser extension, the desktop app and the phone app take a self-hosted server URL when you sign in, and talk to Vaultwarden from then on.",
 		API:        `<span class="c"># Bitwarden, Log in, Accessing</span>` + "\n" + `self-hosted &rarr; <span class="w">https://pass.example.com</span>`,

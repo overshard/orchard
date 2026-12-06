@@ -622,6 +622,8 @@ func (s *site) suiteState(r *http.Request) suite.State {
 func waysFor() suite.Ways {
 	return suite.Ways{
 		Host:       "gate.bythewood.me",
+		Lab:        "setup",
+		Title:      "Put it in front of a site",
 		APITitle:   "One line in Caddy",
 		APIText:    "Every site block imports one snippet that asks gate first, and nothing else about blocking lives in the Caddyfile.",
 		API:        `<span class="a">forward_auth</span> orchard-gate:8000 {` + "\n" + `  uri /check` + "\n" + `  header_up X-Gate-Ip {client_ip}` + "\n}",
