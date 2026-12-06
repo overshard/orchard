@@ -336,9 +336,9 @@ func (s *site) root(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "landing.html", map[string]any{
 		"Title": "llm", "Claude": s.claude != nil, "RetainDays": int(s.retain.Hours() / 24),
 		"Suite": suite.Page{Tool: "llm", Tabs: []suite.Tab{{Name: "home", Href: "/", On: true}, {Name: "source", Href: sourceURL}},
-			Meta: "openai compatible · self-hosted", Right: []suite.Seg{{Text: "sign in at auth.bythewood.me"}}},
+			Meta: "between my services and the models"},
 		"Ways": suite.Ways{Host: "llm.bythewood.me", Lab: "from code", Title: "Point any service at it",
-			APITitle: "The OpenAI shape", APIText: "Anything that already speaks chat completions needs a base url and a key, not a rewrite.",
+			APITitle: "The OpenAI shape", APIText: "Anything that already speaks chat completions only needs a base url and a key.",
 			API:        template.HTML(api),
 			AgentTitle: "Agents call it too", AgentText: "Every service with a key is an agent here, and each call it makes is kept with the key that made it.",
 			Agent: `<span class="c">caller</span> <span class="w">cron</span>  <span class="c">tokens</span> <span class="w">1.9k → 212</span>

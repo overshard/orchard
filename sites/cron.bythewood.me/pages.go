@@ -204,8 +204,7 @@ func (s *site) root(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, 200, "landing.html", map[string]any{
 		"Suite": suite.Page{Tool: "cron", Tabs: []suite.Tab{{Name: "home", Href: "/", On: true},
-			{Name: "source", Href: sourceURL}}, Meta: "self-hosted · BSD 2-Clause",
-			Right: []suite.Seg{{Text: "sign in at auth.bythewood.me"}}},
+			{Name: "source", Href: sourceURL}}},
 		"Ways": suite.Ways{
 			Host:     "cron.bythewood.me",
 			Lab:      "from code",

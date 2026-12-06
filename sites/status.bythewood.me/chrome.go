@@ -17,8 +17,6 @@ func (s *site) chrome(r *http.Request) suite.Page {
 	p := suite.Page{Tool: "status", SignedIn: signedIn, Source: sourceURL, Author: authorName, Year: time.Now().Year()}
 	if !signedIn {
 		p.Tabs = []suite.Tab{{Name: "home", Href: "/", On: r.URL.Path == "/"}, {Name: "source", Href: sourceURL}}
-		p.Meta = "self-hosted · BSD 2-Clause"
-		p.Right = []suite.Seg{{Text: "sign in at auth.bythewood.me"}}
 		return p
 	}
 	p.Tabs = []suite.Tab{{Name: "properties", Href: "/properties", On: r.URL.Path == "/properties" || r.URL.Path == "/"}}

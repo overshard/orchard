@@ -270,7 +270,7 @@ func waysFor() suite.Ways {
 		Lab:        "setup",
 		Title:      "Add it to Claude",
 		APITitle:   "One url",
-		APIText:    "Add it as a connector on claude.ai or in Claude Code and sign in once through auth.",
+		APIText:    "Add it as a connector on claude.ai or in Claude Code and sign in once with the phone code.",
 		API:        `<span class="a">claude</span> mcp add --transport http \` + "\n" + `  orchard https://mcp.bythewood.me/mcp`,
 		AgentTitle: "Ask in plain words",
 		AgentText:  "Claude picks the tool, reads the report and answers from it, starting with a brief of what's wrong.",

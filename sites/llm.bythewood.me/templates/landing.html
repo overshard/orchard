@@ -15,9 +15,9 @@
 <div class="o-cw">
   <section class="o-wrap o-hero">
     <div>
-      <span class="o-lab">LLM &middot; OpenAI compatible &middot; self-hosted</span>
+      <span class="o-lab">model gateway</span>
       <h1>One gateway for every model call, <em>written down</em>.</h1>
-      <p class="o-lede">Each service talks the OpenAI shape to one endpoint with its own key. {{if .Claude}}It answers from Claude, prices every call against a monthly budget{{else}}It answers from one card, loads the weights when asked and unloads them when nobody is{{end}}, and keeps every prompt and completion unless the caller says not to.</p>
+      <p class="o-lede">Every service that calls a model goes through here with its own key, and each call is {{if .Claude}}priced against a monthly budget and {{end}}kept with its prompt and answer unless the caller says not to.</p>
       <div class="o-ctas">
         <a class="o-btn o-btn-p" href="/login">Access dashboard &rarr;</a>
         <a class="o-btn" href="{{.Source}}" target="_blank" rel="noopener">Source</a>
@@ -68,7 +68,7 @@
       <span class="o-lab">budget</span>
       <h3>A monthly budget with warnings</h3>
       <p>A push goes out at half the budget, at eighty percent and over it, and once if the pace says the month will run past it.</p>
-      <ul><li>Estimated from usage, not the bill</li><li>Incognito calls still count</li></ul>
+      <ul><li>Estimated from token usage</li><li>Incognito calls still count</li></ul>
     </div>
     <div class="o-crop">
       <span class="o-staged">STAGED</span>
