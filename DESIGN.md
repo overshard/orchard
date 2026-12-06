@@ -109,7 +109,17 @@ blog and the portfolio are separate identities and nothing here applies to them.
   the margin and a legend under it, then feature rows each with a staged crop,
   run your own, the four column footer and the status line. Staged data uses
   example.com names and nothing real. No stat strip, since the counts aren't
-  for advertising.
+  for advertising. The label over the hero is one noun for what the tool is,
+  and a band of setup cards for the API and an agent sits under the hero with
+  its own heading per tool.
+- **No two home page heroes share a sentence frame,** since the same shape
+  across the suite reads as a template the moment someone opens a second tool.
+- **Nothing animates forever unless something is in flight.** The pin rings
+  ping twice on load and stop.
+- **Copy talks about the reader's job and not the stack.** No "self-hosted",
+  no API name and no daemon in a hero, a label or the status line. Those
+  belong in the setup cards and run your own, where somebody setting it up
+  needs them.
 - **Copy says what is true now.** A home page describes what works today, and
   nothing promises a connector or an API that isn't built.
 
