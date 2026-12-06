@@ -158,7 +158,7 @@ func TestPages(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/", false, 200, "Every password"},
+		{"/", false, 200, "Encrypted on the phone"},
 		{"/", true, 200, "Two devices"},
 		{"/logins", true, 200, "Example Hosting, NL"},
 		{"/logins?show=failed&range=7d", true, 200, "wrong two step code"},
