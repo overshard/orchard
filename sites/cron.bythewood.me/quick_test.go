@@ -38,7 +38,7 @@ func TestParseQuick(t *testing.T) {
 		{in: "partner works dec 5 night 11p to 7a", want: "Partner works|partner|2026-12-05||23:00|07:00|"},
 		{in: "partner's shift tomorrow 11p-7a", want: "Partner's shift|partner|2026-12-02||23:00|07:00|"},
 		{in: "Partner’s shift sat 11p-7a", want: "Partner’s shift|partner|2026-12-05||23:00|07:00|"},
-		{in: "partner off mar 2-4", want: "Partner off|off|2026-12-24|2026-12-26|||"},
+		{in: "partner off mar 2-4", want: "Partner off|off|2027-03-02|2027-03-04|||"},
 
 		// Alerts
 		{in: "dentist thu 2:30p alert 1h", want: "Dentist|event|2026-12-03||14:30||", alerts: []QuickAlert{{MinutesBefore: 60, Timed: true}}},
