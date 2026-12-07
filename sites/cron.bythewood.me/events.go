@@ -16,7 +16,7 @@ import (
 var Categories = []string{"holiday", "birthday", "event", "todo", "off", "partner"}
 
 // Event is something on a day, once or repeating. Dates and times are the
-// wall clock they were said in, so a 11p to 7a shift stays 11p to 7a across a
+// wall clock they were said in, so an 11p to 7a shift stays 11p to 7a across a
 // clock change.
 type Event struct {
 	ID       int64  `json:"id"`

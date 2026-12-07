@@ -291,7 +291,7 @@ func TestQuickAdd(t *testing.T) {
 	if !p.OK || p.Title != "Dentist" || len(p.Next) == 0 || len(p.Segs) < 2 || strings.Contains(w.Body.String(), "FREQ") {
 		t.Errorf("preview %+v", p)
 	}
-	if body := calPost(t, s.calParse, "/events/parse", url.Values{"q": {"trash every tue 7p"}}).Body.String(); strings.Contains(body, "RRULE") || strings.Contains(body, "FREQ=") {
+	if body := calPost(t, s.calParse, "/events/parse", url.Values{"q": {"trash every tue 11p"}}).Body.String(); strings.Contains(body, "RRULE") || strings.Contains(body, "FREQ=") {
 		t.Error("the preview shows the rule")
 	}
 	if err := json.Unmarshal(calPost(t, s.calParse, "/", url.Values{"q": {"just words"}}).Body.Bytes(), &p); err != nil || p.OK {
@@ -314,7 +314,7 @@ func TestQuickAdd(t *testing.T) {
 		t.Fatalf("add %d %q", w.Code, w.Header().Get("Location"))
 	}
 	occ, _ := s.store.Search("Partner", DateOf(time.Now().In(ny)), DateOf(time.Now().In(ny)).AddDays(60), "partner")
-	if len(occ) == 0 || occ[0].StartTime != "19:00" {
+	if len(occ) == 0 || occ[0].StartTime != "23:00" {
 		t.Errorf("partner %+v", occ)
 	}
 }

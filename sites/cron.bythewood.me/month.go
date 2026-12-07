@@ -111,7 +111,7 @@ const (
 	calRows     = 4
 )
 
-// calClock is a stored HH:MM the way the grid prints it, 7p or 2:30p.
+// calClock is a stored HH:MM the way the grid prints it, 11p or 2:30p.
 func calClock(hhmm string) string {
 	return strings.Replace(shortHHMM(hhmm), ":00", "", 1)
 }

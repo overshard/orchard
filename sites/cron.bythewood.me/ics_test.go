@@ -103,11 +103,11 @@ func TestICSImport(t *testing.T) {
 	for _, w := range []want{
 		{"span-1", "Beach vacation", "2027-01-08", "2027-01-10", "", "", "", "off", true},
 		{"one-1", "Pick up the big order, finally", "2027-01-20", "", "", "", "", "event", true},
-		{"weekly-1", "Climbing", "2027-01-05", "", "18:00", "19:00", "FREQ=WEEKLY;BYDAY=TU;UNTIL=20270302", "event", false},
+		{"weekly-1", "Climbing", "2027-01-05", "", "18:00", "23:00", "FREQ=WEEKLY;BYDAY=TU;UNTIL=20270302", "event", false},
 		{"tz-1", "Call", "2027-02-03", "", "10:00", "11:30", "", "event", false},
 		{"z-1", "Standup", "2027-02-04", "", "10:00", "11:00", "", "event", false},
 		{"mid-1", "Conference", "2027-02-10", "2027-02-11", "", "", "", "event", true},
-		{"shift-1", "Jo night shift", "2027-02-13", "", "19:00", "07:00", "", "partner", false},
+		{"shift-1", "Jo night shift", "2027-02-13", "", "23:00", "07:00", "", "partner", false},
 		{"bday-1", "Kim bday", "2010-03-01", "", "", "", "FREQ=YEARLY", "birthday", true},
 	} {
 		ev := get(w.uid)

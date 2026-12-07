@@ -182,7 +182,7 @@ func apiEvClock(v string) (string, error) {
 	if c, _, ok := qReadClock(v); ok {
 		return fmt.Sprintf("%02d:%02d", c.h, c.m), nil
 	}
-	return "", fmt.Errorf("%q isn't a time like 19:00 or 7pm", v)
+	return "", fmt.Errorf("%q isn't a time like 23:00 or 11pm", v)
 }
 
 // apiEvBuild reads in over base and checks the result. Text is parsed first

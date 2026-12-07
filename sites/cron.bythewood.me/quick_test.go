@@ -47,7 +47,7 @@ func TestParseQuick(t *testing.T) {
 		{in: "dentist dec 10 2:30p remind me the day before", want: "Dentist|event|2026-12-10||14:30||", alerts: []QuickAlert{{DaysBefore: 1, At: "06:00"}}},
 		{in: "mom bday may 3 remind week before and day of", want: "Mom bday|birthday|2027-05-03||||FREQ=YEARLY", alerts: []QuickAlert{{DaysBefore: 7, At: "06:00"}, {DaysBefore: 0, At: "06:00"}}},
 		{in: "robin bday dec 9 and remind me the morning of", want: "Robin bday|birthday|2026-12-09||||FREQ=YEARLY", alerts: []QuickAlert{{DaysBefore: 0, At: "06:00"}}},
-		{in: "trash every tue and remind me at 7pm", want: "Trash|event|2026-12-01||||FREQ=WEEKLY;BYDAY=TU", alerts: []QuickAlert{{DaysBefore: 0, At: "19:00"}}},
+		{in: "trash every tue and remind me at 11pm", want: "Trash|event|2026-12-01||||FREQ=WEEKLY;BYDAY=TU", alerts: []QuickAlert{{DaysBefore: 0, At: "23:00"}}},
 		{in: "off dec 24 remind day before at 6pm", want: "Time off|off|2026-12-24||||", alerts: []QuickAlert{{DaysBefore: 1, At: "18:00"}}},
 		{in: "renew license jan 15 remind me 2 weeks before", want: "Renew license|event|2027-01-15||||", alerts: []QuickAlert{{DaysBefore: 14, At: "06:00"}}},
 
@@ -94,12 +94,12 @@ func TestParseQuick(t *testing.T) {
 		{in: "thanksgiving 4th thursday of november", want: "Thanksgiving|event|2027-11-25||||FREQ=YEARLY;BYMONTH=11;BYDAY=4TH"},
 		{in: "mother's day second sunday in may", want: "Mother's day|event|2027-05-09||||FREQ=YEARLY;BYMONTH=5;BYDAY=2SU"},
 		{in: "memorial day last monday of may", want: "Memorial day|event|2027-05-31||||FREQ=YEARLY;BYMONTH=5;BYDAY=-1MO"},
-		{in: "dec 24 christmas eve party 7pm", want: "Christmas eve party|event|2026-12-24||19:00||"},
+		{in: "dec 24 christmas eve party 11pm", want: "Christmas eve party|event|2026-12-24||23:00||"},
 		{in: "anniversary june 14 every year", want: "Anniversary|event|2027-06-14||||FREQ=YEARLY"},
 
 		// Monthly
-		{in: "book club last thu of every month 7pm", want: "Book club|event|2026-12-31||19:00||FREQ=MONTHLY;BYDAY=-1TH"},
-		{in: "book club 1st wed of the month 7pm", want: "Book club|event|2026-12-02||19:00||FREQ=MONTHLY;BYDAY=1WE"},
+		{in: "book club last thu of every month 11pm", want: "Book club|event|2026-12-31||23:00||FREQ=MONTHLY;BYDAY=-1TH"},
+		{in: "book club 1st wed of the month 11pm", want: "Book club|event|2026-12-02||23:00||FREQ=MONTHLY;BYDAY=1WE"},
 		{in: "pay water bill on the 1st of every month", want: "Pay water bill|event|2026-12-01||||FREQ=MONTHLY;BYMONTHDAY=1"},
 		{in: "pay water bill on the 1st every month", want: "Pay water bill|event|2026-12-01||||FREQ=MONTHLY;BYMONTHDAY=1"},
 		{in: "pay water bill monthly on the 1st", want: "Pay water bill|event|2026-12-01||||FREQ=MONTHLY;BYMONTHDAY=1"},

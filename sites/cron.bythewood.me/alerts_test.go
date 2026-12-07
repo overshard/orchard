@@ -64,14 +64,14 @@ func TestBirthdayAlertsFireOncePerOccurrence(t *testing.T) {
 
 	// Editing the event after a fire doesn't fire that occurrence again.
 	*clock = at("2026-12-02 10:00")
-	ev.Notes = "call her"
+	ev.Notes = "call them"
 	if _, err := s.store.UpdateEvent(ev, ev.Version, nil, byClaude); err != nil {
 		t.Fatal(err)
 	}
 	fireAll(s)
 	*clock = at("2026-12-09 06:00")
 	fireAll(s)
-	if push.count() != 2 || push.sent[1].Body != "Today, all day\n\ncall her" {
+	if push.count() != 2 || push.sent[1].Body != "Today, all day\n\ncall them" {
 		t.Errorf("sent %+v", push.sent)
 	}
 }

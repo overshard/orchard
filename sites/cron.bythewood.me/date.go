@@ -99,7 +99,7 @@ func wallTime(d Date, h, m int, loc *time.Location) time.Time {
 	return t
 }
 
-var errHHMM = errors.New("a time of day is HH:MM on a 24 hour clock, like 07:30 or 19:00")
+var errHHMM = errors.New("a time of day is HH:MM on a 24 hour clock, like 07:30 or 23:00")
 
 // parseHHMM reads a stored wall clock time.
 func parseHHMM(s string) (h, m int, err error) {

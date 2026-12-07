@@ -1088,7 +1088,7 @@ func (q *quickParser) offRange(off []int) bool {
 }
 
 // partnerOff is "partner off mar 2-4", their name and an off word together by a
-// date range, which is her time off and not a shift.
+// date range, which is their time off and not a shift.
 func (q *quickParser) partnerOff(names, offs [][]int) bool {
 	for _, n := range names {
 		for _, o := range offs {
