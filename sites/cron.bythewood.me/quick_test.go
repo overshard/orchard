@@ -27,9 +27,9 @@ func TestParseQuick(t *testing.T) {
 		problem  string
 	}{
 		// The partner's shifts
-		{in: "partner works every other mon wed fri 11p to 7a", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
-		{in: "partner works every other mon, wed, fri 11p to 7a", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
-		{in: "partner works mon/wed/fri 11p-7a every other week", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
+		{in: "partner works every other mon wed fri 11p to 7a", want: "Partner works|partner|2026-12-02||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
+		{in: "partner works every other mon, wed, fri 11p to 7a", want: "Partner works|partner|2026-12-02||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
+		{in: "partner works mon/wed/fri 11p-7a every other week", want: "Partner works|partner|2026-12-02||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
 		{in: "partner works every other mon wed fri 11p-7a starting dec 1", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
 		{in: "partner works tonight 11p-7a", want: "Partner works|partner|2026-12-01||23:00|07:00|"},
 		{in: "partner 11p to 7a sat", want: "Partner|partner|2026-12-05||23:00|07:00|"},
@@ -248,7 +248,7 @@ func TestParseQuickSay(t *testing.T) {
 	now, loc := quickNow(t)
 	cases := []struct{ in, say string }{
 		{"dentist thu 2:30p alert 1h", "Dentist on Thu Dec 3 at 2:30pm, alert 1 hour before."},
-		{"partner works every other mon wed fri 11p to 7a", "Partner works on Partner's calendar from 11pm to 7am the next day, every other week on Mon, Wed and Fri from Tue Dec 1."},
+		{"partner works every other mon wed fri 11p to 7a", "Partner works on Partner's calendar from 11pm to 7am the next day, every other week on Mon, Wed and Fri from Wed Dec 2."},
 		{"off dec 24 to jan 1", "Time off from Thu Dec 24 to Fri Jan 1, 2027, all day."},
 		{"thanksgiving 4th thursday of november", "Thanksgiving, every year on the fourth Thursday of November from Thu Nov 25, 2027."},
 		{"todo buy milk", "Buy milk as a todo, with no date yet."},
