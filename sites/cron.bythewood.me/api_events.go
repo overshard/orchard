@@ -497,7 +497,7 @@ func (s *site) apiEvSay(ev Event, alerts []Alert, next []Occurrence, now time.Ti
 	case "holiday":
 		say += " as a holiday"
 	case "partner":
-		say += " on Partner's calendar"
+		say += " on " + partnerName + "'s calendar"
 	}
 	if ev.Undated() {
 		return say + " with no date, on the undated list, no alerts."

@@ -26,11 +26,11 @@ func TestParseQuick(t *testing.T) {
 		ex       []string
 		problem  string
 	}{
-		// Partner's shifts
+		// The partner's shifts
 		{in: "partner works every other mon wed fri 11p to 7a", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
 		{in: "partner works every other mon, wed, fri 11p to 7a", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
 		{in: "partner works mon/wed/fri 11p-7a every other week", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
-		{in: "partner works every other mon wed fri 11p-7a starting dec 1", want: "Part works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
+		{in: "partner works every other mon wed fri 11p-7a starting dec 1", want: "Partner works|partner|2026-12-01||23:00|07:00|FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE,FR"},
 		{in: "partner works tonight 11p-7a", want: "Partner works|partner|2026-12-01||23:00|07:00|"},
 		{in: "partner 11p to 7a sat", want: "Partner|partner|2026-12-05||23:00|07:00|"},
 		{in: "partner nights fri sat sun 11p to 7a", want: "Partner nights|partner|2026-12-04||23:00|07:00|FREQ=WEEKLY;BYDAY=FR,SA,SU"},
@@ -259,5 +259,15 @@ func TestParseQuickSay(t *testing.T) {
 		if got := ParseQuick(c.in, now, loc).Say; got != c.say {
 			t.Errorf("%q\n got %s\nwant %s", c.in, got, c.say)
 		}
+	}
+}
+
+func TestPartnerFrom(t *testing.T) {
+	name, re := partnerFrom(" Jo , jojo ")
+	if name != "Jo" || !re.MatchString("jojo works") || !re.MatchString("partner off") || re.MatchString("joe") {
+		t.Errorf("got %q %v", name, re)
+	}
+	if name, _ := partnerFrom(""); name != "Partner" {
+		t.Errorf("empty gave %q", name)
 	}
 }

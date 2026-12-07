@@ -563,7 +563,7 @@ func (s *site) calendarHome(w http.ResponseWriter, r *http.Request) {
 }
 
 var calExamples = []string{"dentist thu 2:30p", "off dec 24 to jan 1", "todo call the bank friday",
-	"mom's birthday march 3", "trash every tue 7p", "partner works every other mon wed fri 11p to 7a"}
+	"mom's birthday march 3", "trash every tue 7p", "partner works every other mon wed 6a to 2p"}
 
 // calOffDays is how many days of this year were time off up to today and how
 // many more are booked, each day counted once however many entries cover it.

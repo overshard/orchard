@@ -92,7 +92,6 @@ var (
 	qDayWordRe   = regexp.MustCompile(qDayW)
 	qPartRe      = regexp.MustCompile(`\b(?:(this|in the|at|during the) )?(morning|afternoon|evening|night)\b`)
 	qMonthRe     = regexp.MustCompile(`\b(?:(in|by|until|till|through|thru|ending|starting|from|after|next|this|due) )?(` + qMonFW + `)\.?(?: (\d{4}))?\b`)
-	partnerRe      = regexp.MustCompile(`\bpartner\b`)
 	qBdayRe      = regexp.MustCompile(`\b(?:b-?day|birthday)s?\b`)
 	qOffRe       = regexp.MustCompile(`\b(?:time off|days? off|vacation|pto|off)\b`)
 	qShiftRe     = regexp.MustCompile(`^' *s? +(?:night |day )?(?:shifts?|works?)\b`)
@@ -1088,7 +1087,7 @@ func (q *quickParser) offRange(off []int) bool {
 	return false
 }
 
-// partnerOff is "partner off mar 2-4", her name and an off word together by a
+// partnerOff is "partner off mar 2-4", their name and an off word together by a
 // date range, which is her time off and not a shift.
 func (q *quickParser) partnerOff(names, offs [][]int) bool {
 	for _, n := range names {
@@ -1101,8 +1100,8 @@ func (q *quickParser) partnerOff(names, offs [][]int) bool {
 	return false
 }
 
-// partnerLeads is her name opening the phrase as the one working, so "partner's
-// dad over sunday" is an ordinary event but "partner's shift" is hers.
+// partnerLeads is their name opening the phrase as the one working, so "partner's
+// dad over sunday" is an ordinary event but "partner's shift" is theirs.
 func (q *quickParser) partnerLeads(marks [][]int) bool {
 	for _, m := range marks {
 		rest := string(q.mask[m[1]:])
@@ -1405,7 +1404,7 @@ func (q *quickParser) say(p Parsed, start, end time.Time, st, et clock, hasT, ha
 	case "birthday":
 		what += " as a birthday"
 	case "partner":
-		what += " on Partner's calendar"
+		what += " on " + partnerName + "'s calendar"
 	}
 	if start.IsZero() {
 		return what + ", with no date yet."

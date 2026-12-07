@@ -27,7 +27,7 @@ var calCatNames = map[string]calCat{
 	"event":    {"event", "Events", "evt"},
 	"todo":     {"todo", "Todos", "todo"},
 	"off":      {"off", "Time off", "off"},
-	"partner":  {"partner", "Partner", "part"},
+	"partner":  {"partner", partnerName, partnerMark()},
 	"jobs":     {"jobs", "Jobs", "job"},
 }
 
