@@ -129,6 +129,10 @@ up-one: require-site require-env
 # Builds take one at a time, since two at once can run the box out of memory and
 # take every site down with it. A second one waits up to 15 minutes for the lock.
 BUILD_LOCK = /tmp/orchard-build.lock
+# Run under the build lock. Untagged images are the ones a deploy just replaced,
+# and the cache is capped rather than cleared so the next deploy stays warm.
+PRUNE = $(DOCKER) image prune --force >/dev/null && $(DOCKER) builder prune --force --max-used-space 3GB >/dev/null
+
 LOCK = exec 9>$(BUILD_LOCK); flock -w 900 9 || { echo "another build held $(BUILD_LOCK) for 15 minutes" >&2; exit 1; }
 
 # --force-recreate because compose will otherwise leave the old container in
@@ -187,7 +191,8 @@ deploy: require-site require-env
 			rollback "$$c came up $$st"; \
 		fi; \
 	done; \
-	echo "$(SITE) rebuilt and replaced as" $${containers:-$(CONTAINER)}", healthy"
+	echo "$(SITE) rebuilt and replaced as" $${containers:-$(CONTAINER)}", healthy"; \
+	$(PRUNE)
 
 # The edge equivalent of deploy. The Caddyfile and ntfy's server.yml are baked
 # into images and `make up` does not pass --build, so editing one and running
@@ -200,7 +205,8 @@ deploy: require-site require-env
 edge: require-tunnel
 	@$(LOCK); \
 	$(EDGE_COMPOSE) up --build --detach && \
-	$(DOCKER) restart orchard-cloudflared
+	$(DOCKER) restart orchard-cloudflared && \
+	$(PRUNE)
 	@echo ""
 	@echo "edge rebuilt: caddy, ntfy, cloudflared"
 

@@ -102,7 +102,9 @@ existing images, which makes it both safe on a healthy system and the repair
 command on a broken one, and `deploy` is the only thing that rebuilds. `deploy`
 and `edge` take a lock in `/tmp/orchard-build.lock` so only one build runs at a
 time, and a deploy where any container comes up unhealthy puts the site back on the images it
-had, which it keeps tagged `:prev`. Each site
+had, which it keeps tagged `:prev`. After a good deploy both prune untagged
+images and cap the build cache at 3GB, but an old base image pinned by digest
+isn't untagged, so remove it by hand after bumping a pin. Each site
 has `run`, `build` and `clean` in its own `Makefile`, but no `serve` target,
 since `go run .` without Vite leaves no manifest and that is fatal.
 
