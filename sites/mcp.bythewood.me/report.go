@@ -234,6 +234,9 @@ func dashBrief(ctx context.Context, rd reader, section string) (string, error) {
 			fmt.Fprintf(&b, "- %s %s\n", a.Label, a.When)
 		}
 	}
+	if err := dashPanels(&b, body, want); err != nil {
+		return "", err
+	}
 	return b.String(), nil
 }
 

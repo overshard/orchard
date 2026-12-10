@@ -70,3 +70,26 @@ func TestDashBriefReadsTheState(t *testing.T) {
 		t.Errorf("section advisories:\n%s", only)
 	}
 }
+
+func TestDashBriefCoversThePanels(t *testing.T) {
+	rd := reader{session: "s", client: &http.Client{Transport: fixed{"orchard-dash:8000/api/state": `{
+		"market": {"cards": [{"label": "S&P 500", "price": "7,226.25", "change": "-43.50", "percent": "-0.60%"}], "phase": "Pre-market"},
+		"rates": {"rows": [{"label": "10Y", "yield": "4.94%", "change": "-7bp"}], "shape": "NORMAL", "curve": "+69bp"},
+		"hn": [{"title": "A story", "host": "a.com", "points": 10, "count": 3, "age": "2h", "comments": "https://hn/1"}],
+		"weather": {"place": "Home", "temperature": "46", "condition": "Overcast"},
+		"streaming": [{"name": "FROM", "kind": "TV", "year": 2022, "provider": "NETFLIX", "imdb": "7.7", "tomato": "96%"}]
+	}`}}}
+	out, err := dashBrief(context.Background(), rd, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"- S&P 500 7,226.25, -0.60% (-43.50)", "10Y 4.94% (-7bp)", "1. A story (a.com), 10 points", "now 46°F", "streaming: FROM (tv 2022) on netflix"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in\n%s", want, out)
+		}
+	}
+	only, _ := dashBrief(context.Background(), rd, "weather")
+	if strings.Contains(only, "S&P") || !strings.Contains(only, "Overcast") && !strings.Contains(only, "overcast") {
+		t.Errorf("section weather:\n%s", only)
+	}
+}

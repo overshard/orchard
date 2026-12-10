@@ -415,10 +415,10 @@ var tools = []tool{
 		},
 	},
 	{
-		Name: "dash_brief", Title: "dash's briefs and advisories",
-		Description: "dash.bythewood.me as text: the news, markets and Hacker News briefs, the market signal, security advisories and provider incidents, any system that isn't up, and the economic calendar ahead.",
+		Name: "dash_brief", Title: "Everything on dash",
+		Description: "Everything on dash.bythewood.me as text: the news, markets and Hacker News briefs, index and futures prices, treasuries, sectors, earnings and the market signal, the Hacker News and Lobsters front pages, the weather, air and outdoors outlook, what's streaming, on Steam and on air, security advisories and provider incidents, every system, and the economic calendar ahead. Use it for a general overview of how things are.",
 		Schema: obj(map[string]any{
-			"section": enum("One part, or every part if left out.", "all", "news", "markets", "feeds", "advisories", "systems"),
+			"section": enum("One part, or every part if left out.", "all", "news", "markets", "feeds", "weather", "media", "advisories", "systems"),
 		}),
 		run: func(ctx context.Context, rd reader, raw json.RawMessage) (string, error) {
 			body, err := dashBrief(ctx, rd, sarg(argsOf(raw), "section"))
