@@ -1,7 +1,7 @@
 # One image for the site and the DoT front, which runs it with -dot. Templates
 # are compiled in, so it needs nothing beside it but the CA bundle for fetching
 # the lists and talking to Let's Encrypt and Cloudflare.
-FROM golang:1.27-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
+FROM golang:1.27-trixie@sha256:ca6998586c00a2d9337f4ba25f3548ca39a5973b3f15e3d8353ed46fbb330fa2 AS build
 WORKDIR /src
 COPY go.mod go.su[m] ./
 RUN --mount=type=cache,target=/go/pkg/mod \

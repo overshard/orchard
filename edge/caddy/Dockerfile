@@ -3,7 +3,7 @@
 # own filesystem and mounts it empty instead of failing.
 #
 # Stock Caddy built from source, static, so it runs on Debian as is.
-FROM golang:1.27-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS build
+FROM golang:1.27-trixie@sha256:ca6998586c00a2d9337f4ba25f3548ca39a5973b3f15e3d8353ed46fbb330fa2 AS build
 
 ARG CADDY_VERSION=v2.11.9
 RUN --mount=type=cache,target=/go/pkg/mod \
