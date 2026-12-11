@@ -58,6 +58,10 @@ var crawlers = []crawler{
 		asns: []int{32934}},
 }
 
+// Claude Code's WebFetch says Claude-User but runs from the user's own machine,
+// so it's never in Anthropic's published ranges and isn't a fake.
+var localAgents = regexp.MustCompile(`(?i)claude-code/`)
+
 // previews fetch a link someone pasted. Nobody publishes where they come from,
 // so the user agent is all there is, and they're kept apart from fakes.
 var previews = regexp.MustCompile(`(?i)slackbot|slack-imgproxy|discordbot|twitterbot|linkedinbot|telegrambot|whatsapp|mastodon|iframely|embedly|redditbot|skypeuripreview|applenewsbot`)
@@ -106,6 +110,9 @@ func NewCrawlers() *Crawlers {
 // when the user agent claims a crawler and the address doesn't belong to it,
 // preview for a link preview, and none for everything else.
 func (c *Crawlers) Classify(ctx context.Context, ip netip.Addr, ua string, asn int) string {
+	if localAgents.MatchString(ua) {
+		return "none"
+	}
 	for i := range crawlers {
 		cr := &crawlers[i]
 		if !cr.ua.MatchString(ua) {

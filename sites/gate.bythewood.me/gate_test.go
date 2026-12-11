@@ -523,6 +523,8 @@ func TestCrawlers(t *testing.T) {
 		{"203.0.113.4", "facebookexternalhit/1.1", 64500, "fake"},
 		{"203.0.113.4", "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)", 64500, "preview"},
 		{"203.0.113.4", "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0", 64500, "none"},
+		{"203.0.113.4", "Claude-User (claude-code/2.1.337; +https://support.anthropic.com/)", 64500, "none"},
+		{"203.0.113.4", "Mozilla/5.0 (compatible; Claude-User/1.0; +Claude-User@anthropic.com)", 64500, "fake"},
 	}
 	for _, x := range cases {
 		if got := c.Classify(ctx, netip.MustParseAddr(x.ip), x.ua, x.asn); got != x.want {
