@@ -50,7 +50,7 @@ services:
       retries: 3
       start_period: 10s
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     read_only: true
     cap_drop: [ALL]
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]

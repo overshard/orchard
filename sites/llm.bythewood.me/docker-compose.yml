@@ -46,7 +46,7 @@ services:
           memory: 256M
           pids: 128
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     read_only: true
     cap_drop: [ALL]
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
@@ -88,7 +88,7 @@ services:
       retries: 3
       start_period: 20s
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     logging:
       driver: json-file
       options:
@@ -126,7 +126,7 @@ services:
       retries: 3
       start_period: 5s
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     logging:
       driver: json-file
       options:

@@ -11,7 +11,7 @@ services:
     restart: unless-stopped
     networks: [edge, pass]
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     read_only: true
     cap_drop: [ALL]
     # Lets the non-root user bind port 80 without any capability, and only
@@ -58,7 +58,7 @@ services:
     # on the public hostname and refuses every publish route.
     networks: [edge]
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     read_only: true
     cap_drop: [ALL]
     environment:
@@ -100,7 +100,7 @@ services:
       retries: 3
       start_period: 20s
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     read_only: true
     cap_drop: [ALL]
     environment:

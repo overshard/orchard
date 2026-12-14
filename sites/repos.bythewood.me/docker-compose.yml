@@ -42,7 +42,7 @@ services:
       retries: 3
       start_period: 10s
     security_opt:
-      - no-new-privileges:true
+      - no-new-privileges=true
     read_only: true
     cap_drop: [ALL]
     # A push is spooled here whole before git reads it, up to 100MB.

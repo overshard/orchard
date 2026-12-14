@@ -8,7 +8,7 @@ x-hardening: &hardening
   restart: unless-stopped
   stop_grace_period: 30s
   security_opt:
-    - no-new-privileges:true
+    - no-new-privileges=true
   read_only: true
   cap_drop: [ALL]
   tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
