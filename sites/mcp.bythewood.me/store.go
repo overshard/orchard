@@ -112,6 +112,8 @@ func OpenStore(path string) (*Store, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// A failure only costs the planner its statistics, so it isn't fatal.
+	_, _ = db.Exec("PRAGMA optimize=0x10002")
 	return &Store{db: db}, nil
 }
 

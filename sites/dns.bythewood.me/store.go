@@ -118,6 +118,8 @@ func OpenStore(path string) (*Store, error) {
 		return nil, err
 	}
 	rd.SetMaxOpenConns(4)
+	// A failure only costs the planner its statistics, so it isn't fatal.
+	_, _ = db.Exec("PRAGMA optimize=0x10002")
 	return &Store{db: db, rd: rd}, nil
 }
 
