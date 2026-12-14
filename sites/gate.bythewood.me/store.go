@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -123,6 +124,8 @@ func OpenStore(path string) (*Store, error) {
 			return nil, err
 		}
 	}
+	// A failure only costs the planner its statistics, so it isn't fatal.
+	_, _ = db.Exec("PRAGMA optimize=0x10002")
 	return &Store{db: db}, nil
 }
 
@@ -406,12 +409,24 @@ func (s *Store) Flush(p pending) error {
 
 func (s *Store) Sweep(now time.Time) {
 	cut := now.Add(-keepFor)
-	_, _ = s.db.Exec(`DELETE FROM traffic WHERE hour < ?`, cut.Unix())
-	_, _ = s.db.Exec(`DELETE FROM hits WHERE hour < ?`, cut.Unix())
-	_, _ = s.db.Exec(`DELETE FROM solves WHERE hour < ?`, cut.Unix())
-	_, _ = s.db.Exec(`DELETE FROM events WHERE at < ?`, cut.UnixMilli())
-	_, _ = s.db.Exec(`DELETE FROM bans WHERE until < ?`, now.Unix())
-	_, _ = s.db.Exec(`DELETE FROM changes WHERE at < ?`, now.AddDate(-1, 0, 0).Unix())
+	for _, d := range []struct {
+		q   string
+		arg int64
+	}{
+		{`DELETE FROM traffic WHERE hour < ?`, cut.Unix()},
+		{`DELETE FROM hits WHERE hour < ?`, cut.Unix()},
+		{`DELETE FROM solves WHERE hour < ?`, cut.Unix()},
+		{`DELETE FROM events WHERE at < ?`, cut.UnixMilli()},
+		{`DELETE FROM bans WHERE until < ?`, now.Unix()},
+		{`DELETE FROM changes WHERE at < ?`, now.AddDate(-1, 0, 0).Unix()},
+	} {
+		if _, err := s.db.Exec(d.q, d.arg); err != nil {
+			slog.Error("sweep failed", slog.String("query", d.q), slog.Any("err", err))
+		}
+	}
+	if _, err := s.db.Exec("PRAGMA optimize"); err != nil {
+		slog.Error("sweep optimize failed", slog.Any("err", err))
+	}
 }
 
 func (s *Store) Bans() ([]Ban, error) {
