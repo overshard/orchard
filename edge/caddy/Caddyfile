@@ -79,10 +79,10 @@
 
 # Caddy matches on the decoded, cleaned path but proxies the raw one, so
 # /admin/%2e%2e/alive passes @vw on pass as /alive and reaches Vaultwarden's
-# admin, which resolves the dots itself. Nothing here links an encoded dot,
-# slash or backslash in a path, so refuse them before any handle runs.
+# admin, which resolves the dots itself. Cloudflare passes literal dot segments
+# through, so refuse those along with any encoded dot, slash or backslash.
 (encoded) {
-	@encoded expression `{http.request.orig_uri}.matches("^[^?]*(?i)%(2e|2f|5c)")`
+	@encoded expression `{http.request.orig_uri}.matches("^[^?]*(/[.]{1,2}(/|[?]|$)|(?i)%(2e|2f|5c))")`
 	handle @encoded {
 		respond 400
 	}
