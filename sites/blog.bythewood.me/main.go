@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"flag"
 	"fmt"
@@ -146,7 +147,9 @@ func realMain() error {
 		og:       ogFS(),
 		script:   assets.Script("index.js"),
 		styles:   assets.Styles("index.js"),
+		uptime:   newUptime(),
 	}
+	go s.uptime.run(context.Background())
 
 	mux := http.NewServeMux()
 

@@ -107,16 +107,6 @@
   color: #9e968a !important;
 }
 
-.link-footer {
-  color: $gray-400;
-  text-decoration: none;
-  transition: color 200ms ease;
-
-  &:hover {
-    color: $white;
-  }
-}
-
 .breadcrumb {
   display: block;
   flex-wrap: nowrap;

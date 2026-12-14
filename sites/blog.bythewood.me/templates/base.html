@@ -96,31 +96,29 @@
 
   <footer class="bg-deep text-light d-print-none">
     <div class="container">
-      <div class="row links">
-        <div class="col-12 col-lg-6 mb-4 mb-lg-0">
-          <div class="h5 font-monospace mb-3">Blog</div>
-          <p>A blog by <a href="https://isaacbythewood.com/">Isaac Bythewood</a>,
+      <div class="term">
+        <div class="term-bar" aria-hidden="true"><i></i><i></i><i></i><span>isaac@orchard: ~</span></div>
+        <div class="term-body">
+          <div class="term-ps"><b>isaac@orchard</b>:~$ cat about.txt</div>
+          <p class="term-out">A blog by <a href="https://isaacbythewood.com/">Isaac Bythewood</a>,
             a Senior Solutions Architect at Craftmaster Furniture located in
             Elkin, NC. Mostly webdev musings and the occasional deep dive into
             infrastructure, security, and tooling. No warranty, technical
             support, or mental support will be provided for anything read
             here.</p>
-        </div>
-        <div class="col-6 col-lg-2 offset-lg-2">
-          <div class="h5 font-monospace mb-3">Projects</div>
-          <ul class="list-unstyled">
-            {{- range .FooterProjects }}
-            <li class="mb-2"><a href="{{ .Href }}" class="link-footer" target="_blank">{{ .Label }}</a></li>
+          <div class="term-ps"><b>isaac@orchard</b>:~$ ls sites/</div>
+          <ul class="term-ls">
+            {{- range .FooterSites }}
+            <li><a href="{{ .Href }}"><span class="term-dot term-dot-{{ .State }}" title="{{ .State }}"></span>{{ .Name }}/</a></li>
             {{- end }}
           </ul>
-        </div>
-        <div class="col-6 col-lg-2">
-          <div class="h5 font-monospace mb-3">Links</div>
-          <ul class="list-unstyled">
-            {{- range .FooterLinks }}
-            <li class="mb-2"><a href="{{ .Href }}" class="link-footer" target="_blank">{{ .Label }}</a></li>
+          <div class="term-ps"><b>isaac@orchard</b>:~$ tail -n 3 posts.log</div>
+          <ul class="term-log">
+            {{- range .FooterPosts }}
+            <li><time datetime="{{ .Date }}">{{ .Date }}</time><a href="{{ .URL }}">{{ .Title }}</a></li>
             {{- end }}
           </ul>
+          <div class="term-ps"><b>isaac@orchard</b>:~$ <span class="term-cursor" aria-hidden="true"></span></div>
         </div>
       </div>
     </div>
@@ -134,7 +132,8 @@
     <div class="container">
       <div class="row align-items-center">
         <div class="col-sm-6 d-flex align-items-center justify-content-center justify-content-sm-start order-1 order-sm-0">
-          <small>&copy; {{ .Year }} Isaac Bythewood</small>
+          <small>&copy; {{ .Year }} Isaac Bythewood
+            {{- range .FooterLinks }} <span class="footer-bar-sep">&middot;</span> <a href="{{ .Href }}" class="footer-bar-link">{{ .Label }}</a>{{ end }}</small>
         </div>
         <div class="col-sm-6 d-flex align-items-center justify-content-center justify-content-sm-end py-3 py-sm-0">
           <span class="pond-guest" data-pond-foot>

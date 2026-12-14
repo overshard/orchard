@@ -49,9 +49,10 @@ type PageData struct {
 	// The site graph by default, overridden with the article graph on a post.
 	JSONLD template.JS
 
-	FooterProjects []FooterLink
-	FooterLinks    []FooterLink
-	SourceURL      string
+	FooterLinks []FooterLink
+	FooterSites []SiteDot
+	FooterPosts []*Post
+	SourceURL   string
 
 	// Search box contents, so a query survives the round trip.
 	Query string
@@ -87,30 +88,32 @@ type site struct {
 	mediaIdx *mediaIndex
 	script   string
 	styles   []string
+	uptime   *uptime
 }
 
 // page builds the shared half of PageData.
 func (s *site) page(r *http.Request, title, description string) PageData {
-	_, tags, _ := s.lib.Published()
+	published, tags, _ := s.lib.Published()
 	tab := title
 	if title != siteName {
 		tab = title + " · " + authorName
 	}
 	return PageData{
-		Title:          title,
-		TabTitle:       tab,
-		Description:    description,
-		Canonical:      baseURL + r.URL.Path,
-		AnalyticsID:    analyticsID,
-		Year:           time.Now().Year(),
-		Script:         s.script,
-		Styles:         s.styles,
-		NavTags:        tags,
-		FooterProjects: footerProjects,
-		FooterLinks:    footerLinks,
-		SourceURL:      sourceURL,
-		OGImage:        baseURL + "/og/" + ogSiteCard + ".png",
-		JSONLD:         siteGraph(),
+		Title:       title,
+		TabTitle:    tab,
+		Description: description,
+		Canonical:   baseURL + r.URL.Path,
+		AnalyticsID: analyticsID,
+		Year:        time.Now().Year(),
+		Script:      s.script,
+		Styles:      s.styles,
+		NavTags:     tags,
+		FooterLinks: footerLinks,
+		FooterSites: s.uptime.Dots(),
+		FooterPosts: published[:min(3, len(published))],
+		SourceURL:   sourceURL,
+		OGImage:     baseURL + "/og/" + ogSiteCard + ".png",
+		JSONLD:      siteGraph(),
 	}
 }
 

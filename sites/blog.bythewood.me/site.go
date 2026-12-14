@@ -15,22 +15,12 @@ type FooterLink struct {
 	Href  string
 }
 
-var (
-	footerProjects = []FooterLink{
-		{Label: "Taproot", Href: "https://github.com/overshard/taproot"},
-		{Label: "Dark Furrow", Href: "https://github.com/overshard/darkfurrow.com"},
-		{Label: "Timelite", Href: "https://github.com/overshard/timelite"},
-		{Label: "Status", Href: "https://github.com/overshard/status"},
-		{Label: "Analytics", Href: "https://github.com/overshard/analytics"},
-	}
-
-	footerLinks = []FooterLink{
-		{Label: "Portfolio", Href: "https://isaacbythewood.com/"},
-		{Label: "GitHub", Href: "https://github.com/overshard"},
-		{Label: "LinkedIn", Href: "https://www.linkedin.com/in/ibythewood/"},
-		{Label: "Blog Analytics", Href: "https://analytics.bythewood.me/" + analyticsID},
-		{Label: "Blog Status", Href: "https://status.bythewood.me/3b7aec61-6397-4d8f-b1b4-1a4649f149cd"},
-	}
-)
+var footerLinks = []FooterLink{
+	{Label: "rss", Href: feedPath},
+	{Label: "github", Href: "https://github.com/overshard"},
+	{Label: "linkedin", Href: "https://www.linkedin.com/in/ibythewood/"},
+	{Label: "analytics", Href: "https://analytics.bythewood.me/" + analyticsID},
+	{Label: "status", Href: "https://status.bythewood.me/3b7aec61-6397-4d8f-b1b4-1a4649f149cd"},
+}
 
 const sourceURL = "https://github.com/" + githubUser + "/orchard/tree/main/sites/blog.bythewood.me"
