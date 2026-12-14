@@ -60,7 +60,7 @@ var crawlers = []crawler{
 
 // Claude Code's WebFetch says Claude-User but runs from the user's own machine,
 // so it's never in Anthropic's published ranges and isn't a fake.
-var localAgents = regexp.MustCompile(`(?i)claude-code/`)
+var localAgents = regexp.MustCompile(`^Claude-User \(claude-code/[0-9.]+;`)
 
 // previews fetch a link someone pasted. Nobody publishes where they come from,
 // so the user agent is all there is, and they're kept apart from fakes.
