@@ -20,6 +20,8 @@ services:
     stop_grace_period: 30s
     environment:
       GOMEMLIMIT: 256MiB
+      # Big sorts spill temp files past the 16m /tmp tmpfs, so put them on the volume.
+      SQLITE_TMPDIR: /data
       # Read from .env in this directory, which compose picks up as the project
       # directory. Write-only ntfy token, and an empty one is tolerated: refusing to start
       # over a missing alert credential would turn a quiet notification into an

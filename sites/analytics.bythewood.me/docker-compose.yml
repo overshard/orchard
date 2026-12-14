@@ -19,6 +19,8 @@ services:
     stop_grace_period: 30s
     environment:
       GOMEMLIMIT: 256MiB
+      # Big sorts spill temp files past the 16m /tmp tmpfs, so put them on the volume.
+      SQLITE_TMPDIR: /data
       LOGGING_TOKEN: ${LOGGING_TOKEN:?run make logging-token}
       NTFY_TOKEN: ${NTFY_TOKEN:-}
     volumes:
