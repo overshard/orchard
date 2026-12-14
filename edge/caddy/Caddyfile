@@ -123,8 +123,8 @@
 }
 
 (site) {
-	import gate
 	import headers
+	import gate
 
 	encode zstd gzip
 }
@@ -252,8 +252,8 @@ http://logging.bythewood.me {
 # halves of (site) directly and gives encode a matcher instead of taking the
 # blanket one.
 http://dash.bythewood.me {
-	import gate
 	import headers
+	import gate
 
 	@compressible not path /events
 
@@ -358,8 +358,8 @@ http://mcp.bythewood.me {
 }
 
 http://llm.bythewood.me {
-	import gate
 	import headers
+	import gate
 
 	@compressible not path /v1/chat/completions
 
@@ -419,8 +419,8 @@ http://repos.bythewood.me {
 	# Not `import site`, because packfiles are already compressed and gzipping
 	# one costs CPU on both ends to make it slightly larger. `encode` goes on
 	# the browse handle instead.
-	import gate
 	import headers
+	import gate
 
 	@git path_regexp ^/[^/]+\.git(/.*)?$
 
