@@ -34,7 +34,7 @@ COPY --from=frontend /src/node_modules/geist/dist/fonts/geist-sans /fonts/geist-
 COPY typst/card.typ /card.typ
 RUN typst compile --format png --ppi 72 --font-path /fonts/geist-sans /card.typ /card.png
 
-FROM golang:1.27-trixie@sha256:ca6998586c00a2d9337f4ba25f3548ca39a5973b3f15e3d8353ed46fbb330fa2 AS build
+FROM golang:1.27-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
 WORKDIR /src
 
 # The bracket glob makes go.sum optional, since a plain COPY go.sum fails the
