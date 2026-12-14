@@ -63,7 +63,10 @@ func (s *site) claudeAllowed(w http.ResponseWriter, k Key) bool {
 		spent, err := s.store.KeySpentSince(k.ID, start)
 		if err != nil {
 			slog.Error("reading a key's spend", "err", err, "key", k.Name)
-		} else if spent >= k.CapMicros {
+			writeOAError(w, http.StatusServiceUnavailable, "api_error", "can't check this key's spend right now")
+			return false
+		}
+		if spent >= k.CapMicros {
 			writeOAError(w, http.StatusUnprocessableEntity, "insufficient_quota",
 				fmt.Sprintf("this key has spent its monthly cap of $%.2f", float64(k.CapMicros)/1e6))
 			return false
@@ -75,7 +78,8 @@ func (s *site) claudeAllowed(w http.ResponseWriter, k Key) bool {
 	m, err := s.month(now)
 	if err != nil {
 		slog.Error("reading the month's spend", "err", err)
-		return true
+		writeOAError(w, http.StatusServiceUnavailable, "api_error", "can't check the gateway's budget right now")
+		return false
 	}
 	if m.Spent >= s.budget {
 		writeOAError(w, http.StatusTooManyRequests, "insufficient_quota", "the gateway has spent this month's budget")
