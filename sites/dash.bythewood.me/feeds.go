@@ -323,25 +323,28 @@ func (b *Briefer) feedRead(ctx context.Context, name string, ts []thread) (Point
 - If nothing runs through more than one thread, say the page is all over the place and give the argument on the busiest thread instead.
 - Don't list titles back, since the reader sees them. Describe the page as a whole.
 - Use only the titles and the listed comments. No outside knowledge, no opinion of your own, no hype words like buzzing, hot, or exploding.
-- Do not put story numbers or point counts in the text. Cite the numbers of up to three threads the read draws on in "sources", the most important first.`
+- Do not put story numbers or point counts in the text. Cite the numbers of up to three threads the read draws on in "sources", the most important first.
+- "tone" is how the page reads for people who work in tech, from -2 to 2. Outages, breaches, exploited bugs, layoffs and shutdowns pull it down, and releases, fixes and good news pull it up. 0 is an ordinary page of arguments and projects.`
 	user := fmt.Sprintf("The %s front page, most points first:\n%s", name, threadList(ts))
 	schema := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
 			"read":    map[string]any{"type": "string"},
 			"sources": map[string]any{"type": "array", "items": map[string]any{"type": "integer"}},
+			"tone":    map[string]any{"type": "integer", "enum": []int{-2, -1, 0, 1, 2}},
 		},
-		"required":             []string{"read", "sources"},
+		"required":             []string{"read", "sources", "tone"},
 		"additionalProperties": false,
 	}
 	var out struct {
 		Read    string `json:"read"`
 		Sources []int  `json:"sources"`
+		Tone    int    `json:"tone"`
 	}
 	if err := b.model.Structured(ctx, system, user, schema, 400, &out); err != nil {
 		return Point{}, err
 	}
-	pt := Point{Text: sentence(out.Read)}
+	pt := Point{Text: sentence(out.Read), Mood: &out.Tone}
 	for _, n := range out.Sources[:min(len(out.Sources), 3)] {
 		if n < 1 || n > len(ts) || slices.ContainsFunc(pt.Links, func(l Link) bool { return l.URL == ts[n-1].discuss }) {
 			continue

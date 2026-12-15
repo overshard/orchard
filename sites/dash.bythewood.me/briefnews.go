@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -225,6 +226,7 @@ func (b *Briefer) compileNews(ctx context.Context, slot briefSlot, at time.Time)
 	prev := b.store.Snapshot().Briefs.News
 	past := b.archive.since("news", now.AddDate(0, 0, -timelineDays))
 	brief := newBrief(slot, at, events)
+	brief.Mood = newsMood(ratings)
 	for _, p := range written {
 		pt := cite(events, p.Sources)
 		source := eventText(picks(events, p.Sources)...)
@@ -476,6 +478,7 @@ type eventRating struct {
 	N      int    `json:"n"`
 	Label  string `json:"label"`
 	Impact int    `json:"impact"`
+	Tone   int    `json:"tone"`
 }
 
 func (b *Briefer) rate(ctx context.Context, events []cluster, now time.Time) ([]eventRating, error) {
@@ -497,7 +500,14 @@ The rest mean what they say.
 4: likely to move oil, rates or a whole industry, or a major change in US law or policy.
 3: a notable US political or world event with an indirect effect.
 2: worth knowing, with little effect on an American's money or life.
-1: no effect on them at all.`
+1: no effect on them at all.
+
+"tone" is whether the event itself is good or bad news for an ordinary American, judged on what happened and not on how it was told:
+-2: clearly bad, like a war widening, mass layoffs, a deadly disaster or prices jumping.
+-1: mostly bad.
+0: neither, or mixed.
+1: mostly good.
+2: clearly good, like a ceasefire, a deal that lowers prices or a breakthrough.`
 
 	schema := map[string]any{
 		"type": "object",
@@ -510,8 +520,9 @@ The rest mean what they say.
 						"n":      map[string]any{"type": "integer"},
 						"label":  map[string]any{"type": "string", "enum": newsCategories},
 						"impact": map[string]any{"type": "integer", "enum": []int{1, 2, 3, 4, 5}},
+						"tone":   map[string]any{"type": "integer", "enum": []int{-2, -1, 0, 1, 2}},
 					},
-					"required":             []string{"n", "label", "impact"},
+					"required":             []string{"n", "label", "impact", "tone"},
 					"additionalProperties": false,
 				},
 			},
@@ -522,7 +533,7 @@ The rest mean what they say.
 	var out struct {
 		Ratings []eventRating `json:"ratings"`
 	}
-	if err := b.model.Structured(ctx, system, "Events:\n"+clusterList(events, now), schema, 40*len(events)+200, &out); err != nil {
+	if err := b.model.Structured(ctx, system, "Events:\n"+clusterList(events, now), schema, 50*len(events)+200, &out); err != nil {
 		return nil, err
 	}
 	ratings := make([]eventRating, len(events))
@@ -574,4 +585,30 @@ func mostImpact(events []cluster, ratings []eventRating, limit int) []cluster {
 		out = append(out, k.c)
 	}
 	return out
+}
+
+// newsMood is the tone of every rated event, weighted by its impact so a heavy
+// story outweighs a light one. Events rated 1 count for nothing.
+func newsMood(ratings []eventRating) *Mood {
+	m := &Mood{}
+	var sum, weight float64
+	for _, r := range ratings {
+		if r.N == 0 || r.Impact <= 1 {
+			continue
+		}
+		m.Events++
+		sum += float64(r.Tone * r.Impact)
+		weight += float64(r.Impact)
+		switch {
+		case r.Tone < 0 && r.Impact >= 4:
+			m.Bad++
+		case r.Tone > 0 && r.Impact >= 3:
+			m.Good++
+		}
+	}
+	if weight == 0 {
+		return nil
+	}
+	m.Tone = math.Round(sum/weight*100) / 100
+	return m
 }

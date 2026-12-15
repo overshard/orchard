@@ -118,6 +118,18 @@ type Brief struct {
 
 	// How the counted leans have done against always saying higher.
 	Record string `json:"record,omitempty"`
+
+	// How good or bad the events read, for the day score.
+	Mood *Mood `json:"mood,omitempty"`
+}
+
+// Mood is a tone from -2 to 2, with how many events it was read from and how
+// many of the heavy ones were bad or good.
+type Mood struct {
+	Tone   float64 `json:"tone"`
+	Events int     `json:"events"`
+	Bad    int     `json:"bad"`
+	Good   int     `json:"good"`
 }
 
 type Point struct {
@@ -146,6 +158,9 @@ type Point struct {
 	// day wrong, and the move the VIX prices for its session or week.
 	Calendar string `json:"calendar,omitempty"`
 	Range    string `json:"range,omitempty"`
+
+	// A feed read's tone from -2 to 2, nil before it was asked for.
+	Mood *int `json:"mood,omitempty"`
 }
 
 // Read says whether anything big is going on, judged by how many newsrooms are

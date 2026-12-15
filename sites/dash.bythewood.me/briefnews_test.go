@@ -38,8 +38,8 @@ func TestMostImpact(t *testing.T) {
 
 	events := []cluster{trial, clancy, fed, poland, envoy, column, skipped}
 	ratings := []eventRating{
-		{1, "crime_or_court", 2}, {2, "crime_or_court", 2}, {3, "economy", 5},
-		{4, "world", 1}, {5, "world", 4}, {6, "us_politics", 3}, {},
+		{1, "crime_or_court", 2, 0}, {2, "crime_or_court", 2, 0}, {3, "economy", 5, 0},
+		{4, "world", 1, 0}, {5, "world", 4, 0}, {6, "us_politics", 3, 0}, {},
 	}
 	got := mostImpact(events, ratings, 3)
 	var titles []string

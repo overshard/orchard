@@ -165,7 +165,7 @@ func TestArchiveSplitsIntoMonths(t *testing.T) {
 func TestMostImpactKeepsAMarketStoryFiledAsAnIncident(t *testing.T) {
 	futures := cluster{stories: []story{{source: "REUTERS", title: "US futures fall after explosions in Riyadh"}}}
 	poland := cluster{stories: []story{{source: "REUTERS", title: "School attack"}}}
-	got := mostImpact([]cluster{futures, poland}, []eventRating{{1, "incident", 4}, {2, "incident", 3}}, 12)
+	got := mostImpact([]cluster{futures, poland}, []eventRating{{1, "incident", 4, 0}, {2, "incident", 3, 0}}, 12)
 	if len(got) != 1 || got[0].lead().title != futures.lead().title {
 		t.Errorf("kept %d", len(got))
 	}
