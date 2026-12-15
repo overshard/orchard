@@ -1550,7 +1550,7 @@ function renderDay(day) {
     setText(readout.querySelector("[data-day-label]"), day.label);
   }
 
-  const panel = document.querySelector("[data-day]");
+  const panel = document.querySelector('[data-panel="day"]');
   if (!panel) return;
   panel.dataset.level = day.level;
   setText(panel.querySelector("[data-day-date]"), `${day.date} / NEW YORK`);
