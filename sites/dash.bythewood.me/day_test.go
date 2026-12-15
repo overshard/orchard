@@ -33,25 +33,38 @@ func TestUSHoliday(t *testing.T) {
 }
 
 func TestCalendarPart(t *testing.T) {
-	if p := calendarPart(dayAt("2026-12-14 09:00")); p.Score != 35 || p.Why != "Monday" {
+	w := Weather{Sunrise: "7:25am", Sunset: "5:09pm"}
+	p := calendarPart(dayAt("2026-12-14 09:00"), w)
+	// Monday -15 and 9h44m of daylight about -6.
+	if p.Score != 29 || len(p.Signals) != 2 || p.Signals[0].Label != "MONDAY" {
 		t.Errorf("monday: %+v", p)
 	}
-	if p := calendarPart(dayAt("2026-12-13 18:00")); p.Score != 62 {
-		t.Errorf("sunday evening: %+v", p)
-	}
-	if p := calendarPart(dayAt("2026-11-26 09:00")); p.Score != 85 || p.Why != "Thanksgiving" {
+	if p := calendarPart(dayAt("2026-11-26 09:00"), Weather{}); p.Score != 85 || p.Signals[0].Label != "THANKSGIVING" {
 		t.Errorf("thanksgiving: %+v", p)
+	}
+	if p := calendarPart(dayAt("2026-11-25 09:00"), Weather{}); p.Signals[1].Label != "THANKSGIVING TOMORROW" {
+		t.Errorf("the day before: %+v", p)
+	}
+	if p := calendarPart(dayAt("2026-09-04 09:00"), Weather{}); p.Signals[1].Label != "LONG WEEKEND" {
+		t.Errorf("friday before labor day: %+v", p)
+	}
+	if p := calendarPart(dayAt("2026-12-22 09:00"), Weather{}); p.Signals[1].Label != "HOLIDAY SEASON" {
+		t.Errorf("christmas week: %+v", p)
 	}
 }
 
 func TestWeatherPart(t *testing.T) {
-	nice := weatherPart(Weather{Temperature: "70", Feels: "70", Condition: "Clear", Rain: "0%", Wind: "5 mph"}, Air{AQI: 20, Known: true}, nil)
-	if !nice.Known || nice.Score != 88 {
+	nice := weatherPart(Weather{Temperature: "70", Feels: "70", Condition: "Clear", Wind: "5 mph"}, Air{AQI: 20, Known: true}, nil)
+	if !nice.Known || nice.Score != 85 {
 		t.Errorf("nice day: %+v", nice)
 	}
-	warned := weatherPart(Weather{Temperature: "70", Feels: "70", Condition: "Clear", Rain: "0%", Wind: "5 mph"}, Air{}, []Alert{{Event: "Tornado Warning", Severity: "Extreme"}})
+	warned := weatherPart(Weather{Temperature: "70", Feels: "70", Condition: "Clear", Wind: "5 mph"}, Air{}, []Alert{{Event: "Tornado Warning", Severity: "Extreme"}})
 	if warned.Score != 10 {
 		t.Errorf("an extreme alert should cap the part at 10: %+v", warned)
+	}
+	wet := weatherPart(Weather{Feels: "57", Condition: "Rain", Wind: "5 mph", Hours: []Hour{{Rain: 90}}}, Air{}, nil)
+	if wet.Score >= 50 {
+		t.Errorf("cold rain all day should be under 50: %+v", wet)
 	}
 	if p := weatherPart(Weather{Unavailable: true}, Air{}, nil); p.Known {
 		t.Errorf("unavailable weather should be unknown: %+v", p)
@@ -63,15 +76,22 @@ func TestMarketPart(t *testing.T) {
 		{Key: "sp500", Percent: "-3.10%"},
 		{Key: "vix", Price: "29.00"},
 	}}
-	p := marketPart(m)
-	if !p.Known || p.Score != 0 {
+	if p := marketPart(m, Signal{}, nil, Rates{}); !p.Known || p.Score > 10 {
 		t.Errorf("selloff: %+v", p)
 	}
-	m = Market{Session: "closed", Cards: []Card{{Key: "sp500", Percent: "+0.50%"}, {Key: "vix", Price: "16.00"}}}
-	if p := marketPart(m); p.Score != 59 || p.Why != "S&P +0.50% last session, VIX 16.00" {
-		t.Errorf("calm: %+v", p)
+	sectors := []SectorCell{{Raw: 1}, {Raw: 1}, {Raw: -1}, {Raw: 1}, {Label: "S&P", Benchmark: true, Raw: -5}}
+	m = Market{Session: "regular", Cards: []Card{{Key: "sp500", Percent: "+0.50%"}, {Key: "vix", Price: "16.00"}, {Key: "oil", Percent: "+4.00%"}}}
+	p := marketPart(m, Signal{}, sectors, Rates{Rows: []RateRow{{Label: "10Y", Change: "+10bp"}}})
+	want := map[string]int{"S&P +0.50%": 5, "VIX 16.00": 3, "3 OF 4 SECTORS UP": 3, "OIL +4.00%": -4, "10Y +10bp": -4}
+	for _, s := range p.Signals {
+		if want[s.Label] != s.Delta {
+			t.Errorf("%s: got %d, want %d", s.Label, s.Delta, want[s.Label])
+		}
 	}
-	if p := marketPart(Market{Cards: []Card{{Key: "sp500", Percent: ""}}}); p.Known {
+	if len(p.Signals) != len(want) {
+		t.Errorf("signals: %+v", p.Signals)
+	}
+	if p := marketPart(Market{Cards: []Card{{Key: "sp500", Percent: ""}}}, Signal{}, nil, Rates{}); p.Known {
 		t.Errorf("no baseline should be unknown: %+v", p)
 	}
 }
@@ -80,11 +100,42 @@ func TestNewsPart(t *testing.T) {
 	if p := newsPart(Brief{}); p.Known {
 		t.Errorf("no read should be unknown: %+v", p)
 	}
-	if p := newsPart(Brief{Read: &Read{Level: "major", Label: "MAJOR STORY", Impact: 5}}); p.Score != 18 {
-		t.Errorf("major 5: %+v", p)
+	b := Brief{Read: &Read{Level: "steady"}, Mood: &Mood{Tone: -1, Events: 20, Bad: 2}}
+	if p := newsPart(b); p.Score != 29 {
+		t.Errorf("bad news: %+v", p)
 	}
-	if p := newsPart(Brief{Read: &Read{Level: "quiet", Label: "QUIET DAY"}}); p.Score != 62 || p.Why != "Quiet day" {
+	b = Brief{Read: &Read{Level: "quiet"}}
+	if p := newsPart(b); p.Score != 56 {
 		t.Errorf("quiet: %+v", p)
+	}
+}
+
+func TestNewsMood(t *testing.T) {
+	m := newsMood([]eventRating{{N: 1, Impact: 5, Tone: -2}, {N: 2, Impact: 2, Tone: 2}, {N: 3, Impact: 1, Tone: 2}, {}})
+	if m.Events != 2 || m.Bad != 1 || m.Tone != -0.86 {
+		t.Errorf("got %+v", m)
+	}
+}
+
+func TestTechPart(t *testing.T) {
+	now := dayAt("2026-12-15 09:00")
+	adv := Advisories{At: now, Rows: []Advisory{{Tag: "EXPLOITED", Added: "2026-12-10"}, {Tag: "EXPLOITED", Added: "2026-11-01"}}}
+	rows := []Incident{{Name: "CLOUDFLARE", State: "elsewhere", Worst: "minor"}, {Name: "GITHUB", State: "hit", Worst: "major"}}
+	hn := []Story{{Title: "Big Cloud outage takes down half the web"}, {Title: "Show HN: a frog"}}
+	mood := -1
+	feeds := Brief{Points: []Point{{Label: "HACKER NEWS", Mood: &mood}}}
+	p := techPart(adv, rows, hn, nil, feeds, now)
+	want := map[string]int{"1 EXPLOITED THIS WEEK": -5, "MAJOR AT GITHUB": -10, "1 OUTAGE OR BREACH TITLES": -3, "HACKER NEWS TONE -1": -5}
+	for _, s := range p.Signals {
+		if want[s.Label] != s.Delta {
+			t.Errorf("%s: got %d, want %d", s.Label, s.Delta, want[s.Label])
+		}
+	}
+	if p.Score != 27 {
+		t.Errorf("score %d: %+v", p.Score, p.Signals)
+	}
+	if p := techPart(Advisories{}, nil, nil, nil, Brief{}, now); p.Known {
+		t.Errorf("no sources should be unknown: %+v", p)
 	}
 }
 

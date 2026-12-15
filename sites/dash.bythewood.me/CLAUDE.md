@@ -357,14 +357,26 @@ partial, so a run of deploys doesn't spend GitHub's hour of unauthenticated
 calls and a source that failed is retried on the next half hour.
 
 **DAY is a score from 0 to 100 for how the day is going, built in `day.go` from
-what the other panels already hold.** It makes no requests and no model scores
-it. Weather, markets and the news read are 30, 30 and 25 of it, the weekday and
-federal holidays 10 and provider incidents 5, each on a fixed scale where 50 is
-an ordinary day, and the total is the weighted average of the parts that are
-known. The calendar alone doesn't make a total, so a cold start reads WAITING.
-It's rebuilt in `Store.update` on every frame, so it can never disagree with
-the panels it reads. A severe or extreme NWS alert caps the weather part
-instead of nudging it, and any big part under 20 gets called out under the
+what the other panels already hold.** It makes no requests of its own. Each
+part is a list of signals, each one points off an ordinary 50, and the page
+shows every signal so the score can be argued with. Weather is the felt
+temperature, the sky now, rain in the hours ahead, the day's swing, wind, AQI,
+pollen, UV and NWS alerts. Markets is the S&P, the Russell, the VIX, the five
+day move, the drawdown, how many sectors are up, oil and the ten year. News is
+the impact weighted tone of every rated event, how many heavy stories were bad
+or good, whether one story is everywhere, and the top story's share against the
+month. Tech is watchlist products exploited or critical this week, major or
+critical incidents at the providers, outage and breach words on both front
+pages and the feeds desk's tone of each page. The calendar is the weekday,
+holidays and the day before one, a long weekend, the holiday season and the
+hours of daylight. The tone is the one thing a model gives, a field from -2 to 2
+on the rating call the news desk already makes and on each feed read, so it
+costs no extra call. Weather, markets and news are 25 each, tech 15 and the
+calendar 10, and the total is the weighted average of the parts that are known.
+The calendar alone doesn't make a total, so a cold start reads WAITING. It's
+rebuilt in `Store.update` on every frame, so it can never disagree with the
+panels it reads. A severe or extreme NWS alert caps the weather part instead of
+nudging it, and any part of 10 or more under 20 gets called out under the
 gauge, since one awful part can average away. Holidays are worked out from
 their rules so nothing needs adding each year. Each New York day's last total
 goes to `day.json` on the volume, written from the minute ticker, for the

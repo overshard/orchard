@@ -1524,7 +1524,18 @@ function dayPartNode(p) {
   const tick = el("i", "tick");
   tick.style.left = "50%";
   meter.append(fill, tick);
-  li.append(meter, el("span", "v", p.known ? String(p.score) : "\u2014"), el("span", "why", p.why));
+  const why = el("span", "why");
+  if (p.signals && p.signals.length) {
+    for (const sig of p.signals) {
+      const chip = el("span", "sig", `${sig.label} `);
+      chip.dataset.d = sig.delta > 0 ? "up" : sig.delta < 0 ? "down" : "flat";
+      chip.append(el("b", "", sig.delta > 0 ? `+${sig.delta}` : String(sig.delta)));
+      why.append(chip);
+    }
+  } else {
+    why.textContent = p.why || "";
+  }
+  li.append(meter, el("span", "v", p.known ? String(p.score) : "\u2014"), why);
   return li;
 }
 

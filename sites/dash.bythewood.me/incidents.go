@@ -65,6 +65,10 @@ type Incident struct {
 	Hits    int `json:"hits"`
 	LastHit int `json:"last_hit"`
 
+	// The worst impact Statuspage gives any open incident at the provider,
+	// whether or not it touches this setup.
+	Worst string `json:"worst,omitempty"`
+
 	id, impact string
 }
 
@@ -226,6 +230,9 @@ func providerIncidents(ctx context.Context, g *Guard, p provider) (Incident, err
 		}
 		for _, inc := range s.Incidents {
 			open++
+			if impactRank[inc.Impact] > impactRank[row.Worst] {
+				row.Worst = inc.Impact
+			}
 			if row.State != "hit" && p.touches(inc) {
 				row.State, row.Text, row.URL, row.id, row.impact = "hit", strings.ToUpper(inc.Name), inc.Shortlink, inc.ID, inc.Impact
 			}
@@ -292,3 +299,5 @@ func incidentHistoryLine(r Incident) string {
 	}
 	return fmt.Sprintf("%s / %d OF %d DAYS", last, r.Hits, len(r.Days))
 }
+
+var impactRank = map[string]int{"none": 1, "minor": 2, "major": 3, "critical": 4}

@@ -473,11 +473,12 @@ in amber.
 a small DAY tile in panel 00 that links down to it. The tile is the score and its
 band word, and the word drops under 1560px so the readouts still fit. The panel
 is a half circle gauge, a row per part with its weight, a bar from 0 to 100 with
-a tick at 50 and the reason in words, and thirty days of totals beside it. One
+a tick at 50 and its signals as small chips, each with its points off 50 in
+green or red, and thirty days of totals beside it. One
 colour per band runs through both, green for good and great, the muted text for
 typical, amber for rough and red for awful, set as `--day` off `data-level`. It
 goes to two columns at 1340px with the history under them, and on a phone the
-reason drops under each bar.
+chips drop under each bar.
 
 **POND, panel 19, sits beside UPLINK** in a column of its own, since adding a
 seventh to the local band would leave a hole at every width. It's the visitor's

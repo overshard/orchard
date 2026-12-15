@@ -28,12 +28,36 @@ type Day struct {
 }
 
 type DayPart struct {
-	Key    string `json:"key"`
-	Weight int    `json:"weight"`
-	Score  int    `json:"score"`
-	Known  bool   `json:"known"`
-	Level  string `json:"level"`
-	Why    string `json:"why"`
+	Key     string      `json:"key"`
+	Weight  int         `json:"weight"`
+	Score   int         `json:"score"`
+	Known   bool        `json:"known"`
+	Level   string      `json:"level"`
+	Why     string      `json:"why,omitempty"`
+	Signals []DaySignal `json:"signals,omitempty"`
+}
+
+// DaySignal is one source's say in a part, as points off an ordinary day.
+type DaySignal struct {
+	Label string `json:"label"`
+	Delta int    `json:"delta"`
+}
+
+func (s DaySignal) Signed() string {
+	if s.Delta > 0 {
+		return fmt.Sprintf("+%d", s.Delta)
+	}
+	return strconv.Itoa(s.Delta)
+}
+
+func (s DaySignal) Dir() string {
+	switch {
+	case s.Delta > 0:
+		return "up"
+	case s.Delta < 0:
+		return "down"
+	}
+	return "flat"
 }
 
 // DayMark is one day on the strip, the last total that day had.
@@ -55,10 +79,10 @@ func buildDay(st State, now time.Time, past map[string]int) Day {
 	now = now.In(easternTime())
 	parts := []DayPart{
 		weatherPart(st.Weather, st.Air, st.Alerts),
-		marketPart(st.Market),
+		marketPart(st.Market, st.Signal, st.Sectors, st.Rates),
 		newsPart(st.Briefs.News),
-		calendarPart(now),
-		techPart(st.Incidents),
+		techPart(st.Advisories, st.Incidents, st.HN, st.Lobsters, st.Briefs.Feeds, now),
+		calendarPart(now, st.Weather),
 	}
 
 	var sum, weights float64
@@ -124,12 +148,31 @@ func clampScore(v float64) int {
 
 // number reads a figure the other panels already formatted for the page.
 func number(s string) (float64, bool) {
-	s = strings.NewReplacer(",", "", "%", "", "+", "", "°", "").Replace(strings.TrimSpace(s))
+	s = strings.NewReplacer(",", "", "%", "", "+", "", "°", "", "bp", "").Replace(strings.TrimSpace(s))
 	if s == "" {
 		return 0, false
 	}
 	v, err := strconv.ParseFloat(s, 64)
 	return v, err == nil
+}
+
+// signals adds up what each source says against an ordinary day of 50, and
+// leaves out a source that says nothing so the row only shows what moved it.
+type signals []DaySignal
+
+func (ss *signals) add(label string, delta float64) {
+	*ss = append(*ss, DaySignal{Label: label, Delta: int(math.Round(delta))})
+}
+
+func (ss signals) part(p DayPart) DayPart {
+	score := 50.0
+	for _, s := range ss {
+		score += float64(s.Delta)
+	}
+	p.Known = true
+	p.Score = clampScore(score)
+	p.Signals = ss
+	return p
 }
 
 var conditionScore = map[string]float64{
@@ -142,106 +185,152 @@ var conditionScore = map[string]float64{
 var alertCap = map[string]float64{"Extreme": 10, "Severe": 25}
 
 func weatherPart(w Weather, air Air, alerts []Alert) DayPart {
-	p := DayPart{Key: "WX", Weight: 30}
+	p := DayPart{Key: "WX", Weight: 25}
 	feels, ok := number(w.Feels)
 	if w.Unavailable || !ok {
 		p.Why = "No weather yet"
 		return p
 	}
-	p.Known = true
+	var ss signals
 
 	// Comfortable is 62 to 76 felt, and heat costs more per degree than cold.
-	score := 80.0
+	comfort := 25.0
 	switch {
 	case feels < 62:
-		score -= (62 - feels) * 1.6
+		comfort -= (62 - feels) * 1.6
 	case feels > 76:
-		score -= (feels - 76) * 2.2
+		comfort -= (feels - 76) * 2.2
 	}
-	score += conditionScore[w.Condition]
-	if rain, ok := number(w.Rain); ok && rain > 30 {
-		score -= (rain - 30) * 0.12
+	ss.add(fmt.Sprintf("FEELS %.0f°F", feels), comfort)
+	if d := conditionScore[w.Condition]; d != 0 {
+		ss.add(strings.ToUpper(w.Condition)+" NOW", d)
 	}
-	if wind, ok := number(strings.TrimSuffix(w.Wind, " mph")); ok && wind > 20 {
-		score -= 8
+
+	// The hours ahead, since rain at five matters more than sun at nine.
+	ahead := 0
+	for _, h := range w.Hours {
+		ahead = max(ahead, h.Rain)
 	}
-	why := []string{fmt.Sprintf("%s°F feels %s", w.Temperature, w.Feels), strings.ToLower(w.Condition)}
+	if ahead > 40 {
+		ss.add(fmt.Sprintf("RAIN %d%% LATER", ahead), -float64(ahead-40)*0.2)
+	}
+	if high, ok := number(w.High); ok {
+		if low, ok := number(w.Low); ok && high-low >= 25 {
+			ss.add(fmt.Sprintf("%.0f° SWING", high-low), -4)
+		}
+	}
+	if wind, ok := number(strings.TrimSuffix(w.Wind, " mph")); ok && wind > 18 {
+		ss.add(fmt.Sprintf("WIND %.0f MPH", wind), -(wind-18)*0.6)
+	}
 	if air.Known {
 		switch {
 		case air.AQI > 100:
-			score -= 5 + float64(air.AQI-100)*0.3
+			ss.add(fmt.Sprintf("AQI %d", air.AQI), -5-float64(air.AQI-100)*0.3)
 		case air.AQI > 50:
-			score -= 5
+			ss.add(fmt.Sprintf("AQI %d", air.AQI), -5)
+		default:
+			ss.add(fmt.Sprintf("AQI %d", air.AQI), 2)
 		}
-		why = append(why, fmt.Sprintf("AQI %d", air.AQI))
+	}
+	if air.PollenKnown && !air.PollenOff && air.PollenLevel >= 2 {
+		ss.add("POLLEN "+air.PollenState, -4*float64(air.PollenLevel-1))
+	}
+	if uv, ok := number(w.UV); ok && uv >= 8 {
+		ss.add(fmt.Sprintf("UV %.0f", uv), -4)
 	}
 
-	worst := ""
+	capAt := 100.0
 	for _, a := range alerts {
 		if a.cancel {
 			continue
 		}
 		if c, ok := alertCap[a.Severity]; ok {
-			score = math.Min(score, c)
+			capAt = math.Min(capAt, c)
+			ss.add(strings.ToUpper(a.Event), 0)
 		} else if a.Severity == "Moderate" {
-			score -= 15
+			ss.add(strings.ToUpper(a.Event), -15)
 		} else {
-			score -= 5
-		}
-		if worst == "" {
-			worst = a.Event
+			ss.add(strings.ToUpper(a.Event), -5)
 		}
 	}
-	if worst != "" {
-		why = append(why, worst)
-	} else {
-		why = append(why, "no alerts")
-	}
-	p.Score = clampScore(score)
-	p.Why = strings.Join(why, ", ")
+	p = ss.part(p)
+	p.Score = min(p.Score, int(capAt))
 	return p
 }
 
-func marketPart(m Market) DayPart {
-	p := DayPart{Key: "MKT", Weight: 30}
-	var spx, vix *Card
-	for i := range m.Cards {
-		switch m.Cards[i].Key {
-		case "sp500":
-			spx = &m.Cards[i]
-		case "vix":
-			vix = &m.Cards[i]
+func marketPart(m Market, sig Signal, sectors []SectorCell, rates Rates) DayPart {
+	p := DayPart{Key: "MKT", Weight: 25}
+	cards := map[string]Card{}
+	for _, c := range m.Cards {
+		if !c.Unavailable {
+			cards[c.Key] = c
 		}
 	}
-	if spx == nil || spx.Unavailable {
+	spx, ok := cards["sp500"]
+	pct, known := number(spx.Percent)
+	if !ok || !known {
 		p.Why = "No market data yet"
 		return p
 	}
-	pct, ok := number(spx.Percent)
-	if !ok {
-		p.Why = "No move off the last close yet"
-		return p
-	}
-	p.Known = true
-
-	score := 50 + pct*12
-	why := []string{"S&P " + spx.Percent}
+	var ss signals
+	label := "S&P " + spx.Percent
 	if m.Session != "regular" {
-		why[0] += " " + sessionWord(m.Session)
+		label += " " + strings.ToUpper(sessionWord(m.Session))
 	}
-	if vix != nil && !vix.Unavailable {
-		if v, ok := number(vix.Price); ok {
-			score += math.Max(-25, math.Min(8, (18-v)*1.5))
-			why = append(why, "VIX "+vix.Price)
+	ss.add(label, pct*10)
+
+	// Small caps are the closest the indexes get to main street.
+	if rut, ok := number(cards["russell"].Percent); ok && math.Abs(rut) >= 0.5 {
+		ss.add("RUSSELL "+cards["russell"].Percent, rut*3)
+	}
+	if vix, ok := number(cards["vix"].Price); ok {
+		ss.add("VIX "+cards["vix"].Price, math.Max(-25, math.Min(8, (18-vix)*1.5)))
+	}
+	for _, c := range sig.Conditions {
+		v, ok := number(c.Value)
+		if !ok {
+			continue
+		}
+		switch c.Label {
+		case "5 DAY":
+			if v <= -2 {
+				ss.add("5 DAY "+c.Value, (v+2)*2)
+			} else if v >= 2 {
+				ss.add("5 DAY "+c.Value, 3)
+			}
+		case "OFF 52W HIGH":
+			if v <= -5 {
+				ss.add(c.Value+" OFF HIGH", v+5)
+			}
 		}
 	}
-	if dd := m.DrawdownPct; dd < -5 {
-		score -= -dd - 5
-		why = append(why, fmt.Sprintf("%.1f%% off the high", -dd))
+	up, all := 0, 0
+	for _, c := range sectors {
+		if c.Benchmark || c.Unavailable {
+			continue
+		}
+		all++
+		if c.Raw > 0 {
+			up++
+		}
 	}
-	p.Score = clampScore(score)
-	p.Why = strings.Join(why, ", ")
-	return p
+	if all > 0 && m.Session == "regular" {
+		ss.add(fmt.Sprintf("%d OF %d SECTORS UP", up, all), (float64(up)/float64(all)-0.5)*12)
+	}
+	// Oil is gas prices, which everybody pays.
+	if oil, ok := number(cards["oil"].Percent); ok && math.Abs(oil) >= 2 {
+		ss.add("OIL "+cards["oil"].Percent, math.Max(-6, math.Min(4, -oil)))
+	}
+	// The ten year is mortgages.
+	for _, r := range rates.Rows {
+		if r.Label != "10Y" || r.Unavailable {
+			continue
+		}
+		if bp, ok := number(r.Change); ok && math.Abs(bp) >= 5 {
+			ss.add("10Y "+r.Change, math.Max(-6, math.Min(4, -bp*0.4)))
+		}
+	}
+	return ss.part(p)
 }
 
 func sessionWord(session string) string {
@@ -255,62 +344,95 @@ func sessionWord(session string) string {
 	}
 }
 
-// The read's level is already counted in Go off how many outlets carry the top
-// story, and the rater's impact says whether a big story changes anything.
 func newsPart(b Brief) DayPart {
 	p := DayPart{Key: "NEWS", Weight: 25}
-	r := b.Read
-	if r == nil {
+	if b.Read == nil && b.Mood == nil {
 		p.Why = "No news read yet"
 		return p
 	}
-	p.Known = true
-	var score float64
-	switch r.Level {
-	case "quiet":
-		score = 62
-	case "major":
-		score = map[int]float64{5: 18, 4: 28, 3: 40}[r.Impact]
-		if score == 0 {
-			score = 45
+	var ss signals
+	if m := b.Mood; m != nil && m.Events > 0 {
+		ss.add(fmt.Sprintf("TONE %+.1f OVER %d EVENTS", m.Tone, m.Events), m.Tone*15)
+		if m.Bad > 0 {
+			ss.add(fmt.Sprintf("%d HEAVY BAD", m.Bad), -3*float64(min(m.Bad, 4)))
 		}
-	default:
-		score = 50
-		if r.Impact >= 4 {
-			score = 40
+		if m.Good > 0 {
+			ss.add(fmt.Sprintf("%d GOOD", m.Good), 2*float64(min(m.Good, 4)))
 		}
 	}
-	why := strings.ToLower(r.Label)
-	if r.Impact > 0 {
-		why += fmt.Sprintf(", top story rated %d of 5", r.Impact)
+	if r := b.Read; r != nil {
+		switch r.Level {
+		case "major":
+			d := -6.0
+			if r.Impact >= 4 {
+				d = -12
+			}
+			ss.add("ONE STORY EVERYWHERE", d)
+		case "quiet":
+			ss.add("QUIET DAY", 6)
+		}
 	}
-	p.Score = clampScore(score)
-	p.Why = strings.ToUpper(why[:1]) + why[1:]
-	return p
+	// How big the top story is against the month, so a busy day reads as
+	// busier than usual and not only as busy.
+	if n := len(b.Intensity); n > 7 {
+		var past []int
+		for _, d := range b.Intensity[:n-1] {
+			if d.Share > 0 {
+				past = append(past, d.Share)
+			}
+		}
+		if today := b.Intensity[n-1].Share; today > 0 && len(past) >= 5 {
+			sort.Ints(past)
+			usual := past[len(past)/2]
+			if diff := today - usual; diff >= 8 || diff <= -8 {
+				ss.add(fmt.Sprintf("TOP STORY %d%% VS %d%% USUAL", today, usual), math.Max(-10, math.Min(6, -float64(diff)*0.4)))
+			}
+		}
+	}
+	if len(ss) == 0 {
+		ss.add("ORDINARY NEWS DAY", 0)
+	}
+	return ss.part(p)
 }
 
 // Monday is the low point and Saturday the high, the same weekly cycle every
 // study of daily mood finds. Sunday sags once the evening starts.
 var weekdayScore = map[time.Weekday]float64{
-	time.Monday: 35, time.Tuesday: 42, time.Wednesday: 50, time.Thursday: 55,
-	time.Friday: 70, time.Saturday: 85, time.Sunday: 75,
+	time.Monday: -15, time.Tuesday: -8, time.Wednesday: 0, time.Thursday: 5,
+	time.Friday: 20, time.Saturday: 35, time.Sunday: 25,
 }
 
-func calendarPart(now time.Time) DayPart {
-	p := DayPart{Key: "CAL", Weight: 10, Known: true}
-	score := weekdayScore[now.Weekday()]
-	why := now.Weekday().String()
+func calendarPart(now time.Time, w Weather) DayPart {
+	p := DayPart{Key: "CAL", Weight: 10}
+	var ss signals
+	day := weekdayScore[now.Weekday()]
+	label := strings.ToUpper(now.Weekday().String())
 	if now.Weekday() == time.Sunday && now.Hour() >= 16 {
-		score = 62
-		why = "Sunday evening"
+		day, label = 12, "SUNDAY EVENING"
 	}
 	if h := usHoliday(now); h != "" {
-		score = math.Max(score, 85)
-		why = h
+		day, label = math.Max(day, 35), strings.ToUpper(h)
 	}
-	p.Score = clampScore(score)
-	p.Why = why
-	return p
+	ss.add(label, day)
+
+	if h := usHoliday(now.AddDate(0, 0, 1)); h != "" && usHoliday(now) == "" {
+		ss.add(strings.ToUpper(h)+" TOMORROW", 8)
+	} else if now.Weekday() == time.Friday && usHoliday(now.AddDate(0, 0, 3)) != "" {
+		ss.add("LONG WEEKEND", 8)
+	}
+	if _, m, d := now.Date(); m == time.December && d >= 20 || m == time.January && d == 1 {
+		ss.add("HOLIDAY SEASON", 6)
+	}
+
+	// Daylight runs from about 9.6 hours in December to 14.8 in June here, and
+	// the short days are a real drag.
+	rise, errRise := time.ParseInLocation("3:04pm", w.Sunrise, easternTime())
+	set, errSet := time.ParseInLocation("3:04pm", w.Sunset, easternTime())
+	if errRise == nil && errSet == nil && set.After(rise) {
+		hours := set.Sub(rise).Hours()
+		ss.add(fmt.Sprintf("%.0fH %02.0fM DAYLIGHT", math.Floor(hours), math.Mod(hours*60, 60)), (hours-12.2)*2.5)
+	}
+	return ss.part(p)
 }
 
 // usHoliday names the federal holiday on t, worked out from the rules instead
@@ -352,39 +474,99 @@ func usHoliday(t time.Time) string {
 	return ""
 }
 
-// Tech only moves off 50 for an outage at a provider, since a grumpy front
-// page doesn't change anybody's day.
-func techPart(rows []Incident) DayPart {
-	p := DayPart{Key: "TECH", Weight: 5}
-	score := 55.0
-	var hit, elsewhere []string
-	for _, r := range rows {
-		switch r.State {
-		case "ok", "elsewhere", "hit":
-			p.Known = true
+// Words in a front page title that mean something broke for a lot of people.
+var badTechWords = []string{
+	"outage", "down for", "is down", "breach", "breached", "hacked", "ransomware",
+	"exploited", "zero-day", "0-day", "compromised", "leaked", "leak", "layoffs",
+	"laid off", "shutting down", "shuts down", "vulnerability", "backdoor",
+}
+
+func techPart(adv Advisories, rows []Incident, hn, lobsters []Story, feeds Brief, now time.Time) DayPart {
+	p := DayPart{Key: "TECH", Weight: 15}
+	var ss signals
+	known := false
+
+	// Watchlist products exploited in the wild this week, from KEV.
+	if !adv.At.IsZero() {
+		known = true
+		week := now.AddDate(0, 0, -7).Format("2006-01-02")
+		exploited, critical := 0, 0
+		for _, a := range adv.Rows {
+			if a.Added < week {
+				continue
+			}
+			switch a.Tag {
+			case "EXPLOITED":
+				exploited++
+			case "CRITICAL":
+				critical++
+			}
 		}
-		switch r.State {
-		case "hit":
-			hit = append(hit, titleCase(r.Name))
-		case "elsewhere":
-			elsewhere = append(elsewhere, titleCase(r.Name))
+		if exploited > 0 {
+			ss.add(fmt.Sprintf("%d EXPLOITED THIS WEEK", exploited), -5*float64(min(exploited, 4)))
+		}
+		if critical > 0 {
+			ss.add(fmt.Sprintf("%d CRITICAL THIS WEEK", critical), -2*float64(min(critical, 4)))
+		}
+		if exploited == 0 && critical == 0 {
+			ss.add("NO NEW EXPLOITS", 4)
 		}
 	}
-	if !p.Known {
-		p.Why = "No status pages yet"
+
+	// Only an outage big enough to hit everybody counts, since a minor ticket
+	// for one region is every day at a provider that size.
+	answered := false
+	var down []string
+	for _, r := range rows {
+		if r.State == "unknown" {
+			continue
+		}
+		answered = true
+		if r.Worst == "major" || r.Worst == "critical" {
+			down = append(down, titleCase(r.Name))
+			ss.add(strings.ToUpper(r.Worst)+" AT "+r.Name, map[string]float64{"major": -10, "critical": -18}[r.Worst])
+		}
+	}
+	if answered {
+		known = true
+		if len(down) == 0 {
+			ss.add("NO MAJOR OUTAGES", 3)
+		}
+	}
+
+	// The front pages, read two ways: titles that say something broke, and the
+	// feeds desk's tone of each page as a whole.
+	if len(hn)+len(lobsters) > 0 {
+		known = true
+		bad := 0
+		for _, st := range append(append([]Story{}, hn...), lobsters...) {
+			t := strings.ToLower(st.Title)
+			for _, w := range badTechWords {
+				if strings.Contains(t, w) {
+					bad++
+					break
+				}
+			}
+		}
+		if bad > 0 {
+			ss.add(fmt.Sprintf("%d OUTAGE OR BREACH TITLES", bad), -3*float64(min(bad, 5)))
+		} else {
+			ss.add("FRONT PAGES CLEAN", 2)
+		}
+	}
+	for _, pt := range feeds.Points {
+		if pt.Mood != nil && pt.Label != "" {
+			known = true
+			if *pt.Mood != 0 {
+				ss.add(fmt.Sprintf("%s TONE %+d", pt.Label, *pt.Mood), float64(*pt.Mood)*5)
+			}
+		}
+	}
+	if !known {
+		p.Why = "No tech sources yet"
 		return p
 	}
-	score -= 20*float64(len(hit)) + 6*float64(len(elsewhere))
-	switch {
-	case len(hit) > 0:
-		p.Why = strings.Join(hit, " and ") + " incident open"
-	case len(elsewhere) > 0:
-		p.Why = "Open incidents at " + strings.Join(elsewhere, " and ")
-	default:
-		p.Why = "No provider incidents open"
-	}
-	p.Score = clampScore(score)
-	return p
+	return ss.part(p)
 }
 
 func titleCase(s string) string {
