@@ -31,7 +31,7 @@
 <div class="vignette" aria-hidden="true"></div>
 
 {{/*
-  The chrome is two panels, 00 and 16. Under 1900px the console wrapper is
+  The chrome is two panels, 00 and 20. Under 1900px the console wrapper is
   display: contents, so they are the first and last rows of the page. From
   1900px it is a sticky column down the left, since there is width to spare.
 */}}
@@ -85,6 +85,10 @@
           <span class="readout-val" aria-live="polite"><span class="pip"></span><span data-rebuild-label>RERUN</span></span>
         </button>
       </div>
+      <a class="readout day" href="#day" data-day-readout data-level="{{.State.Day.Level}}" aria-label="Day score">
+        <span class="readout-key">DAY</span>
+        <span class="readout-val"><span class="pip"></span><b data-day-score>{{if .State.Day.Known}}{{.State.Day.Score}}{{else}}&mdash;{{end}}</b><span class="dw" data-day-label>{{.State.Day.Label}}</span></span>
+      </a>
       <div class="readout link" data-live data-state="connecting">
         <span class="readout-key">LINK</span>
         <span class="readout-val"><span class="pip"></span><span data-live-label>INIT</span></span>
@@ -97,7 +101,7 @@
   <div class="bracket tl"></div><div class="bracket tr"></div>
   <div class="bracket bl"></div><div class="bracket br"></div>
   <header class="panel-head">
-    <span class="idx">19</span>
+    <span class="idx">20</span>
     <h2>STATUS</h2>
     <span class="rule"></span>
     <span class="panel-meta">&copy;&nbsp;{{.Year}}&nbsp;{{upper .AuthorName}}</span>

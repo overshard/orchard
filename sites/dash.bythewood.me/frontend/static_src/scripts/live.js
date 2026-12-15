@@ -1514,6 +1514,67 @@ function renderVerdict(adv, incidents) {
   host.replaceChildren(el("span", "v-head", head), sayNode, el("span", "v-when", when));
 }
 
+function dayPartNode(p) {
+  const li = el("li");
+  li.dataset.level = p.level;
+  li.append(el("span", "k", p.key), el("span", "wt", `${p.weight}%`));
+  const meter = el("span", "meter");
+  const fill = el("i", "fill");
+  fill.style.width = `${p.score}%`;
+  const tick = el("i", "tick");
+  tick.style.left = "50%";
+  meter.append(fill, tick);
+  li.append(meter, el("span", "v", p.known ? String(p.score) : "\u2014"), el("span", "why", p.why));
+  return li;
+}
+
+function renderDay(day) {
+  if (!day) return;
+  const score = day.known ? String(day.score) : "\u2014";
+
+  const readout = document.querySelector("[data-day-readout]");
+  if (readout) {
+    readout.dataset.level = day.level;
+    setText(readout.querySelector("[data-day-score]"), score);
+    setText(readout.querySelector("[data-day-label]"), day.label);
+  }
+
+  const panel = document.querySelector("[data-day]");
+  if (!panel) return;
+  panel.dataset.level = day.level;
+  setText(panel.querySelector("[data-day-date]"), `${day.date} / NEW YORK`);
+  setText(panel.querySelector("[data-day-band]"), day.label);
+  setText(panel.querySelector("[data-day-verdict]"), day.verdict);
+
+  const flag = panel.querySelector("[data-day-flag]");
+  if (flag) {
+    setText(flag, day.flag || "");
+    flag.hidden = !day.flag;
+  }
+
+  const gauge = panel.querySelector("[data-day-gauge] svg");
+  if (gauge) {
+    setAttr(gauge.querySelector(".arc"), "stroke-dasharray", `${day.score} 100`);
+    setText(gauge.querySelector(".num"), score);
+    setAttr(gauge, "aria-label", day.known ? `Day score ${day.score} of 100, ${day.label}` : "Day score waiting");
+  }
+
+  panel.querySelector("[data-day-parts]")?.replaceChildren(...(day.parts || []).map(dayPartNode));
+
+  const hist = panel.querySelector("[data-day-history]");
+  if (hist) {
+    hist.replaceChildren(
+      ...(day.history || []).map((d) => {
+        const bar = el("i");
+        bar.dataset.level = d.level || "";
+        bar.style.height = `${d.score}%`;
+        bar.title = d.level ? `${d.day} ${d.score}` : `${d.day} NO SCORE`;
+        return bar;
+      }),
+    );
+  }
+}
+
 function render(state) {
   lastState = state;
   // First, so a panel that throws on a frame cannot swallow a warning.
@@ -1547,6 +1608,7 @@ function render(state) {
   if (changed("systems", state.systems)) renderSystems(state.systems);
   if (changed("guarded", state.guarded)) renderGuard(state.guarded);
   if (changed("footer", [state.ahead, state.next_brief])) renderFooter(state.ahead, state.next_brief);
+  if (changed("day", state.day)) renderDay(state.day);
 }
 
 // EventSource reconnects on its own, but only for a clean disconnect. An error

@@ -355,3 +355,17 @@ The panel is saved to `advisories.json` on the volume after every run and loaded
 on boot, and a run within three hours of the saved one is skipped unless it was
 partial, so a run of deploys doesn't spend GitHub's hour of unauthenticated
 calls and a source that failed is retried on the next half hour.
+
+**DAY is a score from 0 to 100 for how the day is going, built in `day.go` from
+what the other panels already hold.** It makes no requests and no model scores
+it. Weather, markets and the news read are 30, 30 and 25 of it, the weekday and
+federal holidays 10 and provider incidents 5, each on a fixed scale where 50 is
+an ordinary day, and the total is the weighted average of the parts that are
+known. The calendar alone doesn't make a total, so a cold start reads WAITING.
+It's rebuilt in `Store.update` on every frame, so it can never disagree with
+the panels it reads. A severe or extreme NWS alert caps the weather part
+instead of nudging it, and any big part under 20 gets called out under the
+gauge, since one awful part can average away. Holidays are worked out from
+their rules so nothing needs adding each year. Each New York day's last total
+goes to `day.json` on the volume, written from the minute ticker, for the
+thirty day strip.

@@ -371,12 +371,49 @@
     <p class="footnote" data-advisories-note>{{template "advisories-note" .State.Advisories}}</p>
   </section>
 </div>
+<div class="band day-band" id="day">
+  <section class="panel day" data-panel="day" data-day data-level="{{.State.Day.Level}}">
+    <div class="bracket tl"></div><div class="bracket tr"></div>
+    <div class="bracket bl"></div><div class="bracket br"></div>
+    <header class="panel-head">
+      <span class="idx">17</span>
+      <h2>DAY</h2>
+      <span class="rule"></span>
+      <span class="panel-meta" data-day-date>{{.State.Day.Date}} / NEW YORK</span>
+    </header>
+    <div class="day-body">
+      <div class="day-score">
+        <div data-day-gauge>{{template "day-gauge" .State.Day}}</div>
+        <span class="day-label" data-day-band>{{.State.Day.Label}}</span>
+        <p class="day-verdict" data-day-verdict>{{.State.Day.Verdict}}</p>
+        <p class="day-flag" data-day-flag{{if not .State.Day.Flag}} hidden{{end}}>{{.State.Day.Flag}}</p>
+      </div>
+      <div class="day-table">
+        <div class="day-cols" aria-hidden="true"><span>PART</span><span>WT</span><span>0 / 50 / 100</span><span>SCORE</span><span>WHY</span></div>
+        <ul class="day-parts" data-day-parts>{{range .State.Day.Parts}}{{template "day-part" .}}{{end}}</ul>
+      </div>
+      <div class="day-side">
+        <span class="day-k">LAST 30 DAYS</span>
+        <span class="day-hist" data-day-history aria-label="Day score, last 30 days">{{template "day-history" .State.Day.History}}</span>
+        <span class="day-axis"><span>30D AGO</span><span>50 LINE</span><span>TODAY</span></span>
+        <ul class="day-bands">
+          <li data-level="great"><i></i>80+ GREAT</li>
+          <li data-level="good"><i></i>60 GOOD</li>
+          <li data-level="typical"><i></i>45 TYPICAL</li>
+          <li data-level="rough"><i></i>25 ROUGH</li>
+          <li data-level="awful"><i></i>0 AWFUL</li>
+        </ul>
+      </div>
+    </div>
+    <p class="footnote">50 IS AN ORDINARY DAY FOR EACH PART. WEIGHTED AVERAGE OF THE PARTS WE HAVE. FIXED SCALES IN GO, NO MODEL SCORES IT.</p>
+  </section>
+</div>
 <div class="band uplink-band">
   <section class="panel uplink" data-panel="uplink">
     <div class="bracket tl"></div><div class="bracket tr"></div>
     <div class="bracket bl"></div><div class="bracket br"></div>
     <header class="panel-head">
-      <span class="idx">17</span>
+      <span class="idx">18</span>
       <h2>UPLINK</h2>
       <span class="rule"></span>
       <span class="panel-meta">UPSTREAM</span>
@@ -400,7 +437,7 @@
     <div class="bracket tl"></div><div class="bracket tr"></div>
     <div class="bracket bl"></div><div class="bracket br"></div>
     <header class="panel-head">
-      <span class="idx">18</span>
+      <span class="idx">19</span>
       <h2>POND</h2>
       <span class="rule"></span>
       <a class="panel-meta" href="https://pond.bythewood.me/" rel="noopener" target="_blank" data-pond-go>VISIT &#8599;</a>

@@ -356,7 +356,7 @@ and slim footer all sit in the same 1320px column, with only their backgrounds
 running edge to edge. dash broke this until 2026-10-09 with a rail and a status
 line running past a capped `main`.
 
-**dash's chrome is panel 00 and panel 19.** The header is a panel like any other,
+**dash's chrome is panel 00 and panel 20.** The header is a panel like any other,
 DASH large with a boxed `MODEL BW-07 / SERIES ORCHARD` plate under it and the
 readouts as tiles on the market cards' hairline grid, the two blocks exactly the
 same height so their edges line up. The footer is a rating plate, the sticker on
@@ -469,7 +469,17 @@ UPLINK names them all. It says when the next brief is due and the next four
 market moving dates, CPI, PPI, jobs, JOLTS, GDP, PCE and the Fed, with the label
 in amber.
 
-**POND, panel 18, sits beside UPLINK** in a column of its own, since adding a
+**DAY, panel 17, sits between ADVISORIES and UPLINK** on a row of its own, with
+a small DAY tile in panel 00 that links down to it. The tile is the score and its
+band word, and the word drops under 1560px so the readouts still fit. The panel
+is a half circle gauge, a row per part with its weight, a bar from 0 to 100 with
+a tick at 50 and the reason in words, and thirty days of totals beside it. One
+colour per band runs through both, green for good and great, the muted text for
+typical, amber for rough and red for awful, set as `--day` off `data-level`. It
+goes to two columns at 1340px with the history under them, and on a phone the
+reason drops under each bar.
+
+**POND, panel 19, sits beside UPLINK** in a column of its own, since adding a
 seventh to the local band would leave a hole at every width. It's the visitor's
 frog from pond, or the house frog when they have none, drawn from a copy of
 pond's `frog.js` at 3px a cell in amber with dim amber for the belly and legs,
@@ -1273,7 +1283,7 @@ below live as tokens at the top of `frontend/src/index.css`.
 | `cron` | suite | On the suite. Jobs, a month calendar, runs, a job form and keys, with `app.css` holding only what is cron's own |
 | `dns` | suite | On the suite. Overview, a live log with a drawer per lookup to allow or block it at any width, devices with their setup and a check that this browser uses it, and lists with my rules and a domain check |
 | `pass` | suite | On the suite. Overview, logins and devices read from Vaultwarden's database, and an account page for signups, two step login and signing every device out, since there's no web vault |
-| `dash` | amber | Hand written CSS. Scanlines, vignette, JetBrains Mono and Space Grotesk. Panel 00 and panel 16 for chrome, a spine past 1900px. A `NOTIFY` switch in panel 00, and a `BRIEFS` rerun beside it that only appears signed in |
+| `dash` | amber | Hand written CSS. Scanlines, vignette, JetBrains Mono and Space Grotesk. Panel 00 and panel 20 for chrome, a spine past 1900px. A `NOTIFY` switch in panel 00, a `DAY` score that links to its panel, and a `BRIEFS` rerun beside it that only appears signed in |
 | `pond` | none | Hand written CSS. A game in the Lantern direction, a night pond with lamp yellow keys, Inter with a Pixelify Sans wordmark, and colour pixel art in its pictures. Dive is full screen on a phone |
 | `blog`, `isaacbythewood.com` | neither | Separate identities. Nothing here applies to them |
 

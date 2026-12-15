@@ -1472,6 +1472,155 @@ main {
 .alert.advisory .hl a { color: var(--text); }
 .alert.advisory .hl a:hover { color: var(--amber); }
 
+// Day -------------------------------------------------------------------------
+
+// One colour per band, on the readout in 00 and through the panel, so the tile
+// and the gauge it links to always agree.
+[data-level="great"], [data-level="good"] { --day: var(--up); }
+[data-level="typical"] { --day: var(--muted); }
+[data-level="rough"] { --day: var(--amber); }
+[data-level="awful"] { --day: var(--down); }
+[data-level="unknown"] { --day: var(--faint); }
+
+.readout.day {
+  color: inherit;
+  &:hover { background: var(--panel-2); }
+  &:focus-visible { outline: 1px solid var(--amber); outline-offset: -1px; }
+  .pip { background: var(--day, var(--dim)); }
+  b { font-weight: 700; color: var(--day, var(--text)); }
+  .dw { font-size: 10px; letter-spacing: var(--track); color: var(--day, var(--dim)); }
+}
+
+.day-band { grid-template-columns: minmax(0, 1fr); }
+
+.day {
+  .day-body {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr) 280px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .day-score {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .day-gauge {
+    display: block;
+    width: 220px;
+    height: auto;
+    .track, .arc { fill: none; stroke-width: 14; }
+    .track { stroke: var(--line); }
+    .arc { stroke: var(--day); transition: stroke-dasharray 0.6s ease; }
+    .mid { stroke: var(--faint); stroke-width: 1; }
+    .num { fill: var(--day); font-family: var(--grotesk); font-weight: 700; font-size: 52px; text-anchor: middle; }
+    .end { fill: var(--dim); font-family: var(--mono); font-size: 10px; text-anchor: middle; }
+  }
+
+  .day-label { font-family: var(--grotesk); font-weight: 700; font-size: 13px; letter-spacing: 0.22em; color: var(--day); }
+  .day-verdict { margin: 0; font-size: 12px; color: var(--muted); text-align: center; }
+  .day-flag {
+    margin: 4px 0 0;
+    padding: 6px 10px;
+    font-size: 10px;
+    letter-spacing: var(--track);
+    text-align: center;
+    color: var(--down);
+    border: 1px solid rgba(255, 95, 77, 0.4);
+    background: var(--down-soft);
+  }
+
+  .day-table { border: 1px solid var(--line); min-width: 0; }
+
+  .day-cols, .day-parts li {
+    display: grid;
+    grid-template-columns: 48px 36px minmax(110px, 160px) 40px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+    padding: 0 12px;
+  }
+
+  .day-cols {
+    padding-top: 6px;
+    padding-bottom: 6px;
+    font-size: 9px;
+    letter-spacing: var(--track);
+    color: var(--faint);
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .day-parts {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+
+    li { min-height: 38px; padding-top: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+    li:last-child { border-bottom: 0; }
+    .k { font-size: 11px; letter-spacing: var(--track); color: var(--amber); }
+    .wt { font-size: 10px; color: var(--dim); }
+    .v { font-size: 14px; font-weight: 700; color: var(--day); }
+    .why { font-size: 11px; color: var(--muted); min-width: 0; }
+
+    .meter {
+      position: relative;
+      display: block;
+      height: 8px;
+      background: var(--void);
+      border: 1px solid var(--line-hot);
+
+      .fill { position: absolute; inset: 0 auto 0 0; min-width: 2px; background: var(--day); transition: width 0.4s ease; }
+      .tick { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--dim); }
+    }
+  }
+
+  .day-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .day-k { font-size: 10px; letter-spacing: var(--track); color: var(--faint); }
+
+  .day-hist {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 64px;
+    border-bottom: 1px solid var(--line);
+
+    &::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 50%;
+      border-top: 1px dashed var(--line-hot);
+    }
+
+    i { flex: 1; min-height: 1px; background: var(--line-hot); }
+    i:last-child { background: var(--day); }
+  }
+
+  .day-axis { display: flex; justify-content: space-between; font-size: 9px; letter-spacing: var(--track); color: var(--faint); }
+
+  .day-bands {
+    list-style: none;
+    margin: 6px 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    font-size: 9px;
+    letter-spacing: var(--track);
+    color: var(--dim);
+
+    li { display: flex; align-items: center; gap: 7px; }
+    i { width: 7px; height: 7px; background: var(--day); }
+  }
+
+  .footnote { margin: 12px 0 0; font-size: 9px; letter-spacing: var(--track); color: var(--faint); }
+}
+
 // UPLINK keeps the width and POND takes a narrow column beside it.
 .uplink-band {
   grid-template-columns: minmax(0, 1fr) minmax(280px, 0.28fr);
@@ -2900,6 +3049,7 @@ main {
   // Seven readouts squeeze below here, so BRIEFS keeps the time and its colour
   // and drops the word.
   .readout.rebuild .rb-word { display: none; }
+  .readout.day .dw { display: none; }
 }
 
 @media (max-width: 1340px) {
@@ -2909,6 +3059,11 @@ main {
   // LOBSTERS alone on a row of its own.
   .news-band { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .news-band .today { grid-column: 1 / -1; }
+}
+
+@media (max-width: 1340px) {
+  .day .day-body { grid-template-columns: 220px minmax(0, 1fr); }
+  .day .day-side { grid-column: 1 / -1; }
 }
 
 // Tablet.
@@ -2969,6 +3124,18 @@ main {
   .readout[data-readout="utc"],
   .readout[data-readout="date"] { display: none; }
   .readout, .readout-btn { padding: 8px 10px; }
+
+  // The score stays and the parts drop under their names, with the reason on a
+  // line of its own across the row.
+  .day .day-body { grid-template-columns: minmax(0, 1fr); }
+  .day .day-cols { display: none; }
+  .day .day-parts li {
+    grid-template-columns: 44px 32px minmax(0, 1fr) 30px;
+    row-gap: 4px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .day .day-parts .why { grid-column: 1 / -1; }
   .rating .ahead .ev { display: block; }
   .rating .ahead .ev + .ev { margin-left: 0; }
   .rating .ahead .ev:nth-child(n + 3) { display: none; }

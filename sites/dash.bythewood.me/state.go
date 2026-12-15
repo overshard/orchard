@@ -38,6 +38,7 @@ type State struct {
 	Guarded       []string   `json:"guarded"`
 	Ahead         []Upcoming `json:"ahead"`
 	NextBrief     string     `json:"next_brief"`
+	Day           Day        `json:"day"`
 
 	// What a browser with notifications on is told about, rebuilt by each
 	// poller from what it just fetched.
@@ -69,10 +70,14 @@ type Store struct {
 	// Where the security panel is saved, empty in tests.
 	advisoriesPath string
 
+	days *dayBook
+
 	hub *Hub
 }
 
-func NewStore(hub *Hub) *Store { return &Store{hub: hub, comments: newCommentBook()} }
+func NewStore(hub *Hub) *Store {
+	return &Store{hub: hub, comments: newCommentBook(), days: loadDayBook("")}
+}
 
 func (s *Store) Snapshot() State {
 	s.mu.RLock()
@@ -85,7 +90,10 @@ func (s *Store) Snapshot() State {
 func (s *Store) update(f func(*State)) {
 	s.mu.Lock()
 	f(&s.state)
-	s.state.Updated = time.Now().UTC().Format(time.RFC3339)
+	now := time.Now()
+	s.state.Updated = now.UTC().Format(time.RFC3339)
+	s.state.Day = buildDay(s.state, now, s.days.days)
+	s.days.record(s.state.Day, now)
 	snapshot := s.state
 	s.mu.Unlock()
 
@@ -254,9 +262,11 @@ func (s *Store) Run(ctx context.Context, g *Guard) {
 			select {
 			case <-ctx.Done():
 				g.Flush()
+				s.saveDays()
 				return
 			case <-t.C:
 				g.Flush()
+				s.saveDays()
 				s.mu.RLock()
 				rs := s.releases
 				s.mu.RUnlock()
@@ -527,6 +537,24 @@ func (s *Store) refreshSystems(ctx context.Context, g *Guard) {
 		st.Feeds = g.Feeds(time.Now())
 		st.Guarded = g.Status()
 	})
+}
+
+// LoadDays reads the strip of earlier days off the volume before the first frame.
+func (s *Store) LoadDays(path string) {
+	b := loadDayBook(path)
+	s.mu.Lock()
+	s.days = b
+	s.mu.Unlock()
+}
+
+func (s *Store) saveDays() {
+	s.mu.Lock()
+	days, dirty := s.days.snapshot()
+	path := s.days.path
+	s.mu.Unlock()
+	if dirty {
+		saveDayBook(path, days)
+	}
 }
 
 // LoadAdvisories puts the last saved check on the page before the first poll.

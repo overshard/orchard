@@ -140,6 +140,7 @@ func realMain() error {
 	hub := NewHub()
 	guard := NewGuard(dataDir)
 	store := NewStore(hub)
+	store.LoadDays(filepath.Join(dataDir, "day.json"))
 	store.LoadAdvisories(filepath.Join(dataDir, "advisories.json"))
 
 	s := &site{
