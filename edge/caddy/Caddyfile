@@ -75,6 +75,22 @@
 	log_append component edge
 
 	import encoded
+	import securitytxt
+}
+
+# RFC 9116, where to report a security problem. Expires is required and a file
+# past it is ignored, so the date needs moving forward before it passes.
+(securitytxt) {
+	handle /.well-known/security.txt {
+		header Content-Type "text/plain; charset=utf-8"
+		respond <<TXT
+			Contact: mailto:isaac@bythewood.me
+			Expires: 2027-12-16T00:00:00Z
+			Preferred-Languages: en
+			Canonical: https://{host}/.well-known/security.txt
+
+			TXT 200
+	}
 }
 
 # Caddy matches on the decoded, cleaned path but proxies the raw one, so
