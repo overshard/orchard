@@ -42,7 +42,8 @@ var budgets = map[string]budget{
 	"npr":       {perHour: 120, pace: 2 * time.Second},
 	"bbc":       {perHour: 60, pace: 2 * time.Second},
 	// The brief feeds are read four times a day, a few requests each.
-	"googlenews": {perHour: 30, pace: 2 * time.Second},
+	// Google News answers 429 to a second search a couple of seconds after the first.
+	"googlenews": {perHour: 30, pace: 30 * time.Second},
 	"dowjones":   {perHour: 30, pace: 2 * time.Second},
 	"thehill":    {perHour: 30, pace: 2 * time.Second},
 	"newsnation": {perHour: 30, pace: 2 * time.Second},
