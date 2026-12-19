@@ -21,6 +21,7 @@ inbound port.
 | `sites/pass.bythewood.me/` | Vaultwarden for the Bitwarden apps, and a page of every sign in and device it has seen |
 | `sites/cron.bythewood.me/` | A calendar of events and todos with alerts, plus scheduled checks, pushed to a phone over ntfy |
 | `sites/pond.bythewood.me/` | A virtual pet game. Every visitor gets a frog of their own, kept by six words in a cookie |
+| `sites/work.bythewood.me/` | A pretend remote desktop where AI agents work an office job. Every name and number is made up, and the sheet, the mail and the prompt all answer |
 | `edge/` | The shared cloudflared tunnel, the Caddy behind it, and ntfy for alerts |
 
 ## Requirements

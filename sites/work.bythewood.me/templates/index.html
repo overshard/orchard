@@ -1,0 +1,56 @@
+{{ define "main" }}
+<div id="desk">
+<div class="rd">
+  <span><i class="led"></i><b>hp-ops</b> 10.20.4.17</span>
+  <span class="hide" id="rdres"></span>
+  <span class="hide">latency <b id="rdms">24 ms</b></span>
+  <span class="hide"><b id="rdfps">60</b> fps</span>
+  <span class="hide">encrypted · clipboard shared</span>
+  <span class="sp"></span>
+  <button id="rdfs">Fullscreen</button>
+  <button id="rdx">Disconnect</button>
+</div>
+<div id="veil"><b>hp-ops</b><span id="veilmsg">Connecting…</span><button id="veilbtn">Reconnect</button></div>
+<header class="bar">
+  <span class="ws" id="ws"><button data-w="0" class="on">1 all</button><button data-w="1">2 finance</button><button data-w="2">3 markets</button><button data-w="3">4 code</button></span>
+  <span class="hide" id="focus">agents@hp-ops</span>
+  <span class="sp"></span>
+  <span class="hide">run <b id="runid">r-4471</b></span>
+  <span class="hide">cpu <b id="cpu">12%</b></span>
+  <span class="hide">mem <b id="mem">9.4G</b></span>
+  <span class="hide">vpn <b class="ok">up</b></span>
+  <span class="hide">speed <b id="spd">1×</b></span>
+  <button id="pz">pause</button>
+  <b id="clock"></b>
+</header>
+
+<main id="grid"></main>
+
+<form id="ask" autocomplete="off">
+  <span>▸</span>
+  <input id="q" placeholder='tell the agents what to do, or try "NRVA", "pause", "faster", "help"' aria-label="Ask the agents">
+</form>
+<footer class="status">
+  <span class="blk">hp-ops</span>
+  <span id="st1">4 agents</span>
+  <span id="st2"></span>
+  <span class="sp"></span>
+  <span>sim · every name and number here is made up</span>
+</footer>
+
+<div id="pool">
+  <section class="win" id="term" style="--w:1.25"><h2><i class="dot acting"></i><span class="app">kitty</span><span class="ttl">agents@hp-ops: ~/ops</span><span class="pm" id="termpm"></span></h2><div class="body"></div></section>
+  <section class="win" id="sheet" style="--w:1.1"><h2><i class="dot"></i><span class="app">calc</span><span class="ttl">sheet</span><span class="pm">click a number to edit it</span></h2><div class="body"></div></section>
+  <section class="win" id="market" style="--w:1.1"><h2><i class="dot"></i><span class="app">tape</span><span class="ttl">markets</span> paper<span class="pm" id="mkpm"></span></h2><div class="body"><div class="chart"><canvas id="cchart"></canvas></div><div class="watch" id="watch"></div></div></section>
+  <section class="win" id="mail"><h2><i class="dot"></i><span class="app">mail</span><span class="ttl">inbox</span><span class="pm" id="mailpm"></span></h2><div class="body"><div class="mlist" id="mlist"></div><div class="mread" id="mread"></div></div></section>
+  <section class="win" id="code"><h2><i class="dot"></i><span class="app">nvim</span><span class="ttl">editor</span><span class="pm">forge</span></h2><div class="body"></div></section>
+  <section class="win" id="agents"><h2><i class="dot"></i><span class="app">agents</span><span class="ttl">roster</span><span class="pm" id="agpm"></span></h2><div class="body"><div id="roster"></div><div class="q" id="queue"></div></div></section>
+  <section class="win" id="thru"><h2><i class="dot"></i><span class="app">btop</span><span class="ttl">throughput</span> tokens/s<span class="pm" id="thpm"></span></h2><div class="body"><div class="trace"><canvas id="cthru"></canvas></div><div class="tiles"><div><b id="t-tok">0</b>tokens</div><div><b id="t-done">0</b>tasks</div><div><b id="t-cost">$0.00</b>spend</div><div><b id="t-q">0</b>queued</div></div></div></section>
+  <section class="win" id="pipe"><h2><i class="dot"></i><span class="app">jobs</span><span class="ttl">jobs</span> month end close<span class="pm" id="pipepm"></span></h2><div class="body"></div></section>
+  <section class="win" id="heat"><h2><i class="dot"></i><span class="app">tape</span><span class="ttl">sectors</span> today<span class="pm">paper</span></h2><div class="body"></div></section>
+  <section class="win" id="logs"><h2><i class="dot"></i><span class="app">journalctl</span><span class="ttl">services</span> log<span class="pm">tail -f</span></h2><div class="body"></div></section>
+  <section class="win" id="book"><h2><i class="dot"></i><span class="app">tape</span><span class="ttl">depth</span><span class="pm" id="bookpm"></span></h2><div class="body"></div></section>
+  <section class="win" id="cal"><h2><i class="dot"></i><span class="app">calendar</span><span class="ttl">today</span><span class="pm">courier takes notes</span></h2><div class="body"></div></section>
+</div>
+</div>
+{{ end }}

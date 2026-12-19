@@ -1,0 +1,53 @@
+name: orchard-work
+
+# No published ports. Caddy reaches this by container name on the shared network.
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: orchard-work
+    restart: unless-stopped
+    environment:
+      GOMEMLIMIT: 150MiB
+      LOGGING_TOKEN: ${LOGGING_TOKEN:?run make logging-token}
+    # Longer than Docker's 10s default, because shutdown drains the log shipper
+    # queue. Without it a slow drain means SIGKILL.
+    stop_grace_period: 30s
+    # An init as PID 1 reaps any child process this site ever execs, which
+    # otherwise piles up as zombies until the container hits its process limit.
+    init: true
+    # Equal to the memory limit, so a container at its cap is killed and not swapped.
+    memswap_limit: 192M
+    # A ceiling to fail against rather than a target, since this machine is also
+    # a workstation.
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 192M
+          pids: 128
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges=true
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    # Otherwise container logs grow unbounded on a workstation.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks: [edge]
+
+networks:
+  edge:
+    name: orchard-edge
+    external: true

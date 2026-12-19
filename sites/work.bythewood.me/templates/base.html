@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ .Title }}</title>
+  <meta name="description" content="{{ .Description }}">
+  <meta name="theme-color" content="#111315">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111315'/%3E%3Cpath d='M6 9h20v12H6zM12 25h8' fill='none' stroke='%23d9b45a' stroke-width='2.6'/%3E%3C/svg%3E">
+
+  {{ range .Styles }}<link href="{{ . }}" rel="stylesheet">{{ end }}
+
+  {{- if .AnalyticsID }}
+  <script src="https://analytics.bythewood.me/static/collector.js" data-collector-id="{{ .AnalyticsID }}" async></script>
+  {{- end }}
+</head>
+
+<body>
+  {{ template "main" . }}
+
+  <script type="module" src="{{ .Script }}"></script>
+</body>
+</html>
