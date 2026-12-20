@@ -36,8 +36,8 @@ func (s *site) chrome(on string, day dayStats, m Month) suite.Page {
 	return p
 }
 
-// modeName says what answers right now, Claude or the card, so no page claims
-// the other.
+// modeName says what answers right now, Claude or the upstream model, so no
+// page claims the other.
 func (s *site) modeName() string {
 	if s.claude != nil {
 		return "claude"
@@ -114,4 +114,11 @@ func (s *site) keyUses(m Month, now time.Time) map[int64]*keyUse {
 		}
 	}
 	return out
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }

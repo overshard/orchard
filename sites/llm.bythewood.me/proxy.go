@@ -1,4 +1,4 @@
-// The gateway is an OpenAI shaped proxy in front of llama-swap that checks an
+// The gateway is an OpenAI shaped proxy in front of a model server that checks an
 // API key, forwards the request and logs what was asked and what came back. Every
 // caller already speaks that shape, so this costs them a base url and a header.
 package main
@@ -6,7 +6,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -69,10 +68,6 @@ func (s *site) requireKey(next func(http.ResponseWriter, *http.Request, Key)) ht
 // caller that streams is the one whose output is most worth keeping.
 func (s *site) completions(w http.ResponseWriter, r *http.Request, k Key) {
 	started := time.Now()
-	background := r.Header.Get(backgroundHeader) == "1"
-	if background && s.claude == nil && s.refuseBackground(w, r, k) {
-		return
-	}
 	if s.claude != nil && !s.claudeAllowed(w, k) {
 		return
 	}
@@ -111,9 +106,6 @@ func (s *site) completions(w http.ResponseWriter, r *http.Request, k Key) {
 	}
 	up.Header.Set("Content-Type", "application/json")
 
-	s.card.inflight.Add(1)
-	defer s.card.inflight.Add(-1)
-	s.card.background.Store(background)
 	resp, err := s.client.Do(up)
 	if err != nil {
 		call.Err = err.Error()
@@ -281,99 +273,6 @@ func summarise(out []byte) (string, int, int, float64) {
 		text = "[tool calls: " + string(mustJSON(resp.Choices[0].Message.ToolCalls)) + "]"
 	}
 	return text, resp.Usage.PromptTokens, resp.Usage.CompletionTokens, resp.Timings.PredictedPerSec
-}
-
-// llama-swap keeps its own state outside the OpenAI shape, at the root and on a
-// GET. Unload changes what's on the card so the gateway takes a POST for it, and
-// neither is logged since there's no prompt in either one.
-const (
-	swapRunning = "/running"
-	swapUnload  = "/unload"
-)
-
-// swapModel is llama-swap's own row with the command line and the port it
-// picked left off. Those name a path on this machine and a loopback address,
-// which are nobody's business past this container.
-type swapModel struct {
-	Model string `json:"model"`
-	Name  string `json:"name"`
-	State string `json:"state"`
-}
-
-// running says whether the weights are resident. Every caller here shares one
-// card, so a dashboard that wants to show the GPU as free or busy asks this
-// instead of guessing from the last call it made.
-func (s *site) running(w http.ResponseWriter, r *http.Request, _ Key) {
-	if s.claude != nil {
-		writeJSON(w, map[string]any{"loaded": false, "models": []swapModel{}})
-		return
-	}
-	var body struct {
-		Running []swapModel `json:"running"`
-	}
-	if err := s.swap(r.Context(), swapRunning, &body); err != nil {
-		slog.Error("asking what is loaded", "err", err)
-		http.Error(w, "the model server is not answering", http.StatusBadGateway)
-		return
-	}
-	out := struct {
-		Loaded bool        `json:"loaded"`
-		Models []swapModel `json:"models"`
-	}{Models: body.Running}
-	if out.Models == nil {
-		out.Models = []swapModel{}
-	}
-	for _, m := range out.Models {
-		// A model on its way off the card isn't one anybody can use, and
-		// calling it loaded would offer an unload that does nothing.
-		if m.State != "stopping" {
-			out.Loaded = true
-		}
-	}
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(out)
-}
-
-// unload takes the weights off the card now instead of at the end of the idle
-// ttl, since the machine is a desktop too. It answers once the process is gone,
-// not once the request was sent, so the answer means the card is free.
-func (s *site) unload(w http.ResponseWriter, r *http.Request, k Key) {
-	if s.claude != nil {
-		writeJSON(w, map[string]any{"loaded": false})
-		return
-	}
-	if err := s.swap(r.Context(), swapUnload, nil); err != nil {
-		slog.Error("unloading the model", "err", err, "caller", k.Name)
-		http.Error(w, "the model server is not answering", http.StatusBadGateway)
-		return
-	}
-	slog.Info("unloaded the model", "caller", k.Name)
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = w.Write([]byte(`{"loaded":false}`))
-}
-
-// swap calls one of llama-swap's own endpoints and decodes the answer, with
-// into left nil when there is nothing worth reading back.
-func (s *site) swap(ctx context.Context, path string, into any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.upstream+path, nil)
-	if err != nil {
-		return err
-	}
-	resp, err := s.client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("the model server answered %d", resp.StatusCode)
-	}
-	if into == nil {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
-		return nil
-	}
-	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(into)
 }
 
 // passthrough carries the endpoints that aren't a completion, like the model

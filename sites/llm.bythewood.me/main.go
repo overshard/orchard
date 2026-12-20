@@ -1,5 +1,4 @@
-// llm.bythewood.me holds one model on one card for every service, since a
-// llama-swap per service on an 8GB card evicts whichever was used last. It hands
+// llm.bythewood.me is the one place every service asks for a model. It hands
 // out API keys and logs every call unless the caller marks it incognito.
 package main
 
@@ -52,10 +51,8 @@ type site struct {
 	tpl      *template.Template
 	client   *http.Client
 	upstream string
-	gpuProbe string
 	model    string
 	retain   time.Duration
-	card     cardGate
 	// Set when ANTHROPIC_API_KEY is, and then every completion goes to Claude.
 	claude *claude
 	budget float64
@@ -83,8 +80,7 @@ func main() {
 func realMain() error {
 	var (
 		addr     = flag.String("addr", env("LLM_ADDR", listenAddr), "listen address")
-		upstream = flag.String("upstream", env("LLM_UPSTREAM", "http://swap:8091"), "llama-swap base url")
-		gpuProbe = flag.String("gpu", env("LLM_GPU", "http://gpu:8092"), "gpu probe base url")
+		upstream = flag.String("upstream", env("LLM_UPSTREAM", "http://127.0.0.1:8080"), "OpenAI style server used when there is no Claude key")
 		model    = flag.String("model", env("LLM_MODEL", "local"), "the model name callers ask for")
 		dbPath   = flag.String("db", env("LLM_DB", "data/llm.db"), "database path")
 		retain   = flag.Duration("retain", 90*24*time.Hour, "how long a logged call is kept")
@@ -146,14 +142,12 @@ func realMain() error {
 		auth:     web.NewAuthenticator(),
 		store:    store,
 		upstream: strings.TrimSuffix(*upstream, "/"),
-		gpuProbe: strings.TrimSuffix(*gpuProbe, "/"),
 		model:    *model,
 		retain:   *retain,
-		// No timeout on the client, since a cold model load plus a long generation
-		// runs past any value worth picking and the caller's own context bounds it.
+		// No timeout on the client, since a long generation runs past any value
+		// worth picking and the caller's own context bounds it.
 		client: &http.Client{},
 	}
-	s.card.started = time.Now()
 	if key := os.Getenv("ANTHROPIC_API_KEY"); key != "" {
 		s.claude = newClaude(key, env("LLM_CLAUDE_MODEL", defaultClaudeModel))
 		s.upstream = "the Anthropic API as " + s.claude.model
@@ -201,16 +195,6 @@ func realMain() error {
 	mux.HandleFunc("POST /v1/embeddings", s.requireKey(s.passthrough))
 	// Web search for a caller that wants the hits, not an answer.
 	mux.HandleFunc("POST /v1/search", s.requireKey(s.search))
-	mux.HandleFunc("POST /v1/images/generations", s.requireKey(s.images))
-	mux.HandleFunc("POST /v1/images/edits", s.requireKey(s.images))
-	// What's on the card, and a way to take it off before the idle ttl runs out.
-	// Neither loads anything, so a caller can poll the first as often as it likes
-	// without keeping the weights awake.
-	mux.HandleFunc("GET /v1/running", s.requireKey(s.running))
-	mux.HandleFunc("POST /v1/unload", s.requireKey(s.unload))
-	// Whether the desktop is using the card, for callers that run on a timer
-	// and would rather wait than load a model on top of a game.
-	mux.HandleFunc("GET /v1/gpu", s.requireKey(s.gpu))
 
 	// None of this is for a stranger, and without a robots.txt of our own the edge
 	// serves a default that restricts nothing. The noindex meta tag needs this
@@ -221,7 +205,10 @@ func realMain() error {
 		_, _ = w.Write([]byte("User-agent: *\nDisallow: /\n"))
 	})
 
-	mux.HandleFunc("GET /healthz", s.healthz)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		fmt.Fprintln(w, "ok")
+	})
 
 	slog.Info("llm listening", "addr", *addr, "upstream", s.upstream, "model", s.model)
 	return web.Serve(*addr, web.Chain(mux, web.Recovered, web.Logged, web.SecurityHeaders(csp()), web.SameOrigin()))

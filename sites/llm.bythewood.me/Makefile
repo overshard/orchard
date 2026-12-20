@@ -4,10 +4,8 @@
 # build reads both off disk on every request, so an edit shows on a reload with
 # no restart and there's no manifest to wait for.
 #
-# The model server and the gpu probe are names on compose's private network, so
-# a dev run serves its pages and can't reach either until LLM_UPSTREAM and
-# LLM_GPU point somewhere real. The call log goes in data/, which clean leaves
-# alone.
+# A dev run answers from Claude with ANTHROPIC_API_KEY set, or forwards to
+# LLM_UPSTREAM without it. The call log goes in data/, which clean leaves alone.
 run:
 	go run .
 

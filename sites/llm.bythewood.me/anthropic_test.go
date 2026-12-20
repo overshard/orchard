@@ -254,24 +254,6 @@ func TestAStreamComesBackInTheOpenAIShape(t *testing.T) {
 	}
 }
 
-func TestTheCardEndpointsAnswerWithoutACard(t *testing.T) {
-	s, secret, _ := fakeClaude(t, "application/json")
-	for _, c := range []struct{ method, path, want string }{
-		{"GET", "/v1/gpu", `"busy":false`},
-		{"GET", "/v1/running", `"loaded":false`},
-		{"POST", "/v1/unload", `"loaded":false`},
-	} {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(c.method, c.path, nil)
-		req.Header.Set("Authorization", "Bearer "+secret)
-		h := map[string]func(http.ResponseWriter, *http.Request, Key){"/v1/gpu": s.gpu, "/v1/running": s.running, "/v1/unload": s.unload}[c.path]
-		s.requireKey(h)(rec, req)
-		if rec.Code != 200 || !strings.Contains(rec.Body.String(), c.want) {
-			t.Errorf("%s = %d %s", c.path, rec.Code, rec.Body)
-		}
-	}
-}
-
 func TestASearchHandsBackHitsWithTheQuotedPassages(t *testing.T) {
 	s, secret, sent := fakeClaude(t, "application/json", `{"id":"m","type":"message","role":"assistant","model":"x",
 		"stop_reason":"end_turn","content":[

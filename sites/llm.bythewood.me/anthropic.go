@@ -1,4 +1,4 @@
-// With ANTHROPIC_API_KEY set the gateway answers from Claude instead of the card.
+// With ANTHROPIC_API_KEY set the gateway answers from Claude instead of LLM_UPSTREAM.
 // Callers keep speaking the OpenAI shape, so this translates each call to the
 // Messages API and the answer back, and nothing past the gateway changes.
 package main
