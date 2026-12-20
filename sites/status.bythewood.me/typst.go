@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -59,9 +58,6 @@ func (t *Typst) Render(ctx context.Context, root, source string) ([]byte, error)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	cmd.Dir = root
-	// Typst reads fonts through fontconfig, which warns on every compile without
-	// somewhere writable for its cache.
-	cmd.Env = append(os.Environ(), "XDG_CACHE_HOME=/tmp")
 
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
