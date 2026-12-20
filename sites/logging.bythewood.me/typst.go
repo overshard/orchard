@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -13,8 +12,8 @@ import (
 )
 
 // Reports cover an arbitrary date range over a growing table, so there is no
-// finite set to precompile at build time, so a subprocess is on the request
-// path and this runtime image can't be FROM scratch.
+// finite set to precompile at build time and typst runs as a subprocess on the
+// request path.
 
 const typstTimeout = 30 * time.Second
 
@@ -60,9 +59,6 @@ func (t *Typst) Render(ctx context.Context, root, source string) ([]byte, error)
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	cmd.Dir = root
-	// fontconfig wants a writable cache, or it warns on every compile in a
-	// read-only container.
-	cmd.Env = append(os.Environ(), "XDG_CACHE_HOME=/tmp")
 
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {

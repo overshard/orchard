@@ -57,20 +57,21 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 go build -tags embed -trimpath -ldflags="-s -w" \
     -o /app .
 
-# debian, not scratch: this site execs typst on the request path and typst needs
-# real font files on disk.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
-
+# The fonts the reports ask for and the CA roots, taken from Debian's packages.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS files
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       ca-certificates \
       fonts-jetbrains-mono \
       fonts-dejavu \
       fonts-liberation \
-      fontconfig \
       && rm -rf /var/lib/apt/lists/* && \
-    fc-cache -f
+    mkdir -p /empty
 
+FROM scratch
+
+COPY --from=files /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=files /usr/share/fonts /usr/share/fonts
 COPY --from=typst /usr/local/bin/typst /usr/local/bin/typst
 COPY --from=build /app /app
 # Typst resolves absolute paths in the generated source against SITE_ROOT, so it
@@ -81,23 +82,17 @@ COPY reports/ /srv/reports/
 
 ENV SITE_DATA=/data
 ENV SITE_ROOT=/srv
-# fontconfig wants somewhere writable, or typst warns on every compile.
-ENV XDG_CACHE_HOME=/tmp
+# typst.go finds typst on PATH, and typst finds the fonts here.
+ENV PATH=/usr/local/bin
+ENV TYPST_FONT_PATHS=/usr/share/fonts
 
-# chown before the VOLUME, and the order matters: Docker seeds a fresh volume
-# from the image path it mounts over and carries its ownership. Without it the
-# mountpoint is root-owned and the first boot dies on a database open error.
-RUN mkdir -p /data && chown 65532:65532 /data
+# Docker seeds a fresh volume from the image path it mounts over and carries
+# its ownership, so /data has to belong to the app user here.
+COPY --from=files --chown=65532:65532 /empty /data
 VOLUME ["/data"]
 
-# UID 65532 like the scratch images here, so one number owns every /data volume.
-# -M because this user has no home and writes only to /data and /tmp.
-RUN groupadd -g 65532 app && \
-    useradd -u 65532 -g app -M -s /usr/sbin/nologin app
 USER 65532:65532
 
-# The binary probes itself the way the scratch images have to, so one check
-# works everywhere. Compose sets the same one.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["/app", "-healthcheck"]
 
