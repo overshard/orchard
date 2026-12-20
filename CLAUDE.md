@@ -247,7 +247,7 @@ Reach for a new base image and the answer is no: add the package to `edge/util`
 or to the runtime stage.
 
 **Containers run as UID 65532, and runtime base images are pinned by digest.** The
-Debian sites create a real user at that UID with `groupadd`/`useradd` and the
+Debian images create a real user at that UID with `groupadd`/`useradd` and the
 scratch ones use the bare number, since there is no `/etc/passwd` to name one
 in. A `/data` volume created root-owned stays root-owned, so a new one has to
 be chown'd once.
@@ -349,10 +349,11 @@ programs and not assets. The tag exists so a fresh clone still builds, since
 
 **Typst runs at build time, not on the request path.** Post PDFs, the resume and
 every social card are compiled during `docker build` and served as files, which
-is how the blog and the portfolio end at `FROM scratch`. Analytics, status and
-logging keep Typst in the runtime image, which is why those three are Debian
-rather than scratch because their reports come from live
-data over an arbitrary date range, with no finite set to precompile.
+is how the blog and the portfolio need no Typst at runtime. Analytics, status
+and logging keep Typst in the runtime image because their reports come from
+live data over an arbitrary date range, with no finite set to precompile. They
+still end at `FROM scratch`, since Typst is a static binary, with the font
+files and CA roots copied out of a Debian stage and `TYPST_FONT_PATHS` set.
 
 **Fonts for Typst must be TrueType.** Geist comes from `bun add geist`, Vercel's
 package and not `@fontsource/geist`, which ships woff2 only, and Typst reaches
