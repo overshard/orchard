@@ -6,7 +6,9 @@ name: orchard-edge
 
 services:
   caddy:
-    build: ./caddy
+    build:
+      context: .
+      dockerfile: caddy/Dockerfile
     container_name: orchard-caddy
     restart: unless-stopped
     networks: [edge, pass]
@@ -31,7 +33,7 @@ services:
           memory: 256M
           pids: 256
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1/"]
+      test: ["CMD", "health", "http://127.0.0.1/"]
       interval: 30s
       timeout: 5s
       retries: 3
