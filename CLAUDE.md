@@ -239,9 +239,10 @@ pulls Alpine, `curlimages/curl` or any other base, including the throwaway
 containers the Makefile runs, which use `orchard-util` out of `edge/util`.
 Vendor software goes the same way. `ntfy` and `cloudflared` are
 static binaries, so their Dockerfiles `COPY --from` the pinned upstream image
-into `debian:trixie-slim` and nothing runs on Alpine or distroless. `caddy` is
+into `FROM scratch` and nothing runs on Alpine or distroless. `caddy` is
 stock Caddy built from source on `golang:1.27-trixie`, with its version pinned
-in its Dockerfile.
+in its Dockerfile, and it ends at scratch too. `edge/health` is the health
+check for caddy and ntfy, a GET that exits 0 or 1, since scratch has no curl.
 Reach for a new base image and the answer is no: add the package to `edge/util`
 or to the runtime stage.
 
