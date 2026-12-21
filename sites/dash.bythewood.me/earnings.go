@@ -572,11 +572,16 @@ func reportDate(label string, today time.Time) string {
 	return ""
 }
 
-// getJSONWith is getJSON with the one header Nasdaq's API insists on. Without
-// an Accept of application/json it answers with an HTML challenge page.
+// getJSONWith is getJSON with the headers Nasdaq's API insists on. Without an
+// Accept of application/json it answers with an HTML challenge page, and without
+// the rest it resets the stream before sending anything.
 func getJSONWith(ctx context.Context, g *Guard, endpoint, url string, out any) error {
 	return getJSONHeaders(ctx, g, endpoint, url, map[string]string{
-		"Accept": "application/json",
+		"Accept":          "application/json",
+		"Accept-Language": "en-US,en;q=0.9",
+		"Sec-Fetch-Dest":  "empty",
+		"Sec-Fetch-Mode":  "cors",
+		"Sec-Fetch-Site":  "same-site",
 	}, out)
 }
 
