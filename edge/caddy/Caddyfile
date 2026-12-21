@@ -374,6 +374,17 @@ http://pass.bythewood.me {
 	}
 }
 
+# KasmVNC's viewer and its websocket, behind the page's own session check.
+# The stream is already compressed, so there's no encode here.
+http://browser.bythewood.me {
+	import headers
+	import gate
+
+	reverse_proxy orchard-browser:8000 {
+		import hold
+	}
+}
+
 http://mcp.bythewood.me {
 	import site
 	reverse_proxy orchard-mcp:8000 {
