@@ -10,6 +10,7 @@
 set -eu
 
 export DISPLAY=:1
+size=1280x800
 
 # The policy directory is a tmpfs, since the resolver's address carries a token
 # that only exists at run time. Secure mode never falls back to another resolver.
@@ -22,7 +23,7 @@ rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 
 # No password and no TLS here, since the page in front checks the orchard
 # session and nothing else is on this network. publicIP stops the STUN lookup.
-Xkasmvnc :1 -geometry 1280x800 -depth 24 \
+Xkasmvnc :1 -geometry "$size" -depth 24 \
 	-interface 0.0.0.0 -websocketPort 8000 -httpd /usr/share/kasmvnc/www \
 	-DisableBasicAuth 1 -SecurityTypes None -sslOnly 0 -AlwaysShared \
 	-publicIP 127.0.0.1 -FrameRate 30 &
@@ -34,6 +35,13 @@ until [ -S /tmp/.X11-unix/X1 ]; do
 done
 
 openbox --config-file /etc/browser/rc.xml &
+
+# The screen takes the size of whoever is watching and keeps it after they
+# leave, so put it back once nothing is connected to the viewer's port (1F40).
+while sleep 15; do
+	grep -q ':1F40 [0-9A-F]*:[0-9A-F]* 01 ' /proc/net/tcp && continue
+	xrandr | grep -q "current ${size%x*} x ${size#*x}," || xrandr -s "$size" || true
+done &
 
 # Brave only listens for DevTools on loopback, whatever address it's given.
 socat TCP-LISTEN:9223,fork,reuseaddr TCP:127.0.0.1:9222 &

@@ -30,7 +30,7 @@ RUN chmod 644 /usr/share/keyrings/brave-browser-archive-keyring.gpg && \
     mv /tmp/brave.list /etc/apt/sources.list.d/brave-browser-release.list && \
     apt-get update && \
     apt-get install -y --no-install-recommends \
-        brave-browser /tmp/kasmvncserver.deb openbox socat \
+        brave-browser /tmp/kasmvncserver.deb openbox socat x11-xserver-utils \
         fonts-liberation fonts-noto-core fonts-noto-color-emoji && \
     rm -rf /var/lib/apt/lists/* /tmp/kasmvncserver.deb && \
     groupadd -g 65532 browser && useradd -u 65532 -g 65532 -d /data -M browser && \
