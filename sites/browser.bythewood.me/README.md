@@ -10,7 +10,8 @@ page on my phone and do that part.
 
 Go for the page and Docker for the rest. Brave comes from Brave's apt repository
 and KasmVNC from its release page, both on `debian:trixie-slim`. `.env` holds the
-logging token, see `.env.example`.
+logging token and a device token from dns.bythewood.me that Brave resolves
+through, see `.env.example`.
 
 The host needs one firewall rule this repo can't add, which keeps Brave off
 every private address. Docker lets a container reach anything the host routes

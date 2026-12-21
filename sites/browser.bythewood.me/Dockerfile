@@ -38,7 +38,7 @@ RUN chmod 644 /usr/share/keyrings/brave-browser-archive-keyring.gpg && \
 USER 65532:65532
 ENV HOME=/data
 VOLUME ["/data"]
-COPY vnc/policies.json /etc/brave/policies/managed/orchard.json
+COPY vnc/policies.json /etc/browser/policies.json
 COPY vnc/rc.xml /etc/browser/rc.xml
 COPY vnc/start.sh /usr/local/bin/start.sh
 # The page's binary is the health check, since there's no curl here.

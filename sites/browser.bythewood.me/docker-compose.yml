@@ -35,7 +35,13 @@ services:
       - seccomp=./seccomp.json
     # Docker mounts a tmpfs noexec unless told, and Brave maps its component
     # updates from here, which that refuses.
-    tmpfs: ["/tmp:size=64m,exec,nosuid,nodev"]
+    tmpfs:
+      - /tmp:size=64m,exec,nosuid,nodev
+      - /etc/brave/policies/managed:size=1m,uid=65532,gid=65532,noexec,nosuid,nodev
+    environment:
+      # Brave resolves through dns.bythewood.me as a device of its own, so
+      # every name it looks up is filtered and logged there.
+      DNS_TOKEN: ${DNS_TOKEN:-}
     shm_size: 256m
     volumes:
       - data:/data

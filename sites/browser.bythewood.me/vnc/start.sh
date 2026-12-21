@@ -10,6 +10,14 @@
 set -eu
 
 export DISPLAY=:1
+
+# The policy directory is a tmpfs, since the resolver's address carries a token
+# that only exists at run time. Secure mode never falls back to another resolver.
+cp /etc/browser/policies.json /etc/brave/policies/managed/orchard.json
+if [ -n "${DNS_TOKEN:-}" ]; then
+	printf '{"DnsOverHttpsMode": "secure", "DnsOverHttpsTemplates": "https://dns.bythewood.me/q/%s{?dns}"}\n' \
+		"$DNS_TOKEN" > /etc/brave/policies/managed/dns.json
+fi
 rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 
 # No password and no TLS here, since the page in front checks the orchard
