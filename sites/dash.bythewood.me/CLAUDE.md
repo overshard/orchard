@@ -310,9 +310,10 @@ back, the price and the percent are always fresh.
 **ADVISORIES only shows the big things.** A row is a CISA KEV entry from the
 last 30 days whose vendor and product are on `kevWatchlist`, or a high or
 critical advisory from OSV, a project's own GitHub repository advisories or
-Mozilla's advisory repo, all in `advisories.go`. Everything else stays off it,
-including Chromium, since the only Chrome here is Playwright's. KEV already
-carries every Windows zero day on Patch Tuesday, so MSRC isn't read.
+Mozilla's advisory repo, all in `advisories.go`. Everything else stays off it.
+Chromium isn't on the watchlist yet, though the Brave at browser.bythewood.me
+is built on it. KEV already carries every Windows zero day on Patch Tuesday,
+so MSRC isn't read.
 
 **PATCHED is checked against the host, and only a signed in browser sees it.**
 A public page saying which version runs or that a fix is missing would be a
