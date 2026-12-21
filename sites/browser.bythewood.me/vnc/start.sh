@@ -36,6 +36,7 @@ while kill -0 "$x" 2>/dev/null; do
 	brave-browser --user-data-dir=/data/profile \
 		--remote-debugging-port=9222 \
 		--no-first-run --no-default-browser-check --password-store=basic \
+		--force-dark-mode \
 		about:blank || true
 	sleep 1
 done
