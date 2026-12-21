@@ -66,6 +66,10 @@ needs. `web/` is this site's copy of the shared package.
 - Playwright attached over DevTools points every download at a path on its own
   machine, so downloads and Brave's own filter list updates fail until it
   detaches.
+- Playwright also tells every page the colour scheme is light while it's
+  attached, so dark mode looks broken from its side and isn't.
+- The blocking level (aggressive) is a profile setting like the lists, since
+  Brave's policy only has block and allow.
 - Filter lists added by URL live in the profile and no policy sets them, so a
   new volume starts with Brave's defaults.
 - Brave won't start without `seccomp.json`, and `--no-sandbox` is the wrong
