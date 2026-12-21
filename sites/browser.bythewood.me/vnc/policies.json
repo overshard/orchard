@@ -23,6 +23,7 @@
 	"PaymentMethodQueryEnabled": false,
 	"ExtensionInstallBlocklist": ["*"],
 	"BackgroundModeEnabled": false,
+	"EnableMediaRouter": false,
 	"MetricsReportingEnabled": false,
 	"UrlKeyedAnonymizedDataCollectionEnabled": false,
 	"DefaultSearchProviderEnabled": true,
