@@ -1,0 +1,41 @@
+#!/bin/sh
+#
+# start.sh
+#
+# The X server KasmVNC is, a window manager, the forward that lets the private
+# network reach Brave's DevTools port, and Brave. The container stops when the
+# X server does, and Brave comes back if its last window is closed.
+#
+
+set -eu
+
+export DISPLAY=:1
+rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
+
+# No password and no TLS here, since the page in front checks the orchard
+# session and nothing else is on this network. publicIP stops the STUN lookup.
+Xkasmvnc :1 -geometry 1280x800 -depth 24 \
+	-interface 0.0.0.0 -websocketPort 8000 -httpd /usr/share/kasmvnc/www \
+	-DisableBasicAuth 1 -SecurityTypes None -sslOnly 0 -AlwaysShared \
+	-publicIP 127.0.0.1 -FrameRate 30 &
+x=$!
+
+until [ -S /tmp/.X11-unix/X1 ]; do
+	kill -0 "$x" 2>/dev/null || exit 1
+	sleep 0.2
+done
+
+openbox --config-file /etc/browser/rc.xml &
+
+# Brave only listens for DevTools on loopback, whatever address it's given.
+socat TCP-LISTEN:9223,fork,reuseaddr TCP:127.0.0.1:9222 &
+
+while kill -0 "$x" 2>/dev/null; do
+	# A lock left by the last container names a host that's gone.
+	rm -f /data/profile/Singleton*
+	brave-browser --user-data-dir=/data/profile \
+		--remote-debugging-port=9222 \
+		--no-first-run --no-default-browser-check --password-store=basic \
+		about:blank || true
+	sleep 1
+done

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Brave's window fills the screen with no frame, and follows it when the viewer resizes. -->
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+	<desktops><number>1</number></desktops>
+	<applications>
+		<application type="normal">
+			<decor>no</decor>
+			<maximized>yes</maximized>
+		</application>
+	</applications>
+</openbox_config>

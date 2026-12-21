@@ -6,6 +6,7 @@ use (
 	./sites/analytics.bythewood.me
 	./sites/auth.bythewood.me
 	./sites/blog.bythewood.me
+	./sites/browser.bythewood.me
 	./sites/cron.bythewood.me
 	./sites/dash.bythewood.me
 	./sites/dns.bythewood.me

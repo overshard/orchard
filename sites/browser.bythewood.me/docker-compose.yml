@@ -1,0 +1,99 @@
+name: orchard-browser
+
+# Brave and KasmVNC run in vnc, on a network of their own. The page checks the
+# orchard session and passes a signed in person through to KasmVNC, and the
+# agent's container joins the same network to drive Brave over DevTools.
+
+x-hardening: &hardening
+  restart: unless-stopped
+  stop_grace_period: 30s
+  read_only: true
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  vnc:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: vnc
+    container_name: orchard-browser-vnc
+    # Brave ties its profile lock to the host name, so it stays the same.
+    hostname: browser
+    networks: [browser]
+    # Reaps what Brave leaves behind when it's restarted.
+    init: true
+    security_opt:
+      - no-new-privileges=true
+      # Docker's default with chroot, clone and unshare allowed, which Brave's
+      # own sandbox needs. Without it Brave only starts with --no-sandbox.
+      - seccomp=./seccomp.json
+    # Docker mounts a tmpfs noexec unless told, and Brave maps its component
+    # updates from here, which that refuses.
+    tmpfs: ["/tmp:size=64m,exec,nosuid,nodev"]
+    shm_size: 256m
+    volumes:
+      - data:/data
+    # Equal to the memory limit, so a container at its cap is killed and not swapped.
+    memswap_limit: 1536M
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 1536M
+          pids: 1024
+    healthcheck:
+      test: ["CMD", "/probe", "-probe", "http://127.0.0.1:8000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  app:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    container_name: orchard-browser
+    networks: [edge, browser]
+    security_opt:
+      - no-new-privileges=true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    environment:
+      GOMEMLIMIT: 100MiB
+      LOGGING_TOKEN: ${LOGGING_TOKEN:?run make logging-token}
+    # Equal to the memory limit, so a container at its cap is killed and not swapped.
+    memswap_limit: 128M
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+          pids: 128
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  data:
+    name: orchard-browser-data
+
+networks:
+  edge:
+    name: orchard-edge
+    external: true
+  # A fixed bridge name, so the host firewall can name it in a rule that
+  # keeps Brave off every private address.
+  browser:
+    name: orchard-browser
+    driver_opts:
+      com.docker.network.bridge.name: br-browser
