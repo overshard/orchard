@@ -34,6 +34,7 @@ tunnel with no public web ports.
 | `sites/pass.bythewood.me/` | A password server for my own devices. Vaultwarden answers the Bitwarden apps from `orchard-pass-vw`, and the page reads its database for sign ins, failures and devices and pushes anything odd. Vaultwarden's SQLite |
 | `sites/pond.bythewood.me/` | A virtual pet game where every visitor gets a frog of their own. No accounts, a frog is kept by six words in a host only cookie and stored as an HMAC under a pepper in `.env`. SQLite, with every rule and every clock on the server |
 | `sites/work.bythewood.me/` | A pretend remote desktop where AI agents work an office job. One page with every window drawn and driven in the browser, no data and nothing stored |
+| `sites/browser.bythewood.me/` | A Brave for an agent to drive. Brave and KasmVNC run in `orchard-browser-vnc` on a network of their own, the page checks the session and proxies the viewer, and the agent's container reaches DevTools on that network. No database, the profile is a volume |
 | `edge/` | The shared `cloudflared` tunnel, the Caddy that reverse proxies to each site, and the ntfy every alert is published to |
 
 ## The one structural rule
@@ -136,10 +137,11 @@ open to the internet whatever ufw says, and `make check` fails on one.
 `orchard-cloudflared` for the edge, then `orchard-blog`, `orchard-analytics`,
 `orchard-status`, `orchard-isaacbythewood`, `orchard-logging`, `orchard-repos`,
 `orchard-auth`, `orchard-llm`, `orchard-mcp`, `orchard-gate`, `orchard-cron`, `orchard-pond`, `orchard-work`,
-`orchard-dns`, `orchard-pass` and `orchard-pass-vw`, and `orchard-dash`, plus an `orchard-<label>-data` volume for each site with
+`orchard-dns`, `orchard-pass` and `orchard-pass-vw`, `orchard-browser` and `orchard-browser-vnc`, and `orchard-dash`, plus an `orchard-<label>-data` volume for each site with
 SQLite. Every container is on `orchard-edge` except Vaultwarden, which sits on
 `orchard-pass` with only Caddy and the pass page, and the edge compose
-creates that network. One prefix, so `docker ps --filter name=orchard` is the whole system
+creates that network, and Brave, which sits on `orchard-browser` with only its
+page and the agent's container. One prefix, so `docker ps --filter name=orchard` is the whole system
 and the Makefile derives a container name from a site directory without a
 lookup table.
 
