@@ -57,6 +57,7 @@ var monitored = []Monitored{
 	{Label: "Pass", Source: "pass", Host: "pass.bythewood.me"},
 	{Label: "Pond", Source: "pond", Host: "pond.bythewood.me"},
 	{Label: "Work", Source: "work", Host: "work.bythewood.me"},
+	{Label: "Browser", Source: "browser", Host: "browser.bythewood.me"},
 	{Label: "Dash", Source: "dash", Host: "dash.bythewood.me"},
 }
 
