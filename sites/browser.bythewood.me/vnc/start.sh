@@ -38,13 +38,30 @@ openbox --config-file /etc/browser/rc.xml &
 # Brave only listens for DevTools on loopback, whatever address it's given.
 socat TCP-LISTEN:9223,fork,reuseaddr TCP:127.0.0.1:9222 &
 
+# A stop reaches this script and not Brave, so ask its oldest process, the
+# browser itself, to quit and wait while it writes the profile out.
+stop() {
+	pkill -TERM -o -x brave || true
+	wait "$b" 2>/dev/null || true
+	kill "$x" 2>/dev/null || true
+	exit 0
+}
+trap stop TERM INT
+
 while kill -0 "$x" 2>/dev/null; do
 	# A lock left by the last container names a host that's gone.
 	rm -f /data/profile/Singleton*
+	# Brave marks a quit on SIGTERM as a crash too, so say the last exit was clean.
+	if [ -f /data/profile/Default/Preferences ]; then
+		sed -i 's/"exit_type":"[^"]*"/"exit_type":"Normal"/; s/"exited_cleanly":false/"exited_cleanly":true/' \
+			/data/profile/Default/Preferences
+	fi
 	brave-browser --user-data-dir=/data/profile \
 		--remote-debugging-port=9222 \
 		--no-first-run --no-default-browser-check --password-store=basic \
-		--force-dark-mode \
-		about:blank || true
+		--force-dark-mode --hide-crash-restore-bubble \
+		about:blank &
+	b=$!
+	wait "$b" || true
 	sleep 1
 done
