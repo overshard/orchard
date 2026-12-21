@@ -42,6 +42,7 @@ services:
       # Brave resolves through dns.bythewood.me as a device of its own, so
       # every name it looks up is filtered and logged there.
       DNS_TOKEN: ${DNS_TOKEN:-}
+      TZ: America/New_York
     shm_size: 256m
     volumes:
       - data:/data
