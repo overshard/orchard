@@ -92,3 +92,18 @@ func TestHealthzNeedsNoSession(t *testing.T) {
 		t.Fatalf("got %d", w.Code)
 	}
 }
+
+func TestPhoneGetsTheKeyboardButton(t *testing.T) {
+	s := stand(t, "code")
+	phone := "Mozilla/5.0 (Android 15; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0"
+	w := get(s, "/", "good", "User-Agent", phone)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/?virtual_keyboard_visible=true" {
+		t.Fatalf("a phone got %d to %q", w.Code, w.Header().Get("Location"))
+	}
+	if w := get(s, "/?virtual_keyboard_visible=true", "good", "User-Agent", phone); w.Code != http.StatusOK {
+		t.Fatalf("a phone with the setting got %d", w.Code)
+	}
+	if w := get(s, "/", "good", "User-Agent", "Mozilla/5.0 (Windows NT 10.0) Firefox/162.0"); w.Code != http.StatusOK {
+		t.Fatalf("a desktop got %d", w.Code)
+	}
+}

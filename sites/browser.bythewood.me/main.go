@@ -111,7 +111,22 @@ func (s *site) gated(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Path == "/" && onPhone(r) && !r.URL.Query().Has(keyboardSetting) {
+		q := r.URL.Query()
+		q.Set(keyboardSetting, "true")
+		http.Redirect(w, r, "/?"+q.Encode(), http.StatusSeeOther)
+		return
+	}
 	s.vnc.ServeHTTP(w, r)
+}
+
+// keyboardSetting is KasmVNC's floating button that opens the phone's own
+// keyboard. It's off unless the address says so.
+const keyboardSetting = "virtual_keyboard_visible"
+
+func onPhone(r *http.Request) bool {
+	ua := r.UserAgent()
+	return strings.Contains(ua, "Android") || strings.Contains(ua, "Mobile")
 }
 
 func robots(w http.ResponseWriter, r *http.Request) {
