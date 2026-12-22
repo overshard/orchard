@@ -13,11 +13,11 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /app .
 RUN mkdir -p /seed-data
 
-FROM vaultwarden/server:1.37.5@sha256:4fe17f415f90087377d37c755e0ea3cf189dcc6794e49cdd2a9adbb4937d9e1f AS upstream
+FROM vaultwarden/server:1.38.0@sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950 AS upstream
 
 # Vaultwarden's binary on the house base. It links the clients for every
 # database it supports, so those libraries come along though only SQLite is used.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS vw
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS vw
 RUN apt-get update && \
     apt-get install -y --no-install-recommends ca-certificates libssl3t64 libmariadb3 libpq5 && \
     rm -rf /var/lib/apt/lists/*
