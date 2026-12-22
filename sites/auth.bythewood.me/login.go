@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"html"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -61,9 +63,38 @@ func (s *site) loginForm(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, safeNext(r.URL.Query().Get("next")), http.StatusSeeOther)
 		return
 	}
+	if cameFromOutside(r) {
+		reloadLogin(w, r)
+		return
+	}
 	data := s.page(r, "Sign in", "")
 	data.Next = r.URL.Query().Get("next")
 	s.renderer.Render(w, http.StatusOK, "login.html", data)
+}
+
+// cameFromOutside reports a login with no session cookie that another site or
+// app opened, a tapped notification say. The browser holds a SameSite=Strict
+// cookie back on those, so a missing one doesn't mean signed out yet.
+func cameFromOutside(r *http.Request) bool {
+	if _, err := r.Cookie(sessionCookie); err == nil || r.URL.Query().Has("hop") {
+		return false
+	}
+	from := r.Header.Get("Sec-Fetch-Site")
+	return from == "cross-site" || from == "none"
+}
+
+// reloadLogin loads the login again from a page of our own, which makes it a
+// same-site request that carries the cookie. A redirect wouldn't, since it
+// still counts as coming from the first site, and hop stops it going round.
+func reloadLogin(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	q.Set("hop", "1")
+	to := html.EscapeString("/login?" + q.Encode())
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><head><title>Sign in</title>`+
+		`<meta name="color-scheme" content="dark"><meta http-equiv="refresh" content="0; url=%s"></head>`+
+		`<body><a href="%s">Continue</a></body></html>`, to, to)
 }
 
 // loginSubmit takes the username and pushes a code. A wrong username isn't

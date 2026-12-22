@@ -651,3 +651,40 @@ func TestStaleSudoGetsTheLoginFormNotALoop(t *testing.T) {
 		t.Fatalf("GET %s with a live session: %d to %q, want the form", loc, rec.Code, rec.Header().Get("Location"))
 	}
 }
+
+// A tap in ntfy arrives without the Strict cookie, so the login has to load
+// itself once more before it asks anybody for a code.
+func TestLoginFromOutsideReloadsOnce(t *testing.T) {
+	s, stub := newTestSite(t)
+	if err := runInit(s.db); err != nil {
+		t.Fatalf("init: %v", err)
+	}
+	cookie := signIn(t, s, stub)
+	get := func(path, from string, c *http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Sec-Fetch-Site", from)
+		if c != nil {
+			req.AddCookie(c)
+		}
+		rec := httptest.NewRecorder()
+		s.handler().ServeHTTP(rec, req)
+		return rec
+	}
+	next := "/login?next=https%3A%2F%2Fbrowser.bythewood.me%2F"
+	for _, from := range []string{"cross-site", "none"} {
+		if body := get(next, from, nil).Body.String(); !strings.Contains(body, `content="0; url=/login?hop=1&amp;next=https%3A%2F%2Fbrowser.bythewood.me%2F"`) {
+			t.Errorf("a %s login didn't reload: %s", from, body)
+		}
+	}
+	if rec := get(next+"&hop=1", "same-origin", cookie); rec.Header().Get("Location") != "https://browser.bythewood.me/" {
+		t.Errorf("the reload with a session went to %q", rec.Header().Get("Location"))
+	}
+	for _, from := range []string{"cross-site", "same-origin"} {
+		if body := get(next+"&hop=1", from, nil).Body.String(); strings.Contains(body, "http-equiv") {
+			t.Errorf("a signed out %s reload went round again", from)
+		}
+	}
+	if body := get(next, "same-site", nil).Body.String(); strings.Contains(body, "http-equiv") {
+		t.Error("a same-site login reloaded")
+	}
+}
