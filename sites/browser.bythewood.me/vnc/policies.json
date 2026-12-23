@@ -22,6 +22,7 @@
 	"AutofillCreditCardEnabled": false,
 	"PaymentMethodQueryEnabled": false,
 	"ExtensionInstallBlocklist": ["*"],
+	"WebAppInstallByUserEnabled": false,
 	"BackgroundModeEnabled": false,
 	"EnableMediaRouter": false,
 	"MetricsReportingEnabled": false,
