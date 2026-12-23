@@ -1,7 +1,9 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -15,6 +17,15 @@ func (s Series) Sum() int {
 		n += v
 	}
 	return int(n)
+}
+
+// closeRows logs a query that died part way, since its rows just stop and the
+// report would show the shortfall as zeros.
+func closeRows(rows *sql.Rows) {
+	if err := rows.Err(); err != nil {
+		slog.Error("report query failed", slog.Any("err", err))
+	}
+	rows.Close()
 }
 
 func hours(window time.Duration) int { return max(1, int(window/time.Hour)) }
@@ -43,7 +54,7 @@ func (s *Store) ruleDay(r Rule, window time.Duration, now time.Time) Day {
 	if err != nil {
 		return d
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	for rows.Next() {
 		var hour int64
 		var h, w int
@@ -85,7 +96,7 @@ func (s *Store) eventDay(f TrafficFilter, now time.Time) Day {
 	if err != nil {
 		return d
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	for rows.Next() {
 		var hour int64
 		var v string
@@ -139,7 +150,7 @@ func (s *Store) Day(window time.Duration, now time.Time) Day {
 	if err != nil {
 		return d
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	for rows.Next() {
 		var hour int64
 		var v string
@@ -224,7 +235,7 @@ func (s *Store) RuleUses(rules []Rule, window time.Duration, now time.Time) []Ru
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	for rows.Next() {
 		var id, hour int64
 		var h, w, m int
@@ -312,7 +323,7 @@ func (s *Store) Groups(col string, f TrafficFilter, by string, limit int, now ti
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	var out []Group
 	top := 0
 	for rows.Next() {
@@ -375,7 +386,7 @@ func (s *Store) Orgs() map[string]string {
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	for rows.Next() {
 		var a int
 		var o string
@@ -426,7 +437,7 @@ func (s *Store) Events(f TrafficFilter, watch string, limit int, now time.Time) 
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	var out []Event
 	for rows.Next() {
 		var e Event
@@ -454,7 +465,7 @@ func (s *Store) TopPaths(f TrafficFilter, limit int, now time.Time) []Group {
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	var out []Group
 	top := 0
 	for rows.Next() {
@@ -480,7 +491,7 @@ func (s *Store) TopIPs(f TrafficFilter, limit int, now time.Time) []Group {
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	var out []Group
 	top := 0
 	for rows.Next() {

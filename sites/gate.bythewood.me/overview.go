@@ -32,7 +32,7 @@ func (s *Store) Solves(window time.Duration, now time.Time) Solves {
 	if err != nil {
 		return x
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	for rows.Next() {
 		var hour, rule int64
 		var p, ok, bad int
@@ -315,7 +315,7 @@ func (s *Store) ipHours(events []Event, now time.Time) map[string][]ipHour {
 	if err != nil {
 		return out
 	}
-	defer rows.Close()
+	defer closeRows(rows)
 	for rows.Next() {
 		var ip string
 		var h ipHour
