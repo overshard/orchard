@@ -24,14 +24,21 @@ type rssFeed struct {
 }
 
 // The words long enough to carry a story and common enough to say nothing.
-var filler = []string{"about", "after", "against", "amid", "been", "before", "could", "does", "during", "from", "have", "into", "more", "over", "said", "says", "than", "that", "their", "them", "then", "there", "these", "they", "this", "were", "what", "when", "which", "will", "with", "would", "your"}
+var filler = []string{"about", "after", "against", "amid", "been", "before", "confirm", "confirms", "confirmed", "could", "does", "during", "face", "faces", "from", "have", "here", "into", "last", "more", "over", "said", "says", "than", "that", "their", "them", "then", "there", "these", "they", "this", "were", "what", "when", "which", "will", "with", "would", "year", "years", "your"}
+
+// institutions are names of two words that say who and not what, so they count
+// as one. Two stories naming the Supreme Court have only that in common.
+var institutions = strings.NewReplacer("supreme court", "supremecourt", "white house", "whitehouse",
+	"justice department", "justicedepartment", "homeland security", "homelandsecurity",
+	"prime minister", "primeminister", "attorney general", "attorneygeneral",
+	"north korea", "northkorea", "south korea", "southkorea", "wall street", "wallstreet")
 
 // significant reduces a headline to the words worth comparing across outlets,
 // which is the long ones with the filler taken out. They are cut to a stem
 // because one outlet writes charged where the other writes charges.
 func significant(title string) []string {
 	var out []string
-	for _, w := range strings.FieldsFunc(strings.ToLower(title), func(r rune) bool {
+	for _, w := range strings.FieldsFunc(institutions.Replace(strings.ToLower(title)), func(r rune) bool {
 		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
 	}) {
 		if len(w) < 4 || slices.Contains(filler, w) {
@@ -61,8 +68,8 @@ var promoted = []string{
 	"newsletter",
 }
 
-// sidebars are the formats that are a page and not a story, a minute of footage
-// or a rolling feed, which a panel can't spare a row for. A question mark
+// sidebars are the formats that are a page and not a story, a minute of footage,
+// a rolling feed or a roundup of several stories, which a panel can't spare a row for. A question mark
 // anywhere in a headline is the explainer beside the story.
 var sidebars = []string{
 	"watch:",
@@ -73,6 +80,10 @@ var sidebars = []string{
 	"video:",
 	"live updates",
 	"your questions answered",
+	"news wrap:",
+	"top headlines",
+	"latest on ",
+	", and other ",
 }
 
 // clip drops BBC's video and live pages, which its news feeds mix in with the
