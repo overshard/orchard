@@ -56,6 +56,12 @@ stop() {
 }
 trap stop TERM INT
 
+# There's no policy for the sidebar button, so a new profile starts with it off.
+if [ ! -f /data/profile/Default/Preferences ]; then
+	mkdir -p /data/profile/Default
+	echo '{"brave":{"show_side_panel_button":false}}' > /data/profile/Default/Preferences
+fi
+
 while kill -0 "$x" 2>/dev/null; do
 	# A lock left by the last container names a host that's gone.
 	rm -f /data/profile/Singleton*
