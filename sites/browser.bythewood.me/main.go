@@ -111,18 +111,38 @@ func (s *site) gated(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	if r.URL.Path == "/" && onPhone(r) && !r.URL.Query().Has(keyboardSetting) {
+	if r.URL.Path == "/" {
 		q := r.URL.Query()
-		q.Set(keyboardSetting, "true")
-		http.Redirect(w, r, "/?"+q.Encode(), http.StatusSeeOther)
-		return
+		if addViewerSettings(q, onPhone(r)) {
+			http.Redirect(w, r, "/?"+q.Encode(), http.StatusSeeOther)
+			return
+		}
 	}
 	s.vnc.ServeHTTP(w, r)
 }
 
-// keyboardSetting is KasmVNC's floating button that opens the phone's own
-// keyboard. It's off unless the address says so.
-const keyboardSetting = "virtual_keyboard_visible"
+// The viewer reads its settings from the address. The keyboard button opens a
+// phone's own keyboard and is off by default. Seamless clipboard is on by
+// default and sends whatever was last copied on the device to Brave.
+const (
+	keyboardSetting  = "virtual_keyboard_visible"
+	clipboardSetting = "clipboard_seamless"
+)
+
+// addViewerSettings fills in the settings the address leaves out and says
+// whether there were any.
+func addViewerSettings(q url.Values, phone bool) bool {
+	missing := false
+	if !q.Has(clipboardSetting) {
+		q.Set(clipboardSetting, "false")
+		missing = true
+	}
+	if phone && !q.Has(keyboardSetting) {
+		q.Set(keyboardSetting, "true")
+		missing = true
+	}
+	return missing
+}
 
 func onPhone(r *http.Request) bool {
 	ua := r.UserAgent()

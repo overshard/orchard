@@ -93,17 +93,20 @@ func TestHealthzNeedsNoSession(t *testing.T) {
 	}
 }
 
-func TestPhoneGetsTheKeyboardButton(t *testing.T) {
+func TestViewerSettings(t *testing.T) {
 	s := stand(t, "code")
 	phone := "Mozilla/5.0 (Android 15; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0"
-	w := get(s, "/", "good", "User-Agent", phone)
-	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/?virtual_keyboard_visible=true" {
-		t.Fatalf("a phone got %d to %q", w.Code, w.Header().Get("Location"))
-	}
-	if w := get(s, "/?virtual_keyboard_visible=true", "good", "User-Agent", phone); w.Code != http.StatusOK {
-		t.Fatalf("a phone with the setting got %d", w.Code)
-	}
-	if w := get(s, "/", "good", "User-Agent", "Mozilla/5.0 (Windows NT 10.0) Firefox/162.0"); w.Code != http.StatusOK {
-		t.Fatalf("a desktop got %d", w.Code)
+	desktop := "Mozilla/5.0 (Windows NT 10.0) Firefox/162.0"
+	for _, c := range []struct{ agent, want string }{
+		{phone, "/?clipboard_seamless=false&virtual_keyboard_visible=true"},
+		{desktop, "/?clipboard_seamless=false"},
+	} {
+		w := get(s, "/", "good", "User-Agent", c.agent)
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != c.want {
+			t.Fatalf("got %d to %q, want %q", w.Code, w.Header().Get("Location"), c.want)
+		}
+		if w := get(s, c.want, "good", "User-Agent", c.agent); w.Code != http.StatusOK {
+			t.Fatalf("%s got %d", c.want, w.Code)
+		}
 	}
 }
