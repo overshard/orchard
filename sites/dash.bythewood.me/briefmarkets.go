@@ -69,7 +69,7 @@ func (b *Briefer) compileMarkets(ctx context.Context, slot briefSlot, at time.Ti
 	if weekend(at) {
 		reach = max(reach, 72*time.Hour)
 	}
-	all := gather(ctx, b.guard, marketFeeds, at.Add(-reach), now)
+	all := b.feeds.gather(ctx, b.guard, marketFeeds, at.Add(-reach), now)
 	events := perSession(clusterBy(all, len(all), marketSession), marketEvents)
 	if len(events) < briefFloor {
 		return Brief{}, fmt.Errorf("only %d events", len(events))

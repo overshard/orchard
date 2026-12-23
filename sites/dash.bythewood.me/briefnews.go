@@ -139,7 +139,7 @@ func pointProblems(events []cluster, out modelPoints) map[int]string {
 
 func (b *Briefer) compileNews(ctx context.Context, slot briefSlot, at time.Time) (Brief, error) {
 	now := time.Now()
-	stories := gather(ctx, b.guard, newsFeeds, at.Add(-slot.reach), now)
+	stories := b.feeds.gather(ctx, b.guard, newsFeeds, at.Add(-slot.reach), now)
 	all := clusterStories(stories, newsEvents)
 	events := widelyCarried(all)
 	if len(events) < briefFloor {

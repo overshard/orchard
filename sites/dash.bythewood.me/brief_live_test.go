@@ -44,7 +44,7 @@ func TestBriefLive(t *testing.T) {
 	b := NewBriefer(store, g, m, env("BRIEF_DATA", t.TempDir()))
 
 	slot, at := latestSlot(time.Now())
-	for i, c := range clusterStories(gather(ctx, g, newsFeeds, at.Add(-24*time.Hour), time.Now()), 25) {
+	for i, c := range clusterStories(b.feeds.gather(ctx, g, newsFeeds, at.Add(-24*time.Hour), time.Now()), 25) {
 		t.Logf("%2d %v %s", i+1, c.outlets(), c.lead().title)
 	}
 	for _, s := range briefSlots {

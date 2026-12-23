@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -76,12 +77,49 @@ func sameEvent(a, b []string) bool {
 // its newest few or AP and Reuters would be most of the pile.
 const perFeed = 25
 
+// carryFor is how long a feed that stops answering is stood in for by its last
+// good read, past which it's down and the brief goes without it.
+const carryFor = 6 * time.Hour
+
+// feedCache is each feed's last good read. Google News answers some
+// searches with a 429 however far apart they are.
+type feedCache struct {
+	mu    sync.Mutex
+	reads map[string]feedRead
+}
+
+type feedRead struct {
+	feed *rssFeed
+	at   time.Time
+}
+
+// fetch is the feed now, or its last good read when it doesn't answer.
+func (c *feedCache) fetch(ctx context.Context, g *Guard, feed briefFeed, now time.Time) (*rssFeed, error) {
+	items, err := fetchRSS(ctx, g, feed.endpoint, feed.url)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err == nil {
+		if c.reads == nil {
+			c.reads = map[string]feedRead{}
+		}
+		c.reads[feed.url] = feedRead{items, now}
+		return items, nil
+	}
+	last, ok := c.reads[feed.url]
+	if !ok || now.Sub(last.at) > carryFor {
+		return nil, err
+	}
+	slog.Info("brief feed carried", slog.String("component", "brief"), slog.String("feed", feed.url),
+		slog.String("read", ago(now.Sub(last.at))+" ago"), slog.Any("err", err))
+	return last.feed, nil
+}
+
 // gather reads every feed and keeps what landed between since and now.
-func gather(ctx context.Context, g *Guard, feeds []briefFeed, since, now time.Time) []story {
+func (c *feedCache) gather(ctx context.Context, g *Guard, feeds []briefFeed, since, now time.Time) []story {
 	seen := map[string]bool{}
 	var all []story
 	for _, feed := range feeds {
-		items, err := fetchRSS(ctx, g, feed.endpoint, feed.url)
+		items, err := c.fetch(ctx, g, feed, now)
 		if err != nil {
 			slog.Warn("brief feed failed", slog.String("component", "brief"), slog.String("feed", feed.url), slog.Any("err", err))
 			continue

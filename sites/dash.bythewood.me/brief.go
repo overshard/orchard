@@ -258,6 +258,7 @@ type Briefer struct {
 	path    string
 	leans   *leanBook
 	archive briefArchive
+	feeds   feedCache
 
 	// Nothing is tried before this after a run failed.
 	next time.Time
