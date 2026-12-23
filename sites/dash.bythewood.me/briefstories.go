@@ -257,6 +257,40 @@ func blurb(desc string) string {
 	return s
 }
 
+// about is the event cut to the tellings a line is about, the ones sharing two
+// words with it or the same event as the one sharing most. Words can still group
+// two stories, and the links and the TL;DR have to be the line's own.
+func (c cluster) about(line string) cluster {
+	words := significant(line)
+	shared := func(s story) int {
+		n := 0
+		for _, w := range significant(s.title + " " + s.desc) {
+			if slices.Contains(words, w) {
+				n++
+			}
+		}
+		return n
+	}
+	var best story
+	most := 0
+	for _, s := range c.stories {
+		if n := shared(s); n > most {
+			best, most = s, n
+		}
+	}
+	if most < 2 {
+		return c
+	}
+	out := c
+	out.stories, out.members = nil, nil
+	for _, s := range c.stories {
+		if shared(s) >= 2 || sameEvent(significant(best.title), significant(s.title)) {
+			out.stories = append(out.stories, s)
+		}
+	}
+	return out
+}
+
 func outletNames(cs []cluster) string {
 	var names []string
 	for _, c := range cs {

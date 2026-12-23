@@ -149,6 +149,7 @@ const eventRunes = 6000
 const eventSystem = "You write a TL;DR of one news event for one reader in the United States, from how several outlets reported it.\n" + neutralRules + `
 - "tldr" is two or three sentences, at most 60 words in all. Say what happened, who it involves, and what comes next if the reports say.
 - If the outlets report different facts or figures, say so briefly and name them.
+- Write only about the event named, and leave out anything else a report covers.
 - Use only the reports given.`
 
 // eventReports reads every outlet a TODAY point links to, its page when it can
@@ -183,6 +184,6 @@ func (b *Briefer) eventReports(ctx context.Context, events []cluster, nums []int
 	return u.String(), read
 }
 
-func (b *Briefer) eventTLDR(ctx context.Context, reports string) string {
-	return b.tldr(ctx, eventSystem, "Reports of one news event:\n\n"+reports)
+func (b *Briefer) eventTLDR(ctx context.Context, headline, reports string) string {
+	return b.tldr(ctx, eventSystem, "The event: "+headline+"\n\nReports:\n\n"+reports)
 }

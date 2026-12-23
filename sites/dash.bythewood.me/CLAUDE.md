@@ -154,7 +154,11 @@ links, so it cannot make up a URL, and a news point it could not cite is dropped
 Each feed carries its AllSides lean, which is counted per point (`L1 C3 R1`) and
 never shown to the model, and a story only one side's outlets ran is marked as
 that rather than left out. Common words of the day are dropped before grouping,
-or two stories about the administration share four words and become one. The
+or two stories about the administration share four words and become one, and a
+name like the Supreme Court counts as one word. A point only links to and gets
+its TL;DR from the tellings that share its words, since a wrong grouping still
+happens. A feed that doesn't answer is stood in for by its last good read for
+six hours, since Google News refuses some of the AP and Reuters searches. The
 model rates every event in one call first, each rating carrying the event's
 number so a skipped one can't shift the rest. A rating is a topic and an impact from 1 to 5 on an ordinary
 American's money and life. Crime, trials, one-off incidents, human interest,

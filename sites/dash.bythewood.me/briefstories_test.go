@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -154,5 +156,67 @@ func TestClusterIgnoresTheDaysCommonWords(t *testing.T) {
 		if len(c.outlets()) > 1 {
 			t.Errorf("merged %v", c.outlets())
 		}
+	}
+}
+
+// Naming the same institution isn't the same event, and neither is a headline's
+// worth of ordinary words.
+func TestClusterKeepsInstitutionsApart(t *testing.T) {
+	pairs := [][2]string{
+		{"Thousands of South Korean students protest ruling party push to oust Supreme Court chief justice",
+			"Dem senator unveils Supreme Court overhaul that could force 3 conservative justices off the bench"},
+		{"Trump confirms deal to sell historic property near White House to his library foundation",
+			"Alleged ‘conman’ tapped as ‘useful channel’ in US-Iran deal talks, White House confirms"},
+		{"Tonight is the last supermoon of the year. Here's how to see it",
+			"Your last-minute gifts and year-end donations cost more here than in Europe"},
+	}
+	for _, p := range pairs {
+		if got := clusterStories([]story{st("AP", "C", p[0], 20), st("FOX", "R", p[1], 10)}, 10); len(got) != 2 {
+			t.Errorf("merged %q and %q", p[0], p[1])
+		}
+	}
+}
+
+// Two stories that did end up in one event still give a line only its own links.
+func TestAboutKeepsTheLinesOwnStories(t *testing.T) {
+	c := cluster{stories: []story{
+		st("AP", "C", "Thousands of South Korean students protest ruling party push to oust Supreme Court chief justice", 30),
+		st("REUTERS", "C", "South Korean students march on parliament for democracy over judge impeachment", 20),
+		st("HILL", "C", "Supreme Court justices throw a calendar curveball", 10),
+	}}
+	got := c.about("Thousands of South Korean students protested a push to oust the chief justice.")
+	if len(got.stories) != 2 || got.stories[0].source != "AP" || got.stories[1].source != "REUTERS" {
+		t.Errorf("got %v", got.outlets())
+	}
+	if got := c.about("Something in no words of theirs"); len(got.stories) != 3 {
+		t.Errorf("a line matching nothing lost links: %v", got.outlets())
+	}
+}
+
+// A refused search is stood in for by the last good read until that's too old.
+func TestFeedCacheCarriesTheLastRead(t *testing.T) {
+	refuse := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if refuse {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		fmt.Fprint(w, `<rss><channel><item><title>Fed holds rates</title><link>https://a.test/1</link></item></channel></rss>`)
+	}))
+	defer srv.Close()
+
+	var c feedCache
+	feed := briefFeed{"AP", "C", "pbs", srv.URL}
+	now := time.Now()
+	if _, err := c.fetch(t.Context(), NewGuard(t.TempDir()), feed, now); err != nil {
+		t.Fatal(err)
+	}
+	refuse = true
+	got, err := c.fetch(t.Context(), NewGuard(t.TempDir()), feed, now.Add(time.Hour))
+	if err != nil || len(got.Channel.Items) != 1 {
+		t.Errorf("want the last read, got %v, %v", got, err)
+	}
+	if _, err := c.fetch(t.Context(), NewGuard(t.TempDir()), feed, now.Add(carryFor+time.Minute)); err == nil {
+		t.Error("carried a read past carryFor")
 	}
 }

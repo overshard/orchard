@@ -65,7 +65,7 @@ func TestEventTLDRUsesDescriptions(t *testing.T) {
 	}}}
 	links := []Link{{Source: "AP", URL: "https://news.google.com/rss/articles/a", Title: "Council closes bridge"}, {Source: "NPR", URL: "https://news.google.com/rss/articles/b", Title: "Bridge to close"}}
 	reports, read := b.eventReports(context.Background(), events, []int{1}, links)
-	if got := b.eventTLDR(context.Background(), reports); !read || got != "The council voted to close the bridge for two years." {
+	if got := b.eventTLDR(context.Background(), "Council closed a bridge.", reports); !read || got != "The council voted to close the bridge for two years." {
 		t.Errorf("%q", got)
 	}
 	if !strings.Contains(m.asks[0], "[AP] Council closes bridge\nSummary: The council voted 7-2.") || !strings.Contains(m.asks[0], "[NPR] Bridge to close") {

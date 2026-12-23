@@ -137,6 +137,34 @@ func pointProblems(events []cluster, out modelPoints) map[int]string {
 	return bad
 }
 
+// onePerEvent keeps the point closest to the lead when two are about the same
+// event, since the model writes one per story when two stories got grouped.
+func onePerEvent(events []cluster, points []modelPoint) []modelPoint {
+	fit := func(p modelPoint) int {
+		n, words := 0, significant(p.Text)
+		for _, w := range significant(events[p.Sources[0]-1].lead().title) {
+			if slices.Contains(words, w) {
+				n++
+			}
+		}
+		return n
+	}
+	var out []modelPoint
+	for _, p := range points {
+		i := slices.IndexFunc(out, func(o modelPoint) bool { return o.Sources[0] == p.Sources[0] })
+		switch {
+		case i < 0:
+			out = append(out, p)
+		case fit(p) > fit(out[i]):
+			slog.Info("brief point doubled", slog.String("component", "brief"), slog.String("text", out[i].Text))
+			out[i] = p
+		default:
+			slog.Info("brief point doubled", slog.String("component", "brief"), slog.String("text", p.Text))
+		}
+	}
+	return out
+}
+
 func (b *Briefer) compileNews(ctx context.Context, slot briefSlot, at time.Time) (Brief, error) {
 	now := time.Now()
 	stories := b.feeds.gather(ctx, b.guard, newsFeeds, at.Add(-slot.reach), now)
@@ -227,7 +255,11 @@ func (b *Briefer) compileNews(ctx context.Context, slot briefSlot, at time.Time)
 	past := b.archive.since("news", now.AddDate(0, 0, -timelineDays))
 	brief := newBrief(slot, at, events)
 	brief.Mood = newsMood(ratings)
-	for _, p := range written {
+	for _, p := range onePerEvent(events, written) {
+		events := slices.Clone(events)
+		for _, n := range p.Sources {
+			events[n-1] = events[n-1].about(p.Text)
+		}
 		pt := cite(events, p.Sources)
 		source := eventText(picks(events, p.Sources)...)
 		pt.Text = stripParties(sentence(p.Text), source)
@@ -236,7 +268,7 @@ func (b *Briefer) compileNews(ctx context.Context, slot briefSlot, at time.Time)
 			continue
 		}
 		if reports, fetched := b.eventReports(ctx, events, p.Sources, pt.Links); fetched {
-			pt.Gist = stripParties(b.eventTLDR(ctx, reports), reports)
+			pt.Gist = stripParties(b.eventTLDR(ctx, pt.Text, reports), reports)
 		}
 		pt.Mark = mark(prev, pt, picks(events, p.Sources))
 		pt.Timeline = timeline(past, pt, at)

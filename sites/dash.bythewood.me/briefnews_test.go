@@ -98,3 +98,18 @@ func TestEventDetailListsEveryOutlet(t *testing.T) {
 		t.Errorf("%s", got)
 	}
 }
+
+func TestOnePerEventKeepsTheLeads(t *testing.T) {
+	events := []cluster{
+		{stories: []story{st("AP", "C", "South Korean students protest push to oust chief justice", 10)}},
+		{stories: []story{st("AP", "C", "Finland shoots down drone", 10)}},
+	}
+	got := onePerEvent(events, []modelPoint{
+		{"Supreme Court agreed to review an appeal.", []int{1}},
+		{"South Korean students protested over the chief justice.", []int{1}},
+		{"Finland shot down a drone.", []int{2}},
+	})
+	if len(got) != 2 || !strings.HasPrefix(got[0].Text, "South Korean") {
+		t.Errorf("got %+v", got)
+	}
+}
