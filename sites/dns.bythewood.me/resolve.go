@@ -138,12 +138,14 @@ func (r *resolver) device(token string) *Device {
 }
 
 // Verdict is what the lists and rules say about one name. Rule is the id of
-// my rule that decided it, if one did.
+// my rule that decided it, if one did, and Via is the name it was found on
+// when the answer pointed somewhere else.
 type Verdict struct {
 	Status string
 	Reason string
 	Domain string
 	Target string
+	Via    string
 	Rule   int64
 }
 
@@ -209,11 +211,26 @@ func (r *resolver) verdict(d *Device, name string) Verdict {
 	return Verdict{Status: "pass"}
 }
 
-// Explain is decide for the domain checker, every device's lists on.
+// Explain is decide for the domain checker, every device's lists on. A name
+// that gets by is looked up, so one that points at something blocked says so.
 func (r *resolver) Explain(name string) (Verdict, []string) {
 	name = cleanName(name)
-	v := r.decide(&Device{}, name)
-	_, mask := r.lists.tab.Load().match(name)
+	d := &Device{}
+	v := r.decide(d, name)
+	if v.Status == "pass" || v.Status == "allow" {
+		q := new(dns.Msg)
+		q.SetQuestion(dns.Fqdn(name), dns.TypeA)
+		if resp, err := r.forwardOrFallback(q); err == nil {
+			if b := r.behind(d, name, resp, v.Rule != 0); b.Status == "block" || b.Status == "deny" {
+				v = b
+			}
+		}
+	}
+	listed := name
+	if v.Via != "" {
+		listed = v.Via
+	}
+	_, mask := r.lists.tab.Load().match(listed)
 	var in []string
 	for i, li := range lists {
 		if mask&(1<<i) != 0 {
@@ -277,7 +294,8 @@ func (r *resolver) answer(d *Device, req *dns.Msg, name string, l *Lookup) *dns.
 		m.SetRcode(req, dns.RcodeNameError)
 		return m
 	}
-	if v := r.decide(d, name); v.Status == "rewrite" {
+	v := r.decide(d, name)
+	if v.Status == "rewrite" {
 		l.Status, l.Reason = "rewrite", v.Reason
 		return r.rewritten(req, v.Target)
 	} else if v.Status == "block" || v.Status == "deny" {
@@ -308,8 +326,26 @@ func (r *resolver) answer(d *Device, req *dns.Msg, name string, l *Lookup) *dns.
 			l.Reason = "fallback"
 		}
 	}
-	// A tracker can hide behind a first party name with a CNAME, or an HTTPS
-	// record's target, so the chain gets the same check the name did.
+	switch b := r.behind(d, name, resp, v.Rule != 0); b.Status {
+	case "block", "deny":
+		l.Status, l.Reason, l.Via = b.Status, b.Reason, b.Via
+		if b.Status == "deny" {
+			l.Reason = "rule " + b.Domain
+		}
+		return blocked(req, l.Reason)
+	case "allow":
+		if l.Status == "pass" {
+			l.Status, l.Reason, l.Via = "allow", b.Reason, b.Via
+		}
+	}
+	return resp
+}
+
+// behind checks the names an answer points at, since a tracker can hide behind
+// a first party name with a CNAME or an HTTPS record's target. When I allowed
+// the name itself the lists don't get a say, but my own blocks still do.
+func (r *resolver) behind(d *Device, name string, resp *dns.Msg, allowed bool) Verdict {
+	var let Verdict
 	for _, rr := range resp.Answer {
 		var target string
 		switch v := rr.(type) {
@@ -324,15 +360,19 @@ func (r *resolver) answer(d *Device, req *dns.Msg, name string, l *Lookup) *dns.
 		if target == "" || target == name {
 			continue
 		}
-		if v := r.decide(d, target); v.Status == "block" || v.Status == "deny" {
-			l.Status, l.Reason, l.Via = v.Status, v.Reason, target
-			if v.Status == "deny" {
-				l.Reason = "rule " + v.Domain
-			}
-			return blocked(req, l.Reason)
+		v := r.decide(d, target)
+		v.Via = target
+		switch {
+		case v.Status == "deny", v.Status == "block" && !allowed:
+			return v
+		case v.Status == "block":
+			v.Status = "allow"
+			let = v
+		case v.Status == "allow" && let.Status == "":
+			let = v
 		}
 	}
-	return resp
+	return let
 }
 
 // errUpstreamDown skips straight to the fallback, so a hung unbound doesn't

@@ -16,7 +16,7 @@
       <li>My own domains are always answered, so nothing can lock me out of this page.</li>
       <li>The device's own rules come next, then my rules for every device, an allow before a block. Then each list the device hasn't turned off.</li>
       <li>Anything left goes to unbound, which asks the root, the top level domain and the domain's own servers itself and checks DNSSEC. If unbound doesn't answer, Quad9 does over TLS, and the log says fallback.</li>
-      <li>A CNAME or HTTPS record in the answer gets the same check, so a tracker behind a first party name is caught. A public name answering with a private address is dropped, which stops DNS rebinding.</li>
+      <li>A CNAME or HTTPS record in the answer gets the same check, so a tracker behind a first party name is caught. If I allowed the name itself, only my own blocks still count there. A public name answering with a private address is dropped, which stops DNS rebinding.</li>
       <li>Every lookup is written to the log with the device, the result and why, and kept {{.KeepDays}} days.</li>
     </ul>
     <h3 class="sub">A blocked answer</h3>

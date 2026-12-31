@@ -201,3 +201,34 @@ func TestRebindNetsMatchUnbound(t *testing.T) {
 		t.Fatalf("resolve.go has %v, unbound.conf has %v", rebindNets, want)
 	}
 }
+
+func TestAllowCoversWhatANamePointsAt(t *testing.T) {
+	s, d := testSite(t)
+	ask := func() (*dns.Msg, Lookup) {
+		var l Lookup
+		req := query("cname.example.com", dns.TypeA)
+		return s.res.answer(d, req, "cname.example.com", &l), l
+	}
+	if _, l := ask(); l.Status != "block" || l.Via != "t.tracker.example" {
+		t.Fatalf("a listed CNAME target blocks: %+v", l)
+	}
+	if v, in := s.res.Explain("cname.example.com"); v.Status != "block" || v.Via != "t.tracker.example" || len(in) != 1 {
+		t.Errorf("the check page should follow the CNAME: %+v %v", v, in)
+	}
+
+	_ = s.store.PutRuleFor("cname.example.com", "allow", "", 0, "")
+	_ = s.reload()
+	m, l := ask()
+	if len(m.Answer) != 2 || l.Status != "allow" || l.Reason != "pro" {
+		t.Errorf("my allow covers the target too: %+v %v", l, m.Answer)
+	}
+	if v, _ := s.res.Explain("cname.example.com"); v.Status == "block" {
+		t.Errorf("the check page should see my allow: %+v", v)
+	}
+
+	_ = s.store.PutRuleFor("t.tracker.example", "block", "", 0, "")
+	_ = s.reload()
+	if _, l := ask(); l.Status != "deny" || l.Reason != "rule t.tracker.example" {
+		t.Errorf("my own block on the target still holds: %+v", l)
+	}
+}

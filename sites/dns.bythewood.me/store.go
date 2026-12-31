@@ -526,7 +526,7 @@ type Lookup struct {
 	// list), fail (no answer upstream) or local (answered here).
 	Status string
 	Reason string
-	// Via is the CNAME a block was found on, when it wasn't the name asked.
+	// Via is the CNAME a list or rule was found on, when it wasn't the name asked.
 	Via    string
 	Rcode  int
 	Ms     int
