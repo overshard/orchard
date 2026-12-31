@@ -63,13 +63,14 @@ func (r *rules) match(name string, m map[string][]Rule, d int64) (Rule, bool) {
 }
 
 // mine is my rule that holds for a logged lookup now, so its row can offer to
-// remove that rule instead of writing another over it.
+// remove that rule instead of writing another over it, or one under an allow
+// that would never get a say. A pause logs my block as an allow.
 func (r *rules) mine(l Lookup) Rule {
 	var m map[string][]Rule
-	switch l.Status {
-	case "deny":
+	switch {
+	case l.Status == "deny", l.Status == "allow" && strings.HasPrefix(l.Reason, "rule "):
 		m = r.block
-	case "allow":
+	case l.Status == "allow", l.Status == "pass":
 		m = r.allow
 	default:
 		return Rule{}
