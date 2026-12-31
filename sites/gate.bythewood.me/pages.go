@@ -268,6 +268,10 @@ func (s *site) ruleOp(w http.ResponseWriter, r *http.Request) {
 	if b := r.FormValue("back"); strings.HasPrefix(b, "/") && !strings.HasPrefix(b, "//") {
 		back = b
 	}
+	// The end date is for a proposal nobody looked at, and this is a look.
+	if rule.Pending {
+		rule.Expires = time.Time{}
+	}
 	switch r.PathValue("op") {
 	case "on":
 		rule.Watching, rule.Pending = false, false

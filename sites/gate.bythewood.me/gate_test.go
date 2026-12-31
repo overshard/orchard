@@ -856,3 +856,40 @@ func TestReportsQuotePaths(t *testing.T) {
 		}
 	}
 }
+
+// A proposal's end date is for one nobody looked at, so turning it on, or
+// keeping it watching, drops the date.
+func TestTakingAProposalDropsItsEnd(t *testing.T) {
+	for _, op := range []string{"on", "watch", "keep"} {
+		s := testSite(t)
+		r := Rule{Name: "prop", When: "asn is 64500", Action: actBlock, Watching: true, Pending: true, Author: "claude", Expires: time.Now().Add(720 * time.Hour)}
+		if err := s.store.AddRule(&r, "claude"); err != nil {
+			t.Fatal(err)
+		}
+		if w := postForm(s, fmt.Sprintf("/rules/%d/%s", r.ID, op), "back=/"); w.Code != http.StatusSeeOther {
+			t.Fatalf("%s = %d", op, w.Code)
+		}
+		got, _ := s.store.Rule(r.ID)
+		if !got.Expires.IsZero() || got.Pending || got.Watching != (op != "on") {
+			t.Errorf("%s left %+v", op, got)
+		}
+	}
+	s := testSite(t)
+	mine := Rule{Name: "for-a-day", When: "asn is 64500", Action: actBlock, Watching: true, Author: "you", Expires: time.Now().Add(24 * time.Hour)}
+	_ = s.store.AddRule(&mine, "you")
+	postForm(s, fmt.Sprintf("/rules/%d/on", mine.ID), "back=/")
+	if got, _ := s.store.Rule(mine.ID); got.Expires.IsZero() {
+		t.Error("turning on a rule of your own dropped the end you gave it")
+	}
+}
+
+func postForm(s *site, path, body string, hdr ...string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	for i := 0; i+1 < len(hdr); i += 2 {
+		r.Header.Set(hdr[i], hdr[i+1])
+	}
+	w := httptest.NewRecorder()
+	s.signedInHandler().ServeHTTP(w, r)
+	return w
+}
