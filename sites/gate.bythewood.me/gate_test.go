@@ -1015,3 +1015,38 @@ func TestCrawlerListsRetry(t *testing.T) {
 		t.Errorf("missing %v after %d fetches of the list that was fine", m, asked.Load())
 	}
 }
+
+// Without Cf-Connecting-Ip every visitor arrives as the tunnel's own address,
+// which can't skip the rules and can't be banned or limited either.
+func TestVisitorsWithoutAnAddress(t *testing.T) {
+	s := testSite(t)
+	bans := Rule{Name: "bans", When: "path is /trap", Action: actBlock, BanAfter: 2}
+	limit := Rule{Name: "slow", When: "path is /slow", Action: actLimit, Rate: 1}
+	for _, r := range []*Rule{&bans, &limit} {
+		if err := s.store.AddRule(r, "you"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = s.reload()
+	const tunnel = "172.18.0.4"
+	get := func(uri string, hdr ...string) int {
+		return ask(s, "GET", "blog.bythewood.me", uri, tunnel, hdr...).Code
+	}
+	if c := get("/.env"); c != 204 {
+		t.Errorf("orchard's own request got %d", c)
+	}
+	for range 4 {
+		if c := get("/trap", "Cf-Ray", "8f1-IAD"); c != 403 {
+			t.Errorf("a visitor without an address skipped the rule, %d", c)
+		}
+		if c := get("/slow", "Cf-Ray", "8f1-IAD"); c != 204 {
+			t.Errorf("a shared address was limited, %d", c)
+		}
+	}
+	if c := get("/", "Cf-Ray", "8f1-IAD"); c != 204 {
+		t.Errorf("the tunnel's address was banned, %d", c)
+	}
+	if len(s.engine.bans) != 0 {
+		t.Errorf("bans = %v", s.engine.bans)
+	}
+}

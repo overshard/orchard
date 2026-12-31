@@ -57,6 +57,10 @@ the shared look and HTTP layer.
 - Requests from private ranges, loopback and the addresses on the settings page
   are never checked. The box's own public address belongs there, or status'
   probes of the public hostnames are checked like a stranger's.
+- If `Cf-Connecting-Ip` ever stops arriving, every visitor shows up at the
+  tunnel's private address. Gate knows them by `Cf-Ray`, still runs the rules
+  and logs an error once, but limits, bans, `ip` and `crawler` lines need a real
+  address and don't apply until it's back.
 - Anyone signed in to orchard skips every rule, but auth is only asked once
   something would have refused them, so a normal request costs no call. A
   cookie that isn't shaped like auth's, or that auth refused in the last

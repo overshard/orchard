@@ -75,6 +75,7 @@ type req struct {
 	Crawler string
 	Header  func(string) string
 	Session bool // carried an orchard session cookie, live or not
+	Lost    bool // came through Cloudflare without the visitor's own address
 }
 
 type cond struct {
@@ -244,7 +245,7 @@ func (c *cond) value(q *req) (string, bool) {
 	case "method":
 		return strings.ToLower(q.Method), true
 	case "ip":
-		return "", q.IP.IsValid()
+		return "", q.IP.IsValid() && !q.Lost
 	case "asn":
 		return strconv.Itoa(q.ASN), q.ASN != 0
 	case "country":

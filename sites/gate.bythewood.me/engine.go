@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -46,6 +47,8 @@ type engine struct {
 	secret []byte
 	stats  *stats
 	spent  spent
+
+	lostOnce sync.Once
 
 	refusedSessions noCache
 	refusedAddrs    noCache
@@ -141,7 +144,7 @@ func (e *engine) Mode() string {
 // where status' probes and the Claude on this box come from.
 func (e *engine) orchard(ip netip.Addr) bool {
 	ip = ip.Unmap()
-	if ip.IsPrivate() || ip.IsLoopback() || ip.IsUnspecified() {
+	if inside(ip) {
 		return true
 	}
 	for _, p := range *e.self.Load() {
@@ -151,6 +154,8 @@ func (e *engine) orchard(ip netip.Addr) bool {
 	}
 	return false
 }
+
+func inside(ip netip.Addr) bool { return ip.IsPrivate() || ip.IsLoopback() || ip.IsUnspecified() }
 
 type verdict struct {
 	kind    string
@@ -246,7 +251,15 @@ func (e *engine) request(r *http.Request) *req {
 		g := e.geo.Lookup(q.IP)
 		q.Country, q.ASN, q.Org = g.Country, g.ASN, g.Org
 	}
-	if q.IP.IsValid() {
+	// Every request from Cloudflare has a ray. One with an inside address is a
+	// visitor whose own address didn't make it through Caddy, not orchard.
+	if r.Header.Get("Cf-Ray") != "" && (!q.IP.IsValid() || inside(q.IP.Unmap())) {
+		q.Lost = true
+		e.lostOnce.Do(func() {
+			slog.Error("visitors are arriving without their own address, so limits, bans and crawler checks are off", slog.String("ip", q.IP.String()))
+		})
+	}
+	if q.IP.IsValid() && !q.Lost {
 		q.Crawler = e.bots.Classify(r.Context(), q.IP, q.UA, q.ASN)
 	}
 	// Cloudflare's guess fills in when DB-IP has none, never the other way.
@@ -260,7 +273,7 @@ func (e *engine) request(r *http.Request) *req {
 }
 
 func (e *engine) decide(q *req, r *http.Request) verdict {
-	if !q.IP.IsValid() || e.orchard(q.IP) || strings.HasPrefix(q.Path, "/__gate/") {
+	if strings.HasPrefix(q.Path, "/__gate/") || !q.Lost && (!q.IP.IsValid() || e.orchard(q.IP)) {
 		return verdict{kind: vExempt, orchard: true}
 	}
 	mode := e.Mode()
@@ -308,7 +321,7 @@ func (e *engine) decide(q *req, r *http.Request) verdict {
 		case actBlock:
 			out = verdict{kind: vBlock, rule: rule, quiet: rule.Quiet}
 		case actLimit:
-			if e.over(rule, q.IP, now) {
+			if !q.Lost && e.over(rule, q.IP, now) {
 				matched = append(matched, rule.ID)
 				out = verdict{kind: vLimit, rule: rule, quiet: rule.Quiet}
 			}
@@ -425,8 +438,9 @@ func (e *engine) over(rule *Rule, ip netip.Addr, now time.Time) bool {
 // maybeBan counts hits from one address across every rule that bans, so a
 // prober can't stay under each limit by spreading its paths over several rules.
 func (e *engine) maybeBan(rule *Rule, q *req, now time.Time) {
-	// WARP and iCloud Private Relay share these addresses with real people.
-	if q.ASN == cloudflareASN {
+	// WARP and iCloud Private Relay share these addresses with real people, and
+	// a lost one is shared by everyone.
+	if q.ASN == cloudflareASN || q.Lost {
 		return
 	}
 	ip := q.IP
