@@ -161,10 +161,8 @@ func (e *engine) challenge(w http.ResponseWriter, r *http.Request, q *req, rule 
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	w.Header().Set("X-Robots-Tag", "noindex")
 	w.WriteHeader(http.StatusForbidden)
-	back := q.Path
-	if q.Query != "" {
-		back += "?" + q.Query
-	}
+	// As the browser sent it, since a decoded %23 or %3F would cut the path short.
+	back := r.Header.Get("X-Forwarded-Uri")
 	if q.Method != http.MethodGet && q.Method != http.MethodHead {
 		back = "/"
 	}

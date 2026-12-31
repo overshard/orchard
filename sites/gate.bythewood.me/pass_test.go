@@ -1,6 +1,7 @@
 package main
 
 import (
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -335,5 +336,21 @@ func TestRestoreChecksSeenBrowsers(t *testing.T) {
 	postForm(s, "/changes/"+strconv.FormatInt(changes[0].ID, 10)+"/restore", "")
 	if got, _ := s.store.RuleNamed("mine"); !got.Watching {
 		t.Error("a rule that catches a signed in browser came back live")
+	}
+}
+
+// The page after a challenge is the one that was asked for, escapes and all.
+func TestChallengeKeepsEscapes(t *testing.T) {
+	s := testSite(t)
+	r := Rule{Name: "ch", When: "host is repos.bythewood.me", Action: actChallenge}
+	_ = s.store.AddRule(&r, "you")
+	_ = s.reload()
+	for _, uri := range []string{"/r/a%23b.txt", "/r/a%3Fb.txt?x=1", "/r/100%25.txt", "/r/a%20b.txt"} {
+		body := ask(s, "GET", "repos.bythewood.me", uri, stranger).Body.String()
+		_, rest, _ := strings.Cut(body, `name="back" value="`)
+		back, _, _ := strings.Cut(rest, `"`)
+		if back = html.UnescapeString(back); back != uri || safeBack(back) != uri {
+			t.Errorf("asked for %s, sent back to %s", uri, safeBack(back))
+		}
 	}
 }
