@@ -221,7 +221,7 @@ func (r *resolver) verdict(d *Device, name string) Verdict {
 			if key != "" {
 				return Verdict{Status: "allow", Reason: key, Domain: a.Domain, Rule: a.ID}
 			}
-			return Verdict{Status: "pass", Rule: a.ID}
+			return Verdict{Status: "pass", Domain: a.Domain, Rule: a.ID}
 		}
 		if b, ok := rs.match(name, rs.block, sc); ok {
 			return Verdict{Status: "deny", Reason: "rule", Domain: b.Domain, Rule: b.ID}
@@ -243,7 +243,13 @@ func (r *resolver) Explain(name string) (Verdict, []string) {
 		q := new(dns.Msg)
 		q.SetQuestion(dns.Fqdn(name), dns.TypeA)
 		if resp, err := r.forwardOrFallback(q); err == nil {
-			if b := r.behind(d, name, resp, v.Rule != 0); b.Status == "block" || b.Status == "deny" {
+			switch b := r.behind(d, name, resp, v.Rule != 0); {
+			case b.Status == "block", b.Status == "deny":
+				v = b
+			case b.Status == "allow" && v.Status == "pass":
+				if v.Rule != 0 {
+					b.Domain, b.Rule = v.Domain, v.Rule
+				}
 				v = b
 			}
 		}
