@@ -127,12 +127,12 @@
 	forward_auth orchard-gate:8000 {
 		uri /check
 		header_up X-Gate-Ip {client_ip}
+		header_down -Gate-Quiet
 		import hold
 
 		@quiet header Gate-Quiet 1
 		handle_response @quiet {
 			log_skip
-			copy_response_headers
 			copy_response
 		}
 	}
