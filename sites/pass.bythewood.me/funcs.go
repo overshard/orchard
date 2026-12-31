@@ -10,7 +10,7 @@ import (
 
 func funcs() template.FuncMap {
 	return template.FuncMap{
-		"ago": ago, "analyticsID": func() string { return analyticsID }, "comma": comma, "asset": assetURL, "dict": dict, "pct": pct, "size": size,
+		"ago": ago, "analyticsID": func() string { return analyticsID }, "comma": comma, "asset": assetURL, "dict": dict, "pct": pct, "shortIP": shortIP, "size": size,
 		"kind": deviceKind, "keep": func() int { return keepDays }, "since": time.Since, "word": eventWord, "evKind": eventKind,
 		"utc":   func(t time.Time) string { return t.UTC().Format("2006-01-02 15:04:05 UTC") },
 		"stamp": func(t time.Time) string { return t.UTC().Format("Jan 2 15:04") },
@@ -83,6 +83,15 @@ func size(b int64) string {
 		return fmt.Sprintf("%.0f KB", float64(b)/(1<<10))
 	}
 	return fmt.Sprintf("%d B", b)
+}
+
+// shortIP keeps both ends of a long address, since the start of an IPv6 one is
+// the network and the end is what tells two on it apart.
+func shortIP(ip string) string {
+	if len(ip) <= 18 {
+		return ip
+	}
+	return ip[:9] + "…" + ip[len(ip)-8:]
 }
 
 func dict(kv ...any) (map[string]any, error) {
