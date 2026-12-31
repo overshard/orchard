@@ -536,6 +536,8 @@ type Lookup struct {
 	// ASN, Org and Country are the network the lookup came from. They go to
 	// device_nets and aren't kept per lookup.
 	ASN, Org, Country string
+	// N is how many lookups a row from Grouped stands for.
+	N int
 }
 
 func (l Lookup) Blocked() bool { return l.Status == "block" || l.Status == "deny" }
@@ -672,6 +674,28 @@ func (s *Store) Log(f Filter) ([]Lookup, error) {
 		return nil, err
 	}
 	return scanLookups(rows)
+}
+
+// Grouped is the log with repeats of a name from one device as a single row,
+// the newest of them. SQLite takes the bare columns from the MAX(id) row.
+func (s *Store) Grouped(f Filter) ([]Lookup, error) {
+	w, args := f.where()
+	rows, err := s.rd.Query(`SELECT MAX(id), at, device, name, reason, via, status, COUNT(*) FROM queries`+w+` GROUP BY device, name, via ORDER BY 1 DESC LIMIT ?`, append(args, f.Limit)...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Lookup
+	for rows.Next() {
+		var l Lookup
+		var at int64
+		if err := rows.Scan(&l.ID, &at, &l.Device, &l.Name, &l.Reason, &l.Via, &l.Status, &l.N); err != nil {
+			return nil, err
+		}
+		l.At = time.UnixMilli(at)
+		out = append(out, l)
+	}
+	return out, rows.Err()
 }
 
 // Count is the matches of a filter and how many were blocked, for the log's head.

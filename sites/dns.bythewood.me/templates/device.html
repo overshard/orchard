@@ -75,8 +75,9 @@
 
 <div class="o-band b2">
   <section class="o-panel flush">
-    <div class="o-ph2"><h2>Last blocked here</h2><span class="o-pm"><span>newest first</span></span></div>
-    {{template "blockedrows" (dict "Rows" .Recent "Back" (printf "/devices/%d" .D.ID))}}
+    <div class="o-ph2"><h2>Last blocked here</h2><span class="o-pm"><span>24h</span><span>newest first</span></span></div>
+    {{template "blockedrows" (dict "Rows" .Recent "Back" (printf "/devices/%d" .D.ID) "Span" "24 hours")}}
+    <div class="o-more">{{if .Mine}}<a href="/log?device={{.D.ID}}&amp;status=deny">{{comma .Mine}} more by my own rules</a> {{end}}<a href="/log?device={{.D.ID}}&amp;status=blocked">Everything blocked here today &rarr;</a></div>
   </section>
   <section class="o-panel">
     <div class="o-ph2"><h2>Most blocked here</h2><span class="o-pm"><span>lookups</span><span>24h</span></span></div>

@@ -70,8 +70,8 @@
 <div class="o-band b2r">
   <section class="o-panel flush">
     <div class="o-ph2"><h2>Just blocked</h2><span class="o-pm"><span>last 15 minutes</span><span>newest first</span></span></div>
-    {{template "blockedrows" (dict "Rows" .Recent "Back" "/")}}
-    <div class="o-more"><a href="/log?status=blocked">Everything blocked today &rarr;</a></div>
+    {{template "blockedrows" (dict "Rows" .Recent "Back" "/" "Span" "15 minutes")}}
+    <div class="o-more">{{if .Mine}}<a href="/log?status=deny&amp;range=15m">{{comma .Mine}} more by my own rules</a> {{end}}<a href="/log?status=blocked">Everything blocked today &rarr;</a></div>
   </section>
   <div class="side">
   <section class="o-panel">
@@ -104,18 +104,19 @@
 {{define "blockedrows"}}
 <div class="o-scroll">
 <table class="o-tbl stack blk" data-keys>
-  <thead><tr><th>When</th><th>Device</th><th>Name</th><th>Why</th><th class="r"></th></tr></thead>
+  <thead><tr><th>When</th><th>Device</th><th>Name</th><th class="r">Times</th><th>Why</th><th class="r"></th></tr></thead>
   <tbody>
   {{range .Rows}}
     <tr data-href="/check?domain={{or .Via .Name}}">
       <td class="n o-muted nw" data-tip="{{utc .At}}">{{clock .At}}</td>
       <td class="nw small" data-l="device">{{.DeviceName}}</td>
       <td class="lead mono clip full" data-tip="{{.Name}}">{{.Name}}{{if .Via}} <span class="o-muted">&rarr; {{.Via}}</span>{{end}}</td>
+      <td class="nw r n o-muted" data-l="times">{{comma .N}}</td>
       <td class="nw" data-l="why"><span class="o-chip bad">{{.Reason}}</span></td>
       <td class="r nw">{{template "allowbtn" (dict "Name" (or .Via .Name) "Back" $.Back)}}</td>
     </tr>
   {{else}}
-    <tr><td colspan="5"><p class="o-empty"><b>Nothing blocked in the last 15 minutes.</b>When something won't load, it shows here with a button to allow it.</p></td></tr>
+    <tr><td colspan="6"><p class="o-empty"><b>No list blocked anything in the last {{$.Span}}.</b>When something won't load, it shows here with a button to allow it.</p></td></tr>
   {{end}}
   </tbody>
 </table>

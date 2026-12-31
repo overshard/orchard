@@ -253,3 +253,26 @@ func TestMineFindsTheRuleBehindARow(t *testing.T) {
 		}
 	}
 }
+
+func TestJustBlockedGroupsRepeats(t *testing.T) {
+	s, d := testSite(t)
+	now := time.Now()
+	at := func(i int) time.Time { return now.Add(time.Duration(i-10) * time.Second) }
+	_ = s.store.Insert([]Lookup{
+		{At: at(1), Device: d.ID, Name: "ads.example.net", Status: "block", Reason: "pro"},
+		{At: at(2), Device: d.ID, Name: "ads.example.net", Status: "block", Reason: "pro"},
+		{At: at(3), Device: d.ID, Name: "mine.example", Status: "deny", Reason: "rule mine.example"},
+		{At: at(4), Device: d.ID, Name: "t.tracker.example", Status: "block", Reason: "pro"},
+		{At: at(5), Device: d.ID, Name: "ads.example.net", Status: "block", Reason: "tif"},
+	})
+	ls, err := s.store.Grouped(Filter{Status: "block", Since: now.Add(-time.Minute), Limit: 10})
+	if err != nil || len(ls) != 2 {
+		t.Fatalf("want two rows, got %d %v", len(ls), err)
+	}
+	if l := ls[0]; l.Name != "ads.example.net" || l.N != 3 || l.Reason != "tif" || !l.At.Equal(time.UnixMilli(at(5).UnixMilli())) {
+		t.Errorf("a repeat should be one row, the newest: %+v", l)
+	}
+	if body := as(s, "good", "GET", "/").Body.String(); !strings.Contains(body, "1 more by my own rules") {
+		t.Error("the overview should count what my own rules blocked")
+	}
+}

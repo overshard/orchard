@@ -292,7 +292,8 @@ func (s *site) home(w http.ResponseWriter, r *http.Request) {
 			activeTicks = append(activeTicks, "none")
 		}
 	}
-	recent, _ := s.store.Log(Filter{Status: "blocked", Since: now.Add(-15 * time.Minute), Limit: 12})
+	recent, _ := s.store.Grouped(Filter{Status: "block", Since: now.Add(-15 * time.Minute), Limit: 12})
+	mine, _ := s.store.Count(Filter{Status: "deny", Since: now.Add(-15 * time.Minute)})
 	topBlocked := s.store.Top(Filter{Since: day.Since, Status: "blocked"}, "name", 12)
 	topAsked := s.store.Top(Filter{Since: day.Since, Status: "pass"}, "name", 12)
 	reasons := s.store.Top(Filter{Since: day.Since, Status: "blocked"}, "reason", 8)
@@ -327,7 +328,7 @@ func (s *site) home(w http.ResponseWriter, r *http.Request) {
 		"HourT": hourT, "HourB": hourB, "Labels": hourLabels(24, now),
 		"HourA": s.store.HourlyOf("allow", 24, now), "HourF": s.store.HourlyOf("fail", 24, now), "HourMs": s.store.HourlyMs(24, now),
 		"ListTicks": listTicks, "ListMax": maxTick(listTicks, func(t tick) int { return t.N }),
-		"Recent": s.rows(recent), "TopBlocked": topBlocked, "TopAsked": topAsked, "Reasons": reasons,
+		"Recent": s.rows(recent), "Mine": mine, "TopBlocked": topBlocked, "TopAsked": topAsked, "Reasons": reasons,
 		"Devices": devices, "Rules": len(rs), "Listed": listed, "Dropped": int(s.log.dropped.Load()),
 		"Cache": cachePct(), "FellBack": int(s.res.fellBack.Load()),
 	})
@@ -543,7 +544,8 @@ func (s *site) devicePage(w http.ResponseWriter, r *http.Request) {
 	day := Filter{Device: d.ID, Since: now.Add(-24 * time.Hour)}
 	total, blocked := s.store.Count(day)
 	hourT, hourB := s.store.Hourly(d.ID, 24, now)
-	recent, _ := s.store.Log(Filter{Device: d.ID, Status: "blocked", Limit: 15})
+	recent, _ := s.store.Grouped(Filter{Device: d.ID, Since: day.Since, Status: "block", Limit: 12})
+	mine, _ := s.store.Count(Filter{Device: d.ID, Since: day.Since, Status: "deny"})
 	topBlocked := s.store.Top(Filter{Device: d.ID, Since: day.Since, Status: "blocked"}, "name", 10)
 	type listOpt struct {
 		List
@@ -556,7 +558,7 @@ func (s *site) devicePage(w http.ResponseWriter, r *http.Request) {
 	primary, rest := setupFor(d.Kind)
 	data := map[string]any{
 		"Suite": page, "D": d, "Total": total, "Blocked": blocked, "HourT": hourT, "HourB": hourB, "Labels": hourLabels(24, now),
-		"Recent": s.rows(recent), "TopBlocked": topBlocked, "Lists": lo, "Kinds": kinds,
+		"Recent": s.rows(recent), "Mine": mine, "TopBlocked": topBlocked, "Lists": lo, "Kinds": kinds,
 		"Toast": r.URL.Query().Get("toast"), "ProbeZone": probeZone, "BoxIP": publicIP,
 		"Primary": primary, "Rest": rest, "Quiet": isQuiet(d, now), "Nets": s.store.Nets(d.ID),
 		"Paused": d.PausedAt(now), "Pauses": pauses,

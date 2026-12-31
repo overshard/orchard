@@ -30,6 +30,8 @@ form.inl { display: inline; }
 .dv .n { color: var(--o-text); }
 .dv .v { width: 4rem; text-align: right; font-size: 0.74rem; }
 
+.o-more { flex-wrap: wrap; gap: 4px 18px; }
+
 .ev { padding: 8px 14px; border-top: 1px solid var(--o-line-soft); }
 .ev .n { flex: 1; min-width: 0; }
 .ev .w { color: var(--o-muted); font-size: 0.7rem; white-space: nowrap; }

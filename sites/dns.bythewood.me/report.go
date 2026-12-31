@@ -44,17 +44,18 @@ func (s *site) apiReport(w http.ResponseWriter, r *http.Request) {
 	}
 	pf := f
 	pf.Status = "pass"
-	recent, _ := s.store.Log(Filter{Device: f.Device, Status: "blocked", Since: now.Add(-15 * time.Minute), Limit: 25})
+	recent, _ := s.store.Grouped(Filter{Device: f.Device, Status: "blocked", Since: now.Add(-15 * time.Minute), Limit: 25})
 	type rec struct {
 		At     time.Time `json:"at"`
 		Device string    `json:"device"`
 		Name   string    `json:"name"`
 		Reason string    `json:"reason"`
 		Via    string    `json:"via,omitempty"`
+		N      int       `json:"n"`
 	}
 	var rc []rec
 	for _, x := range s.rows(recent) {
-		rc = append(rc, rec{x.At.UTC(), x.DeviceName, x.Name, x.Reason, x.Via})
+		rc = append(rc, rec{x.At.UTC(), x.DeviceName, x.Name, x.Reason, x.Via, x.N})
 	}
 	type dev struct {
 		Name     string    `json:"name"`
