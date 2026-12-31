@@ -81,8 +81,9 @@ the shared look and HTTP layer.
   only from the network and user agent it was shown to.
 - `crawler` checks a claimed crawler against its owner's published ranges,
   fetched daily in `crawlers.go`, then forward confirmed reverse DNS. A list
-  that fails to fetch keeps its last good ranges, and a crawler with neither
-  shows as `fake`, so a new one needs adding there before a rule can trust it.
+  that fails to fetch keeps its last good ranges. One that hasn't loaded since a
+  start is tried again within minutes, and until it has any ranges its crawler
+  is unknown and matches no `crawler` line. The settings page says which.
 
 ## License
 

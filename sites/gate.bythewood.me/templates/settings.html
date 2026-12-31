@@ -30,7 +30,7 @@
       <textarea class="mono" name="self" rows="3" spellcheck="false" placeholder="203.0.113.10 2001:db8::/64">{{.Self}}</textarea>
       <span class="hint">Private ranges and loopback are always skipped. Anyone signed in to orchard skips every rule too.</span>
     </label>
-    <div class="o-formbar full"><span class="o-muted small">Country and network from DB-IP lite{{if .Built}}, built {{.Built}}{{else}}, not downloaded yet{{end}}.</span><span class="o-sp"></span><button class="o-btn o-btn-p" type="submit">Save</button></div>
+    <div class="o-formbar full"><span class="o-muted small">Country and network from DB-IP lite{{if .Built}}, built {{.Built}}{{else}}, not downloaded yet{{end}}. Crawler ranges {{if .Looked.IsZero}}not fetched yet{{else}}fetched {{ago .Looked}}{{if .Missing}}, <span class="o-warn">nothing or only some for {{.Missing}}</span>{{end}}{{end}}.</span><span class="o-sp"></span><button class="o-btn o-btn-p" type="submit">Save</button></div>
   </div>
 </form>
 {{template "foot" .}}{{end}}

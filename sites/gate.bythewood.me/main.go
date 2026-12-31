@@ -88,8 +88,7 @@ func main() {
 	go func() {
 		for {
 			geo.refresh()
-			s.engine.bots.refresh()
-			time.Sleep(24 * time.Hour)
+			s.engine.bots.refreshFor(24*time.Hour, time.Minute)
 		}
 	}()
 	go func() {

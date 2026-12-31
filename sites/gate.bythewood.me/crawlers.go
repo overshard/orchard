@@ -71,6 +71,7 @@ var previews = regexp.MustCompile(`(?i)slackbot|slack-imgproxy|discordbot|twitte
 type Crawlers struct {
 	mu       sync.RWMutex
 	ranges   map[string][]netip.Prefix
+	whole    map[string]bool // every list of its own has loaded once
 	rdns     map[netip.Addr]rdnsAnswer
 	inFlight map[netip.Addr]*lookup
 	looked   time.Time
@@ -102,13 +103,13 @@ const (
 )
 
 func NewCrawlers() *Crawlers {
-	return &Crawlers{ranges: map[string][]netip.Prefix{}, rdns: map[netip.Addr]rdnsAnswer{}, inFlight: map[netip.Addr]*lookup{},
+	return &Crawlers{ranges: map[string][]netip.Prefix{}, whole: map[string]bool{}, rdns: map[netip.Addr]rdnsAnswer{}, inFlight: map[netip.Addr]*lookup{},
 		resolve: forwardConfirmed}
 }
 
-// Classify names what a request is: a crawler's name when it checks out, fake
-// when the user agent claims a crawler and the address doesn't belong to it,
-// preview for a link preview, and none for everything else.
+// Classify names a crawler that checks out, fake for a claim from an address
+// that isn't its owner's, preview for a link preview and none for the rest. It's
+// empty, which no rule matches, until the claimed crawler's ranges have loaded.
 func (c *Crawlers) Classify(ctx context.Context, ip netip.Addr, ua string, asn int) string {
 	if localAgents.MatchString(ua) {
 		return "none"
@@ -121,12 +122,21 @@ func (c *Crawlers) Classify(ctx context.Context, ip netip.Addr, ua string, asn i
 		if c.verify(ctx, cr, ip, asn) {
 			return cr.name
 		}
+		if len(cr.lists) > 0 && !c.has(cr.name) {
+			return ""
+		}
 		return "fake"
 	}
 	if previews.MatchString(ua) {
 		return "preview"
 	}
 	return "none"
+}
+
+func (c *Crawlers) has(name string) bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return len(c.ranges[name]) > 0
 }
 
 func (c *Crawlers) verify(ctx context.Context, cr *crawler, ip netip.Addr, asn int) bool {
@@ -256,12 +266,15 @@ func notFound(err error) bool {
 
 var prefixField = regexp.MustCompile(`ipv[46]Prefix\\?"?\s*:\s*\\?"([0-9a-fA-F.:/]+)`)
 
-// refresh fetches every list. Amazon's are HTML with the JSON inside, so the
-// prefixes are pulled out by pattern instead of parsed, which reads both. A
-// list that fails keeps its last good ranges.
-func (c *Crawlers) refresh() {
+// refresh fetches every list, or only the ones named. Amazon's are HTML with
+// the JSON inside, so the prefixes are pulled out by pattern instead of parsed,
+// which reads both. A list that fails keeps its last good ranges.
+func (c *Crawlers) refresh(only ...string) {
 	client := &http.Client{Timeout: 30 * time.Second}
 	for _, cr := range crawlers {
+		if len(cr.lists) == 0 || len(only) > 0 && !slices.Contains(only, cr.name) {
+			continue
+		}
 		var got []netip.Prefix
 		failed := false
 		for _, u := range cr.lists {
@@ -288,13 +301,11 @@ func (c *Crawlers) refresh() {
 				}
 			}
 		}
-		if len(cr.lists) == 0 {
-			continue
-		}
 		c.mu.Lock()
 		if len(got) > 0 && (!failed || len(got) >= len(c.ranges[cr.name])) {
 			c.ranges[cr.name] = got
 		}
+		c.whole[cr.name] = c.whole[cr.name] || !failed && len(got) > 0
 		c.mu.Unlock()
 	}
 	c.mu.Lock()
@@ -302,13 +313,32 @@ func (c *Crawlers) refresh() {
 	c.mu.Unlock()
 }
 
-// Counts is how many ranges each crawler has, for the settings page.
-func (c *Crawlers) Counts() (map[string]int, time.Time) {
+// Missing names the crawlers with a list that hasn't loaded since gate started,
+// and says when the lists were last asked for.
+func (c *Crawlers) Missing() ([]string, time.Time) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	out := map[string]int{}
-	for k, v := range c.ranges {
-		out[k] = len(v)
+	var out []string
+	for _, cr := range crawlers {
+		if len(cr.lists) > 0 && !c.whole[cr.name] {
+			out = append(out, cr.name)
+		}
 	}
 	return out, c.looked
+}
+
+// refreshFor fetches every list and then, until day has passed, the ones that
+// failed again after a wait that starts at first and doubles.
+func (c *Crawlers) refreshFor(day, first time.Duration) {
+	next := time.Now().Add(day)
+	c.refresh()
+	for wait := first; time.Until(next) > wait; wait *= 2 {
+		missing, _ := c.Missing()
+		if len(missing) == 0 {
+			break
+		}
+		time.Sleep(wait)
+		c.refresh(missing...)
+	}
+	time.Sleep(time.Until(next))
 }

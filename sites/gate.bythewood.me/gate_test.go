@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"net/url"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -511,6 +512,7 @@ func TestRefusedAddressIsNotAskedAgain(t *testing.T) {
 func TestCrawlers(t *testing.T) {
 	c := NewCrawlers()
 	c.ranges["google"] = []netip.Prefix{netip.MustParsePrefix("66.249.64.0/27")}
+	c.ranges["anthropic"] = []netip.Prefix{netip.MustParsePrefix("216.73.216.0/22")}
 	ctx := context.Background()
 	cases := []struct {
 		ip, ua string
@@ -966,5 +968,50 @@ func TestHourViewSpansTheTurn(t *testing.T) {
 	}
 	if got := spanName(time.Hour, now); got != "since 20:00 UTC" {
 		t.Errorf("span = %q", got)
+	}
+}
+
+// Right after a start no list has loaded, and a real crawler can't read as a
+// fake one until its ranges are in.
+func TestCrawlerListsRetry(t *testing.T) {
+	var up atomic.Bool
+	var asked atomic.Int32
+	lists := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/steady" {
+			asked.Add(1)
+		} else if !up.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			return
+		}
+		_, _ = w.Write([]byte(`{"prefixes":[{"ipv4Prefix":"203.0.113.0/24"}]}`))
+	}))
+	defer lists.Close()
+	was := crawlers
+	defer func() { crawlers = was }()
+	crawlers = []crawler{
+		{name: "steady", ua: regexp.MustCompile(`steadybot`), lists: []string{lists.URL + "/steady"}},
+		{name: "flaky", ua: regexp.MustCompile(`flakybot`), lists: []string{lists.URL + "/flaky"}},
+	}
+	c := NewCrawlers()
+	is := func(ip, ua, want string) {
+		t.Helper()
+		if got := c.Classify(context.Background(), mustAddr(ip), ua, 64500); got != want {
+			t.Errorf("%s from %s = %q, want %q", ua, ip, got, want)
+		}
+	}
+	is("203.0.113.4", "steadybot", "")
+	c.refresh()
+	if m, _ := c.Missing(); !slices.Equal(m, []string{"flaky"}) {
+		t.Fatalf("missing = %v", m)
+	}
+	is("203.0.113.4", "steadybot", "steady")
+	is(stranger, "steadybot", "fake")
+	is("203.0.113.4", "flakybot", "")
+	up.Store(true)
+	c.refreshFor(100*time.Millisecond, time.Millisecond)
+	is("203.0.113.4", "flakybot", "flaky")
+	is(stranger, "flakybot", "fake")
+	if m, _ := c.Missing(); len(m) != 0 || asked.Load() != 2 {
+		t.Errorf("missing %v after %d fetches of the list that was fine", m, asked.Load())
 	}
 }

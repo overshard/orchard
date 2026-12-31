@@ -556,7 +556,8 @@ func (s *site) settingsPage(w http.ResponseWriter, r *http.Request) {
 	if s.engine.Mode() != modeOn {
 		until = left(s.engine.until.Load(), time.Now())
 	}
-	s.render(w, 200, "settings.html", map[string]any{"Suite": page, "Mode": s.engine.Mode(), "Until": until, "UntilAt": s.engine.until.Load(), "Self": s.store.Setting("self"),
+	missing, looked := s.engine.bots.Missing()
+	s.render(w, 200, "settings.html", map[string]any{"Missing": strings.Join(missing, ", "), "Looked": looked, "Suite": page, "Mode": s.engine.Mode(), "Until": until, "UntilAt": s.engine.until.Load(), "Self": s.store.Setting("self"),
 		"Built": s.geo.Built(), "Saved": r.URL.Query().Get("saved") != ""})
 }
 
