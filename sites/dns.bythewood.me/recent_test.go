@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"dns.bythewood.me/web"
 )
@@ -20,7 +21,12 @@ func as(s *site, cookie, method, path string) *httptest.ResponseRecorder {
 func TestTokenNeedsARecentSignIn(t *testing.T) {
 	s, d := testSite(t)
 	page := "/devices/" + itoa(d.ID)
-	if w := as(s, "good", http.MethodGet, page); !strings.Contains(w.Body.String(), d.Token) {
+	_ = s.store.Seen(d.ID, time.Now(), "dot", "203.0.113.9")
+	_ = s.reload()
+	if w := as(s, "good", http.MethodGet, page); strings.Contains(w.Body.String(), d.Token) || !strings.Contains(w.Body.String(), page+"?setup=1") {
+		t.Error("a device in use should link to its setup instead of leading with it")
+	}
+	if w := as(s, "good", http.MethodGet, page+"?setup=1"); !strings.Contains(w.Body.String(), d.Token) {
 		t.Error("a recent sign in should see the token")
 	}
 	for _, who := range []string{"old", "agent"} {

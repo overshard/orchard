@@ -13,11 +13,12 @@
   </div>
 </div>
 {{if .Paused}}<div class="o-note brass paused"><span class="o-lab plain">paused</span><span>Blocking is off on {{.D.Name}} for {{left .D.Paused}} more, and what it would have blocked still shows in the log as allowed.</span> <form method="post" action="/devices/{{.D.ID}}/resume" class="inl"><button class="o-btn o-btn-sm" type="submit">Resume now</button></form></div>{{end}}
+{{if .Quiet}}<div class="o-note brass"><span class="o-lab plain">quiet</span><span>{{.D.Name}} hasn't asked since {{ago .D.LastSeen}}, longer than a {{.D.Kind}} usually goes. Check it's still set up.</span></div>{{end}}
 
 <div class="o-band b2r">
+  {{if .Setup}}
   <section class="o-panel setup">
-    <div class="o-ph2"><h2>Set it up</h2><span class="o-pm"><span>one token, every way in</span></span></div>
-    {{if .Quiet}}<div class="o-note brass"><span class="o-lab plain">quiet</span><span>{{.D.Name}} hasn't asked since {{ago .D.LastSeen}}, longer than a {{.D.Kind}} usually goes. Check the setting below is still in place.</span></div>{{end}}
+    <div class="o-ph2"><h2>Set it up</h2><span class="o-pm">{{if .D.LastSeen.IsZero}}<span>one token, every way in</span>{{else}}<span><a href="/devices/{{.D.ID}}">back to {{.D.Name}}</a></span>{{end}}</span></div>
     {{if .DoT}}
     {{range .Primary}}{{template "way" (dict "W" . "P" $)}}{{end}}
     {{if .Rest}}<details class="way more"><summary class="o-lab plain">other ways in</summary>{{range .Rest}}{{template "way" (dict "W" . "P" $)}}{{end}}</details>{{end}}
@@ -28,12 +29,30 @@
     </div>
     {{end}}
 
-    <div class="way probe" data-probe data-zone="{{.ProbeZone}}">
-      <span class="o-lab">is this browser using it?</span>
-      <p class="small" data-probe-out aria-live="polite">Looks up a one time name and sees whether it lands here.</p>
-      <button type="button" class="o-btn o-btn-sm" data-probe-go>Check</button>
-    </div>
+    {{template "probe" .}}
   </section>
+  {{else}}
+  <div class="side">
+    <section class="o-panel flush">
+      <div class="o-ph2"><h2>Last blocked here</h2><span class="o-pm"><span>24h</span><span>newest first</span></span></div>
+      {{template "blockedrows" (dict "Rows" .Recent "Back" (printf "/devices/%d" .D.ID) "Span" "24 hours")}}
+      <div class="o-more">{{if .Mine}}<a href="/log?device={{.D.ID}}&amp;status=deny">{{comma .Mine}} more by my own rules</a> {{end}}<a href="/log?device={{.D.ID}}&amp;status=blocked">Everything blocked here today &rarr;</a></div>
+    </section>
+    <section class="o-panel">
+      <div class="o-ph2"><h2>Most blocked here</h2><span class="o-pm"><span>lookups</span><span>24h</span></span></div>
+      {{range .TopBlocked}}<div class="o-hbar" data-tip="{{.Key}}, {{.Reason}}"><span class="k o-mono"><a href="/check?domain={{.Key}}">{{.Key}}</a></span><span class="bar"><i class="bad" style="width: {{pct .N (index $.TopBlocked 0).N}}%"></i></span><span class="v">{{comma .N}}</span></div>
+      {{else}}<p class="o-empty"><b>Nothing blocked here today.</b></p>{{end}}
+    </section>
+    <section class="o-panel setup">
+      <div class="o-ph2"><h2>Set it up again</h2></div>
+      <div class="way">
+        <p class="small">The token and the steps for each system are on their own page{{if not .DoT}}, which needs a sign in from the last ten minutes{{end}}.</p>
+        <a class="o-btn o-btn-sm" href="{{if .DoT}}/devices/{{.D.ID}}?setup=1{{else}}{{.Again}}{{end}}">{{if .DoT}}Show the setup{{else}}Sign in and show the setup{{end}}</a>
+      </div>
+      {{template "probe" .}}
+    </section>
+  </div>
+  {{end}}
 
   <div class="side">
     <section class="o-panel">
@@ -66,24 +85,12 @@
         <div class="o-formbar"><button class="o-btn o-btn-p o-btn-sm" type="submit">Save</button></div>
       </form>
       <div class="o-formbar danger">
-        <form method="post" action="/devices/{{.D.ID}}/rotate" data-confirm="A new token stops {{.D.Name}} resolving until it's set up again with the new name."><button class="o-btn o-btn-sm" type="submit">New token</button></form>
+        {{if .DoT}}<form method="post" action="/devices/{{.D.ID}}/rotate" data-confirm="A new token stops {{.D.Name}} resolving until it's set up again with the new name."><button class="o-btn o-btn-sm" type="submit">New token</button></form>
+        {{else}}<a class="o-btn o-btn-sm" href="{{.Again}}">Sign in for a new token</a>{{end}}
         <form method="post" action="/devices/{{.D.ID}}/delete" data-confirm="Removing {{.D.Name}} stops it resolving here. Its lookups stay until they age out."><button class="o-btn o-btn-sm o-btn-bad" type="submit">Remove</button></form>
       </div>
     </section>
   </div>
-</div>
-
-<div class="o-band b2">
-  <section class="o-panel flush">
-    <div class="o-ph2"><h2>Last blocked here</h2><span class="o-pm"><span>24h</span><span>newest first</span></span></div>
-    {{template "blockedrows" (dict "Rows" .Recent "Back" (printf "/devices/%d" .D.ID) "Span" "24 hours")}}
-    <div class="o-more">{{if .Mine}}<a href="/log?device={{.D.ID}}&amp;status=deny">{{comma .Mine}} more by my own rules</a> {{end}}<a href="/log?device={{.D.ID}}&amp;status=blocked">Everything blocked here today &rarr;</a></div>
-  </section>
-  <section class="o-panel">
-    <div class="o-ph2"><h2>Most blocked here</h2><span class="o-pm"><span>lookups</span><span>24h</span></span></div>
-    {{range .TopBlocked}}<div class="o-hbar" data-tip="{{.Key}}, {{.Reason}}"><span class="k o-mono"><a href="/check?domain={{.Key}}">{{.Key}}</a></span><span class="bar"><i class="bad" style="width: {{pct .N (index $.TopBlocked 0).N}}%"></i></span><span class="v">{{comma .N}}</span></div>
-    {{else}}<p class="o-empty"><b>Nothing blocked here today.</b></p>{{end}}
-  </section>
 </div>
 {{template "foot" .}}{{end}}
 
@@ -151,4 +158,12 @@ Domains=~.</pre>
       <p class="small o-muted"><code>Domains=~.</code> sends every name here, so the network's own DNS from DHCP is never asked. A browser on it can then use the check above to see it lands under this device.</p>
     </div>
 {{end}}
+{{end}}
+
+{{define "probe"}}
+    <div class="way probe" data-probe data-zone="{{.ProbeZone}}">
+      <span class="o-lab">is this browser using it?</span>
+      <p class="small" data-probe-out aria-live="polite">Looks up a one time name and sees whether it lands here.</p>
+      <button type="button" class="o-btn o-btn-sm" data-probe-go>Check</button>
+    </div>
 {{end}}

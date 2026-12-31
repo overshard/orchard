@@ -562,6 +562,7 @@ func (s *site) devicePage(w http.ResponseWriter, r *http.Request) {
 		"Toast": r.URL.Query().Get("toast"), "ProbeZone": probeZone, "BoxIP": publicIP,
 		"Primary": primary, "Rest": rest, "Quiet": isQuiet(d, now), "Nets": s.store.Nets(d.ID),
 		"Paused": d.PausedAt(now), "Pauses": pauses,
+		"Setup": d.LastSeen.IsZero() || r.URL.Query().Get("setup") != "",
 		"Again": againURL(fmt.Sprintf("/devices/%d?setup=1", d.ID)),
 	}
 	if s.recent(r) {
@@ -709,7 +710,7 @@ func (s *site) deviceOp(w http.ResponseWriter, r *http.Request) {
 	case "rotate":
 		_ = s.store.RotateToken(d.ID)
 		_ = s.reload()
-		http.Redirect(w, r, fmt.Sprintf("/devices/%d?toast=New+token,+set+it+up+again", d.ID), http.StatusSeeOther)
+		http.Redirect(w, r, fmt.Sprintf("/devices/%d?setup=1&toast=New+token,+set+it+up+again", d.ID), http.StatusSeeOther)
 	case "pause":
 		min, _ := strconv.Atoi(r.FormValue("minutes"))
 		if !slices.Contains(pauses, min) {

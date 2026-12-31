@@ -92,7 +92,7 @@ if (probe) {
         const j = await res.json();
         if (j.seen) return say(`Yes, this browser asked here as ${j.device} over ${j.proto}.`, "small o-ok");
       }
-      say("No, this browser asked somewhere else. Set it up above, then check again.", "small o-bad");
+      say("No, this browser asked somewhere else. Set it up here first, then check again.", "small o-bad");
     } catch (e) {
       say(`Couldn't finish the check (${e.message}), try again.`, "small o-bad");
     } finally {
