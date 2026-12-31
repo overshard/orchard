@@ -462,3 +462,20 @@ func TestOlder(t *testing.T) {
 		}
 	}
 }
+
+// The collector sends the text of whatever is clicked, and the account page
+// shows the authenticator's key.
+func TestAnalyticsOnlyOnTheLanding(t *testing.T) {
+	f := newFixture(t)
+	f.seed(t, time.Now().UTC())
+	s, _ := testSite(t, f)
+	h := s.handler()
+	if !strings.Contains(get(t, h, "/", false).Body.String(), "collector.js") {
+		t.Error("the landing page lost analytics")
+	}
+	for _, p := range []string{"/", "/logins", "/devices", "/account"} {
+		if strings.Contains(get(t, h, p, true).Body.String(), "collector.js") {
+			t.Errorf("%s loads the collector", p)
+		}
+	}
+}
