@@ -1069,16 +1069,18 @@ func TestVisitorsWithoutAnAddress(t *testing.T) {
 func TestLookup(t *testing.T) {
 	s := testSite(t)
 	for in, want := range map[string]string{
-		"203.0.113.9":                "/traffic?ip=203.0.113.9",
-		" 2001:DB8::1 ":              "/traffic?ip=2001%3Adb8%3A%3A1",
-		"AS14061":                    "/traffic?asn=14061",
-		"14061":                      "/traffic?asn=14061",
-		"us":                         "/traffic?country=US",
-		"scanners":                   "/traffic?rule=scanners",
-		"Blog.bythewood.me":          "/traffic?host=blog.bythewood.me",
-		"https://blog.bythewood.me/": "/traffic?host=blog.bythewood.me",
-		"blog.bythewood.me/.env":     "/traffic?host=blog.bythewood.me&path=%2F.env",
-		"/.env":                      "/traffic?path=%2F.env",
+		"203.0.113.9":                           "/traffic?ip=203.0.113.9",
+		" 2001:DB8::1 ":                         "/traffic?ip=2001%3Adb8%3A%3A1",
+		"AS14061":                               "/traffic?asn=14061",
+		"14061":                                 "/traffic?asn=14061",
+		"us":                                    "/traffic?country=US",
+		"scanners":                              "/traffic?rule=scanners",
+		"Blog.bythewood.me":                     "/traffic?host=blog.bythewood.me",
+		"https://blog.bythewood.me/":            "/traffic?host=blog.bythewood.me",
+		"blog.bythewood.me/.env":                "/traffic?host=blog.bythewood.me&path=%2F.env",
+		"/.env":                                 "/traffic?path=%2F.env",
+		"https://blog.bythewood.me/a%20b?x=1#y": "/traffic?host=blog.bythewood.me&path=%2Fa+b",
+		"/" + strings.Repeat("z", 400):          "/traffic?path=%2F" + strings.Repeat("z", maxPath-1),
 	} {
 		w := httptest.NewRecorder()
 		s.signedInHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/traffic?find="+url.QueryEscape(in), nil))

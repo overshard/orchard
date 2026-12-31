@@ -415,8 +415,15 @@ func (s *site) find(v string, window time.Duration) TrafficFilter {
 	v = strings.TrimPrefix(strings.TrimPrefix(v, "https://"), "http://")
 	host, path, ok := strings.Cut(v, "/")
 	f.Host = strings.ToLower(host)
+	// Kept paths are decoded, cut to a length and without their query.
+	if i := strings.IndexAny(path, "?#"); i >= 0 {
+		path = path[:i]
+	}
+	if p, err := url.PathUnescape(path); err == nil {
+		path = p
+	}
 	if ok && (path != "" || host == "") {
-		f.Path = "/" + path
+		f.Path = cut("/"+path, maxPath)
 	}
 	return f
 }

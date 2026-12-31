@@ -86,6 +86,9 @@ type Event struct {
 // exact past it, only the sample of whole requests stops.
 const maxEventsPerMinute = 600
 
+// maxPath is how much of a path a sampled request keeps.
+const maxPath = 300
+
 func newStats() *stats {
 	return &stats{traffic: map[trafficKey]int{}, hits: map[hitKey]*hitCount{}, orgs: map[int]string{}, ring: newRing(ringSize),
 		rules: func() []*Rule { return nil }, solves: map[solveKey]*solveCount{}, people: map[peopleKey]struct{}{}, banSeen: map[netip.Addr]struct{}{}}
@@ -218,7 +221,7 @@ func (s *stats) event(now time.Time, q *req, r *Rule, verdict string, watch bool
 		ip = q.IP.Unmap().String()
 	}
 	e := Event{At: now, IP: ip, ASN: q.ASN, Org: q.Org, Country: q.Country, Host: q.Host,
-		Method: q.Method, Path: cut(q.Path, 300), UA: cut(q.UA, 200), Verdict: verdict, Watch: watch}
+		Method: q.Method, Path: cut(q.Path, maxPath), UA: cut(q.UA, 200), Verdict: verdict, Watch: watch}
 	if r != nil {
 		e.Rule, e.Why = r.Name, r.why(q)
 		var also []string
