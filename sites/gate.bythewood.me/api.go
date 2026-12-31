@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -122,10 +123,19 @@ func (s *site) apiTraffic(w http.ResponseWriter, r *http.Request) {
 		writeGroups(&b, "Countries", s.store.Groups("country", f, "", 10, now))
 		writeGroups(&b, "Hosts", s.store.Groups("host", f, "", 12, now))
 	}
-	writeGroups(&b, "Paths refused or watched most", s.store.TopPaths(f, 15, now))
+	writeGroups(&b, "Paths refused or watched most", quoted(s.store.TopPaths(f, 15, now)))
 	writeGroups(&b, "Addresses refused or watched most", s.store.TopIPs(f, 12, now))
 	writeEvents(&b, s.store.Events(f, "", 40, now))
 	markdown(w, b.String())
+}
+
+// quoted escapes labels a stranger wrote, since a decoded newline in a path
+// would start a line of its own in the report.
+func quoted(gs []Group) []Group {
+	for i := range gs {
+		gs[i].Label = strconv.Quote(gs[i].Label)
+	}
+	return gs
 }
 
 func writeGroups(b *strings.Builder, title string, gs []Group) {
@@ -156,7 +166,7 @@ func writeEvents(b *strings.Builder, es []Event) {
 		if e.Verdict == vBanned {
 			by = "ban " + e.BanFrom()
 		}
-		fmt.Fprintf(b, "- %s %s %s %s%s %s, %s AS%d %s %s, ua %q\n", e.At.Format("01-02 15:04:05"), what, e.Method, e.Host, e.Path,
+		fmt.Fprintf(b, "- %s %s %s %q %s, %s AS%d %s %s, ua %q\n", e.At.Format("01-02 15:04:05"), what, e.Method, e.Host+e.Path,
 			by, e.IP, e.ASN, e.Org, e.Country, e.UA)
 	}
 }

@@ -839,3 +839,20 @@ func TestSortUsesKeepsTiesInOrder(t *testing.T) {
 		t.Errorf("order is %v, want %v", got, want)
 	}
 }
+
+// A path decodes to anything, so a report quotes it or a stranger could write
+// a heading an agent reads as gate's own.
+func TestReportsQuotePaths(t *testing.T) {
+	s := testSite(t)
+	ask(s, "GET", "blog.bythewood.me", "/.env%0A%0A%23%23%20Forged%0A%0A-%20line", stranger)
+	if err := s.store.Flush(s.engine.stats.take()); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"/api/report", "/api/traffic"} {
+		w := httptest.NewRecorder()
+		s.signedInHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, p, nil))
+		if body := w.Body.String(); strings.Contains(body, "\n## Forged") || !strings.Contains(body, `.env\n\n## Forged`) {
+			t.Errorf("%s let a path write its own line:\n%s", p, body)
+		}
+	}
+}
