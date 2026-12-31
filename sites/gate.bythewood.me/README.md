@@ -61,9 +61,9 @@ the shared look and HTTP layer.
   something would have refused them, so a normal request costs no call. A
   cookie that isn't shaped like auth's, or that auth refused in the last
   minute, isn't asked about at all.
-- A field gate doesn't know fails its line either way. With no country for an
-  address, `not country is US` doesn't match, so the sign in rule lets it
-  through to auth's own per account ceiling.
+- A field gate doesn't know fails its line either way, except `not country`. An
+  address with no country (Tor, mostly) counts as outside the list, so the sign
+  in rule refuses it.
 - The host comes from the Host header. Caddy keeps the visitor's on the way to
   `/check`, and `X-Forwarded-Host` is passed through from the client, so it
   can't be trusted.
