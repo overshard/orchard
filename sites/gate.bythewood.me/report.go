@@ -279,6 +279,9 @@ type TrafficFilter struct {
 	Window  time.Duration
 }
 
+// refusedIn is every verdict that refuses, which "refused" as a filter covers.
+const refusedIn = "verdict IN ('block','limit','banned')"
+
 func (f TrafficFilter) where(now time.Time) (string, []any) {
 	w := []string{"hour > ?"}
 	args := []any{hourOf(now) - int64(hours(f.Window))*3600}
@@ -291,7 +294,9 @@ func (f TrafficFilter) where(now time.Time) (string, []any) {
 	if f.Host != "" {
 		w, args = append(w, "host = ?"), append(args, f.Host)
 	}
-	if f.Verdict != "" {
+	if f.Verdict == "refused" {
+		w = append(w, refusedIn)
+	} else if f.Verdict != "" {
 		w, args = append(w, "verdict = ?"), append(args, f.Verdict)
 	}
 	return strings.Join(w, " AND "), args
@@ -416,7 +421,7 @@ func (f TrafficFilter) eventWhere(now time.Time) ([]string, []any) {
 		w, args = append(w, "rule = ?"), append(args, f.Rule)
 	}
 	if f.Verdict == "refused" {
-		w = append(w, "verdict IN ('block','limit','banned')")
+		w = append(w, refusedIn, "watch = 0")
 	} else if f.Verdict != "" {
 		w, args = append(w, "verdict = ?"), append(args, f.Verdict)
 	}
@@ -457,9 +462,6 @@ func (s *Store) Events(f TrafficFilter, watch string, limit int, now time.Time) 
 // from the sampled events.
 func (s *Store) TopPaths(f TrafficFilter, limit int, now time.Time) []Group {
 	w, args := f.eventWhere(now)
-	if f.Verdict == "refused" {
-		w = append(w, "watch = 0")
-	}
 	rows, err := s.db.Query(`SELECT host || path, COUNT(*) AS c FROM events WHERE `+strings.Join(w, " AND ")+
 		` GROUP BY host, path ORDER BY c DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {

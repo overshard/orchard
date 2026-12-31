@@ -20,7 +20,7 @@
     <span class="o-delta">{{comma .Day.Exempt}} orchard or signed in</span>
     {{sparkT "ok" .Day.ByHour .Labels}}
   </a>
-  <a class="o-tile" href="/traffic?verdict=block">
+  <a class="o-tile" href="/traffic?verdict=refused">
     <small>refused &middot; 24h</small>
     <b {{if .Day.Refused}}class="bad"{{end}}>{{comma .Day.Refused}}</b>
     <span class="o-delta">{{pctOf .Day.Refused .Day.Checked}} of checked</span>

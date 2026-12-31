@@ -908,3 +908,33 @@ func TestNoBanOnYourOwnAddress(t *testing.T) {
 		t.Errorf("bans = %+v", bans)
 	}
 }
+
+func TestRefusedFilter(t *testing.T) {
+	s := testSite(t)
+	w := Rule{Name: "only-watching", When: "path is /", Action: actBlock, Watching: true}
+	_ = s.store.AddRule(&w, "you")
+	_ = s.reload()
+	for i := range 30 {
+		if i == 20 {
+			s.engine.addBan(Ban{IP: mustAddr(stranger), Until: time.Now().Add(time.Hour), Rule: "by hand", Created: time.Now()})
+		}
+		ask(s, "GET", "blog.bythewood.me", "/.env", stranger)
+	}
+	ask(s, "GET", "blog.bythewood.me", "/", "203.0.113.50")
+	if err := s.store.Flush(s.engine.stats.take()); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	f := TrafficFilter{Verdict: "refused", Window: 24 * time.Hour}
+	if d := s.filteredDay(f, now); d.Blocked != 20 || d.Banned != 10 || d.Checked != 30 {
+		t.Errorf("refused day = %+v", d)
+	}
+	if g := s.store.Groups("host", f, "", 5, now); len(g) != 1 || g[0].Total != 30 {
+		t.Errorf("refused hosts = %+v", g)
+	}
+	for _, e := range s.store.Events(f, "", 50, now) {
+		if e.Watch {
+			t.Errorf("a watched request counted as refused: %+v", e)
+		}
+	}
+}

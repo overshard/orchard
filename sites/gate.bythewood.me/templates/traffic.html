@@ -20,7 +20,7 @@
 
 <div class="o-tiles">
   <div class="o-tile"><small>{{.Day.Counted}}</small><b>{{comma .Day.Checked}}</b><span class="o-delta">{{comma .Day.Passed}} passed, {{comma .Day.Exempt}} orchard or signed in</span>{{spark "ok" .Day.ByHour}}</div>
-  <a class="o-tile" href="{{.F.With "verdict" "block"}}"><small>refused</small><b {{if .Day.Refused}}class="bad"{{end}}>{{comma .Day.Refused}}</b><span class="o-delta">{{comma .Day.Blocked}} blocked, {{comma .Day.Limited}} limited, {{comma .Day.Banned}} banned</span>{{spark "bad" .Day.BlockedByHour}}</a>
+  <a class="o-tile" href="{{.F.With "verdict" "refused"}}"><small>refused</small><b {{if .Day.Refused}}class="bad"{{end}}>{{comma .Day.Refused}}</b><span class="o-delta">{{comma .Day.Blocked}} blocked, {{comma .Day.Limited}} limited, {{comma .Day.Banned}} banned</span>{{spark "bad" .Day.BlockedByHour}}</a>
   <a class="o-tile" href="{{.F.With "verdict" "challenge"}}"><small>challenged</small><b>{{comma .Day.Challenged}}</b><span class="o-delta">{{comma .Day.Solved}} came back solved</span>{{spark "warn" .Day.ChallengedByHour}}</a>
   <div class="o-tile"><small>networks</small><b>{{len .Networks}}</b><span class="o-delta">busiest {{len .Networks}} shown</span><span class="o-ticks" aria-hidden="true">{{range .Networks}}<i style="height: {{printf "%.0f" .Share}}%" class="{{if .Refused}}bad{{end}}" data-tip="{{.Label}} &middot; {{.Total}}"></i>{{end}}</span></div>
 </div>
