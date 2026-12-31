@@ -893,3 +893,18 @@ func postForm(s *site, path, body string, hdr ...string) *httptest.ResponseRecor
 	s.signedInHandler().ServeHTTP(w, r)
 	return w
 }
+
+// Banning the address you're on would keep you off auth once your session ends.
+func TestNoBanOnYourOwnAddress(t *testing.T) {
+	s := testSite(t)
+	for me, ip := range map[string]string{stranger: stranger, "2001:db8:1:2::9": "2001:db8:1:2::1"} {
+		w := postForm(s, "/bans", "hours=24&ip="+url.QueryEscape(ip), "Cf-Connecting-Ip", me)
+		if !strings.HasPrefix(w.Header().Get("Location"), "/bans?error=") {
+			t.Errorf("banned %s from %s", ip, me)
+		}
+	}
+	postForm(s, "/bans", "hours=24&ip=203.0.113.9", "Cf-Connecting-Ip", stranger)
+	if bans, _ := s.store.Bans(); len(bans) != 1 || bans[0].IP.String() != "203.0.113.9" {
+		t.Errorf("bans = %+v", bans)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gate.bythewood.me/suite"
+	"gate.bythewood.me/web"
 )
 
 func (s *site) chrome(r *http.Request, on string) (suite.Page, bool) {
@@ -486,6 +487,10 @@ func (s *site) addBan(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.engine.orchard(ip) {
 		http.Redirect(w, r, "/bans?error="+url.QueryEscape("That's one of orchard's own addresses, which gate never refuses."), http.StatusSeeOther)
+		return
+	}
+	if me, err := netip.ParseAddr(web.ClientIP(r)); err == nil && banKey(me) == banKey(ip) {
+		http.Redirect(w, r, "/bans?error="+url.QueryEscape("That's the address you're on, and once your session ends you couldn't sign in to lift it."), http.StatusSeeOther)
 		return
 	}
 	h, _ := strconv.Atoi(r.FormValue("hours"))
