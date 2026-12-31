@@ -11,6 +11,7 @@ import (
 	"html/template"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -216,11 +217,12 @@ func (s *site) handler() http.Handler {
 	mux.HandleFunc("GET /log", s.auth.RequireAuth(s.logPage))
 	mux.HandleFunc("GET /log/rows", s.auth.RequireAuth(s.logRows))
 	mux.HandleFunc("GET /devices", s.auth.RequireAuth(s.devicesPage))
-	mux.HandleFunc("POST /devices", s.auth.RequireSudo(s.addDevice))
+	mux.HandleFunc("POST /devices", s.requireRecent(func(*http.Request) string { return "/devices#add" }, s.addDevice))
 	mux.HandleFunc("GET /devices/{id}", s.auth.RequireAuth(s.devicePage))
 	mux.HandleFunc("POST /devices/{id}", s.auth.RequireAuth(s.editDevice))
 	mux.HandleFunc("POST /devices/{id}/{op}", s.auth.RequireAuth(s.deviceOp))
-	mux.HandleFunc("POST /devices/{id}/rotate", s.auth.RequireSudo(func(w http.ResponseWriter, r *http.Request) {
+	setup := func(r *http.Request) string { return "/devices/" + url.PathEscape(r.PathValue("id")) + "?setup=1" }
+	mux.HandleFunc("POST /devices/{id}/rotate", s.requireRecent(setup, func(w http.ResponseWriter, r *http.Request) {
 		r.SetPathValue("op", "rotate")
 		s.deviceOp(w, r)
 	}))
@@ -229,7 +231,7 @@ func (s *site) handler() http.Handler {
 	mux.HandleFunc("POST /rules", s.auth.RequireAuth(s.addRule))
 	mux.HandleFunc("POST /rules/{id}/delete", s.auth.RequireAuth(s.deleteRule))
 	mux.HandleFunc("POST /rules/delete", s.auth.RequireAuth(s.deleteRules))
-	mux.HandleFunc("GET /devices/{id}/profile", s.auth.RequireAuth(s.appleProfile))
+	mux.HandleFunc("GET /devices/{id}/profile", s.requireRecent(setup, s.appleProfile))
 	mux.HandleFunc("GET /check", s.auth.RequireAuth(s.checkPage))
 	mux.HandleFunc("GET /probe/{nonce}", s.auth.RequireAuthJSON(s.probe))
 	mux.HandleFunc("GET /docs", s.docs)

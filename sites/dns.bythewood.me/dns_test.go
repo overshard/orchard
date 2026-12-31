@@ -54,8 +54,9 @@ func testSite(t testing.TB) (*site, *Device) {
 	}
 	t.Cleanup(func() { store.Close() })
 	verify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if c, err := r.Cookie(web.SessionCookie); err == nil && c.Value == "good" {
-			_, _ = w.Write([]byte(`{"ok":true}`))
+		answers := map[string]string{"good": `{"ok":true,"sudo":true}`, "old": `{"ok":true}`, "agent": `{"ok":true,"method":"connector","sudo":true}`}
+		if c, err := r.Cookie(web.SessionCookie); err == nil && answers[c.Value] != "" {
+			_, _ = w.Write([]byte(answers[c.Value]))
 			return
 		}
 		w.WriteHeader(http.StatusUnauthorized)

@@ -33,6 +33,7 @@
   </section>
   <section class="o-panel" id="add">
     <div class="o-ph2"><h2>Add a device</h2><span class="o-lab">a new token</span></div>
+    {{if .Recent}}
     <form method="post" action="/devices" class="o-form one">
       <label class="o-field"><span>Name</span><input type="text" name="name" maxlength="60" placeholder="phone, laptop browser" required></label>
       <fieldset class="o-field"><legend>Kind</legend>
@@ -40,6 +41,10 @@
       </fieldset>
       <div class="o-formbar"><button class="o-btn o-btn-p" type="submit">Add and set up</button></div>
     </form>
+    {{else}}
+    <p class="small">A new token needs a sign in from the last ten minutes.</p>
+    <div class="o-formbar"><a class="o-btn o-btn-p" href="{{.Again}}">Sign in again</a></div>
+    {{end}}
     <p class="small o-muted">Give each browser or phone its own, so the log says which one asked and a leaked token only takes one device with it.</p>
   </section>
 </div>

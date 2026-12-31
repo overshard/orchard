@@ -1,0 +1,52 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"dns.bythewood.me/web"
+)
+
+func as(s *site, cookie, method, path string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, nil)
+	r.AddCookie(&http.Cookie{Name: web.SessionCookie, Value: cookie})
+	w := httptest.NewRecorder()
+	s.handler().ServeHTTP(w, r)
+	return w
+}
+
+func TestTokenNeedsARecentSignIn(t *testing.T) {
+	s, d := testSite(t)
+	page := "/devices/" + itoa(d.ID)
+	if w := as(s, "good", http.MethodGet, page); !strings.Contains(w.Body.String(), d.Token) {
+		t.Error("a recent sign in should see the token")
+	}
+	for _, who := range []string{"old", "agent"} {
+		for _, path := range []string{page, page + "?setup=1", page + "/profile", "/devices", "/", "/log", "/api/report"} {
+			w := as(s, who, http.MethodGet, path)
+			if strings.Contains(w.Body.String(), d.Token) {
+				t.Errorf("%s saw the token on %s", who, path)
+			}
+			if strings.HasSuffix(path, "/profile") {
+				if to := w.Header().Get("Location"); w.Code != http.StatusSeeOther || !strings.HasPrefix(to, "https://auth.bythewood.me/login?again=1&next=https%3A%2F%2Fdns.bythewood.me%2Fdevices%2F") {
+					t.Errorf("%s on the profile: %d %q", who, w.Code, to)
+				}
+			} else if w.Code != 200 {
+				t.Errorf("%s on %s: %d", who, path, w.Code)
+			}
+		}
+	}
+	for _, path := range []string{"/devices", page + "/rotate"} {
+		if w := as(s, "old", http.MethodPost, path); w.Code != http.StatusSeeOther || !strings.Contains(w.Header().Get("Location"), "again=1") {
+			t.Errorf("an old sign in posting to %s: %d %q", path, w.Code, w.Header().Get("Location"))
+		}
+	}
+	if now, _ := s.store.Device(d.ID); now.Token != d.Token {
+		t.Error("an old sign in rotated the token")
+	}
+	if ds, _ := s.store.Devices(); len(ds) != 1 {
+		t.Error("an old sign in added a device")
+	}
+}

@@ -18,8 +18,15 @@
   <section class="o-panel setup">
     <div class="o-ph2"><h2>Set it up</h2><span class="o-pm"><span>one token, every way in</span></span></div>
     {{if .Quiet}}<div class="o-note brass"><span class="o-lab plain">quiet</span><span>{{.D.Name}} hasn't asked since {{ago .D.LastSeen}}, longer than a {{.D.Kind}} usually goes. Check the setting below is still in place.</span></div>{{end}}
+    {{if .DoT}}
     {{range .Primary}}{{template "way" (dict "W" . "P" $)}}{{end}}
     {{if .Rest}}<details class="way more"><summary class="o-lab plain">other ways in</summary>{{range .Rest}}{{template "way" (dict "W" . "P" $)}}{{end}}</details>{{end}}
+    {{else}}
+    <div class="way">
+      <p class="small">The token and the steps to set it up only show after a sign in from the last ten minutes, since anyone with the token can ask as {{.D.Name}}.</p>
+      <a class="o-btn o-btn-p o-btn-sm" href="{{.Again}}">Sign in again</a>
+    </div>
+    {{end}}
 
     <div class="way probe" data-probe data-zone="{{.ProbeZone}}">
       <span class="o-lab">is this browser using it?</span>
