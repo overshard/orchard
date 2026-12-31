@@ -354,3 +354,26 @@ func TestChallengeKeepsEscapes(t *testing.T) {
 		}
 	}
 }
+
+// The form carries the address back, so a long one has to fit in what solve
+// reads and one past maxBack goes to the front page.
+func TestChallengeWithALongAddress(t *testing.T) {
+	s := testSite(t)
+	r := Rule{Name: "ch", When: "host is repos.bythewood.me", Action: actChallenge}
+	_ = s.store.AddRule(&r, "you")
+	_ = s.reload()
+	long, tooLong := "/r?q="+strings.Repeat("%D0%B0", 1300), "/r?q="+strings.Repeat("%D0%B0", 1400)
+	for uri, want := range map[string]string{long: long, tooLong: "/"} {
+		body := ask(s, "GET", "repos.bythewood.me", uri, stranger, "User-Agent", "x").Body.String()
+		field := func(name string) string {
+			_, v, _ := strings.Cut(body, `name="`+name+`" value="`)
+			v, _, _ = strings.Cut(v, `"`)
+			return html.UnescapeString(v)
+		}
+		form := url.Values{"seed": {field("seed")}, "nonce": {work(field("seed"))}, "back": {field("back")}}
+		w := postForm(s, "http://repos.bythewood.me/__gate/solve", form.Encode(), "X-Gate-Ip", stranger, "User-Agent", "x")
+		if got := w.Header().Get("Location"); w.Code != http.StatusSeeOther || got != want {
+			t.Errorf("a %d byte address = %d %.40s", len(uri), w.Code, got)
+		}
+	}
+}

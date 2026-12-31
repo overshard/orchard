@@ -24,6 +24,7 @@ const (
 	seedFor    = 10 * time.Minute
 	passFor    = 7 * 24 * time.Hour
 	passCookie = "gate_pass"
+	maxBack    = 8 << 10 // three times this has to fit in what solve reads
 )
 
 func (e *engine) sign(parts ...string) string {
@@ -163,7 +164,7 @@ func (e *engine) challenge(w http.ResponseWriter, r *http.Request, q *req, rule 
 	w.WriteHeader(http.StatusForbidden)
 	// As the browser sent it, since a decoded %23 or %3F would cut the path short.
 	back := r.Header.Get("X-Forwarded-Uri")
-	if q.Method != http.MethodGet && q.Method != http.MethodHead {
+	if q.Method != http.MethodGet && q.Method != http.MethodHead || len(back) > maxBack {
 		back = "/"
 	}
 	err := challengeTpl.ExecuteTemplate(w, "challenge.html", map[string]any{
