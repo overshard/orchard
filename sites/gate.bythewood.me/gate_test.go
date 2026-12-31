@@ -938,3 +938,33 @@ func TestRefusedFilter(t *testing.T) {
 		}
 	}
 }
+
+// Counts are by the clock hour, so an hour's view just past one still has to
+// show what came in ten minutes ago.
+func TestHourViewSpansTheTurn(t *testing.T) {
+	s := testSite(t)
+	now := time.Date(2026, 12, 31, 21, 2, 0, 0, time.UTC)
+	for _, q := range []string{
+		`INSERT INTO traffic (hour, host, asn, country, verdict, n) VALUES (?, 'h', 1, 'US', 'block', 500)`,
+		`INSERT INTO hits (rule, hour, hits) VALUES (1, ?, 500)`} {
+		if _, err := s.store.db.Exec(q, hourOf(now.Add(-10*time.Minute))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.store.db.Exec(`INSERT INTO events (at, ip, asn, country, host, method, path, ua, rule, verdict, watch)
+		VALUES (?, '203.0.113.9', 1, 'US', 'h', 'GET', '/', '', 'x', 'block', 0)`, now.Add(-61*time.Minute).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	if d := s.store.Day(time.Hour, now); d.Blocked != 500 {
+		t.Errorf("the hour's day = %+v", d)
+	}
+	if u := s.store.RuleUses([]Rule{{ID: 1}}, time.Hour, now); u[0].Hits != 500 {
+		t.Errorf("the hour's hits = %d", u[0].Hits)
+	}
+	if e := s.store.Events(TrafficFilter{Window: time.Hour}, "", 5, now); len(e) != 1 {
+		t.Errorf("events start later than the counts, got %d", len(e))
+	}
+	if got := spanName(time.Hour, now); got != "since 20:00 UTC" {
+		t.Errorf("span = %q", got)
+	}
+}

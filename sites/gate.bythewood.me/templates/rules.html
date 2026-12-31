@@ -2,7 +2,7 @@
 {{if .Msg}}<span hidden data-toast="{{.Msg}}"></span>{{end}}
 <div class="o-ph">
   <div>
-    <span class="o-lab">gate &middot; rules &middot; {{.Range}}</span>
+    <span class="o-lab">gate &middot; rules &middot; {{.Span}}</span>
     <h1>{{len .Rules}} rules, <em>{{.Version}} changes</em> since the first.</h1>
     <p>They run in the order shown, allow first, then block, limit and challenge. A watching rule only counts what it would have done.</p>
   </div>

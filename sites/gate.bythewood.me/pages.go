@@ -147,7 +147,7 @@ func (s *site) rulesPage(w http.ResponseWriter, r *http.Request) {
 	uses := s.ruleRows(window, now)
 	changes, total, _ := s.store.Changes(30)
 	s.render(w, 200, "rules.html", map[string]any{"Suite": page, "Rules": uses, "TopRule": topHits(uses),
-		"Changes": changes, "Version": total, "Range": rangeName(window), "Msg": r.URL.Query().Get("msg")})
+		"Changes": changes, "Version": total, "Range": rangeName(window), "Span": spanName(window, now), "Msg": r.URL.Query().Get("msg")})
 }
 
 func (s *site) newRulePage(w http.ResponseWriter, r *http.Request) {
@@ -330,6 +330,15 @@ func rangeName(d time.Duration) string {
 	return "24h"
 }
 
+// spanName says what a window covers in words, since the shortest one starts
+// at the top of the hour before.
+func spanName(d time.Duration, now time.Time) string {
+	if d <= time.Hour {
+		return "since " + since(d, now).Format("15:04 UTC")
+	}
+	return "last " + rangeName(d)
+}
+
 func filterOf(q url.Values) TrafficFilter {
 	f := TrafficFilter{Window: windowOf(q.Get("range"), 24*time.Hour), Country: strings.ToUpper(q.Get("country")),
 		Host: strings.ToLower(q.Get("host")), IP: q.Get("ip"), Rule: q.Get("rule"), Verdict: q.Get("verdict")}
@@ -397,7 +406,7 @@ func (s *site) trafficPage(w http.ResponseWriter, r *http.Request) {
 	if f.Any() {
 		day = s.filteredDay(f, now)
 	}
-	s.render(w, 200, "traffic.html", map[string]any{"Suite": page, "F": f, "Range": rangeName(f.Window), "Day": day,
+	s.render(w, 200, "traffic.html", map[string]any{"Suite": page, "F": f, "Range": rangeName(f.Window), "Span": spanName(f.Window, now), "Day": day,
 		"Networks": s.store.Groups("asn", f, "", 12, now), "Refusing": s.store.Groups("asn", f, "refused", 12, now),
 		"Countries": s.store.Groups("country", f, "", 10, now), "Hosts": s.store.Groups("host", f, "", 14, now),
 		"Paths": s.store.TopPaths(f, 12, now), "IPs": s.store.TopIPs(f, 12, now), "Events": s.eventRows(s.store.Events(f, "", 60, now), now),

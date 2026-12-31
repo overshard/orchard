@@ -26,7 +26,7 @@ func (s *site) apiReport(w http.ResponseWriter, r *http.Request) {
 	rules, _ := s.store.Rules()
 	uses := sortUses(s.store.RuleUses(rules, window, now))
 	var b strings.Builder
-	fmt.Fprintf(&b, "# gate, last %s, %s\n\n", rangeName(window), now.UTC().Format("2006-01-02 15:04 UTC"))
+	fmt.Fprintf(&b, "# gate, %s, %s\n\n", spanName(window, now), now.UTC().Format("2006-01-02 15:04 UTC"))
 	fmt.Fprintf(&b, "Mode: %s. Checked %s, passed %s, orchard or signed in %s, blocked %s, banned %s, rate limited %s, challenged %s, challenge passed %s.\n",
 		s.engine.Mode(), comma(day.Checked), comma(day.Passed), comma(day.Exempt), comma(day.Blocked), comma(day.Banned),
 		comma(day.Limited), comma(day.Challenged), comma(day.Solved))
@@ -94,7 +94,7 @@ func (s *site) apiTraffic(w http.ResponseWriter, r *http.Request) {
 	f := filterOf(r.URL.Query())
 	day := s.filteredDay(f, now)
 	var b strings.Builder
-	fmt.Fprintf(&b, "# gate traffic, last %s", rangeName(f.Window))
+	fmt.Fprintf(&b, "# gate traffic, %s", spanName(f.Window, now))
 	for _, kv := range [][2]string{{"asn", fmt.Sprint(f.ASN)}, {"country", f.Country}, {"host", f.Host}, {"ip", f.IP}, {"rule", f.Rule}, {"verdict", f.Verdict}} {
 		if kv[1] != "" && kv[1] != "0" {
 			fmt.Fprintf(&b, ", %s %s", kv[0], kv[1])

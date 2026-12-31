@@ -1,7 +1,7 @@
 {{define "traffic.html"}}{{template "head" (dict "Title" "Traffic" "Suite" .Suite)}}
 <div class="o-ph">
   <div>
-    <span class="o-lab">gate &middot; traffic &middot; {{.Range}}</span>
+    <span class="o-lab">gate &middot; traffic &middot; {{.Span}}</span>
     <h1>{{comma .Day.Checked}} {{.Day.Counted}}, <em {{if .Day.Refused}}class="bad"{{end}}>{{comma .Day.Refused}} refused</em>.</h1>
     {{if .F.Any}}<p class="filters">Only
       {{if .F.ASN}}<a class="o-chip brass" href="{{.F.With "asn" ""}}">AS{{.F.ASN}} &times;</a>{{end}}

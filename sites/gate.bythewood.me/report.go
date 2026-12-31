@@ -28,7 +28,15 @@ func closeRows(rows *sql.Rows) {
 	rows.Close()
 }
 
-func hours(window time.Duration) int { return max(1, int(window/time.Hour)) }
+// hours is how many clock hours a window covers, the current one included.
+// Counts are kept by the clock hour, so an hour needs the one before as well
+// or it would read as nothing just after the hour turns.
+func hours(window time.Duration) int { return max(2, int(window/time.Hour)) }
+
+// since is when a window starts, at the top of its first hour.
+func since(window time.Duration, now time.Time) time.Time {
+	return time.Unix(hourOf(now)-int64(hours(window)-1)*3600, 0).UTC()
+}
 
 // slot is where an hour lands in a series of n ending at now.
 func slot(hour int64, now time.Time, n int) int {
@@ -403,8 +411,8 @@ func (s *Store) Orgs() map[string]string {
 }
 
 func (f TrafficFilter) eventWhere(now time.Time) ([]string, []any) {
-	w := []string{"at > ?"}
-	args := []any{now.Add(-f.Window).UnixMilli()}
+	w := []string{"at >= ?"}
+	args := []any{since(f.Window, now).UnixMilli()}
 	if f.ASN != 0 {
 		w, args = append(w, "asn = ?"), append(args, f.ASN)
 	}
