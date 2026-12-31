@@ -109,7 +109,7 @@ func runFront(certDir string) error {
 }
 
 func (f *front) accept(ln net.Listener) error {
-	cfg := &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"dot"}}
+	cfg := f.tlsConfig()
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -120,6 +120,42 @@ func (f *front) accept(ln net.Listener) error {
 			continue
 		}
 		go f.serve(c, cfg)
+	}
+}
+
+// hello is what one connection's server name came to.
+type hello struct {
+	token  string
+	unsure bool
+}
+
+type helloKey struct{}
+
+// tlsConfig is shared by every connection as it is, since the session ticket
+// keys live on it and a clone can't resume another's session. The token is
+// checked in GetConfigForClient because that runs on a resumed handshake too.
+func (f *front) tlsConfig() *tls.Config {
+	return &tls.Config{
+		MinVersion:     tls.VersionTLS12,
+		NextProtos:     []string{"dot"},
+		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { return f.cert.Load(), nil },
+		GetConfigForClient: func(h *tls.ClientHelloInfo) (*tls.Config, error) {
+			hi, _ := h.Context().Value(helloKey{}).(*hello)
+			t, ok := tokenFrom(h.ServerName)
+			if !ok || hi == nil {
+				return nil, errors.New("no device name")
+			}
+			ok, sure := f.tokenOK(t)
+			if !sure {
+				hi.unsure = true
+				return nil, errors.New("the app didn't answer")
+			}
+			if !ok {
+				return nil, errors.New("unknown device")
+			}
+			hi.token = t
+			return nil, nil
+		},
 	}
 }
 
@@ -265,7 +301,7 @@ func tokenFrom(sni string) (string, bool) {
 	return t, true
 }
 
-func (f *front) serve(c net.Conn, base *tls.Config) {
+func (f *front) serve(c net.Conn, cfg *tls.Config) {
 	ap, err := netip.ParseAddrPort(c.RemoteAddr().String())
 	if err != nil {
 		c.Close()
@@ -280,31 +316,11 @@ func (f *front) serve(c net.Conn, base *tls.Config) {
 	defer c.Close()
 	_ = c.SetDeadline(time.Now().Add(handshakeLimit))
 
-	var token string
-	unsure := false
-	cfg := base.Clone()
-	cfg.GetConfigForClient = func(h *tls.ClientHelloInfo) (*tls.Config, error) {
-		t, ok := tokenFrom(h.ServerName)
-		if !ok {
-			return nil, errors.New("no device name")
-		}
-		ok, sure := f.tokenOK(t)
-		if !sure {
-			unsure = true
-			return nil, errors.New("the app didn't answer")
-		}
-		if !ok {
-			return nil, errors.New("unknown device")
-		}
-		token = t
-		inner := base.Clone()
-		inner.Certificates = []tls.Certificate{*f.cert.Load()}
-		return inner, nil
-	}
+	var hi hello
 	tc := tls.Server(c, cfg)
-	if err := tc.Handshake(); err != nil {
+	if err := tc.HandshakeContext(context.WithValue(context.Background(), helloKey{}, &hi)); err != nil {
 		switch {
-		case token != "" || unsure:
+		case hi.token != "" || hi.unsure:
 		case isTimeout(err):
 			if !f.wasGood(ip) {
 				f.strike(ip, "stalled handshake", false)
@@ -338,7 +354,7 @@ func (f *front) serve(c net.Conn, base *tls.Config) {
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
-			out := f.ask(token, ip, nw, msg)
+			out := f.ask(hi.token, ip, nw, msg)
 			if out == nil {
 				return
 			}

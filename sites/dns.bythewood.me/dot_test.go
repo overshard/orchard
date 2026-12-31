@@ -88,3 +88,59 @@ func TestDoTFront(t *testing.T) {
 		t.Errorf("the bad handshake should count once, got %d", n)
 	}
 }
+
+func TestDoTResumesOnlyForAKnownToken(t *testing.T) {
+	old := bridgeKey
+	bridgeKey = "front-key"
+	t.Cleanup(func() { bridgeKey = old })
+	s, d := testSite(t)
+	app := httptest.NewServer(s.handler())
+	defer app.Close()
+	dir := t.TempDir()
+	selfSigned(t, dir)
+	f := newFront(dir, app.URL, "")
+	if !f.loadCert() {
+		t.Fatal("no certificate")
+	}
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go f.accept(ln)
+
+	for _, v := range []uint16{tls.VersionTLS12, tls.VersionTLS13} {
+		cache := tls.NewLRUClientSessionCache(4)
+		// The cache is keyed by server name, so this hands every name the same ticket.
+		cfg := &tls.Config{ServerName: d.Token + "." + dotZone, InsecureSkipVerify: true, MaxVersion: v, ClientSessionCache: oneSession{cache}}
+		ask := func(cfg *tls.Config) (bool, error) {
+			c, err := dns.DialTimeoutWithTLS("tcp-tls", ln.Addr().String(), cfg, 5*time.Second)
+			if err != nil {
+				return false, err
+			}
+			defer c.Close()
+			_ = c.WriteMsg(query("ok.example.org", dns.TypeA))
+			_, err = c.ReadMsg()
+			return c.Conn.(*tls.Conn).ConnectionState().DidResume, err
+		}
+		if again, err := ask(cfg); err != nil || again {
+			t.Fatalf("first connection on %x: resumed %v, %v", v, again, err)
+		}
+		if again, err := ask(cfg); err != nil || !again {
+			t.Errorf("second connection on %x: resumed %v, %v", v, again, err)
+		}
+		bad := cfg.Clone()
+		bad.ServerName = "aaaaaaaaaaaaaaaa." + dotZone
+		if _, err := ask(bad); err == nil {
+			t.Errorf("a good ticket got an unknown token in on %x", v)
+		}
+	}
+}
+
+// oneSession keeps a single session whatever name it's for.
+type oneSession struct{ tls.ClientSessionCache }
+
+func (o oneSession) Get(string) (*tls.ClientSessionState, bool) {
+	return o.ClientSessionCache.Get("one")
+}
+func (o oneSession) Put(_ string, cs *tls.ClientSessionState) { o.ClientSessionCache.Put("one", cs) }
