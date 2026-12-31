@@ -22,19 +22,12 @@ func (s *site) recent(r *http.Request) bool {
 	return ok
 }
 
-// againURL has a live session sign in once more and come back to path. Without
-// again=1 auth sends a live session straight back here.
-func againURL(path string) string {
-	return web.LogoutURL() + "login?again=1&next=" + url.QueryEscape(baseURL+path)
-}
-
-// requireRecent sends a session that's too old to sign in again and on to back.
-func (s *site) requireRecent(back func(*http.Request) string, next http.HandlerFunc) http.HandlerFunc {
-	return s.auth.RequireAuth(func(w http.ResponseWriter, r *http.Request) {
-		if !s.recent(r) {
-			http.Redirect(w, r, againURL(back(r)), http.StatusSeeOther)
-			return
-		}
-		next(w, r)
-	})
+// againURL is the shared sign in again link, coming back to path in place of
+// the page asked for.
+func againURL(r *http.Request, path string) string {
+	back := r.WithContext(r.Context())
+	if u, err := url.Parse(path); err == nil {
+		back.URL = u
+	}
+	return web.AgainURL(back)
 }

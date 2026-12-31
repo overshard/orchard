@@ -36,17 +36,20 @@ func TestTokenNeedsARecentSignIn(t *testing.T) {
 				t.Errorf("%s saw the token on %s", who, path)
 			}
 			if strings.HasSuffix(path, "/profile") {
-				if to := w.Header().Get("Location"); w.Code != http.StatusSeeOther || !strings.HasPrefix(to, "https://auth.bythewood.me/login?again=1&next=https%3A%2F%2Fdns.bythewood.me%2Fdevices%2F") {
-					t.Errorf("%s on the profile: %d %q", who, w.Code, to)
+				if w.Code == 200 {
+					t.Errorf("%s got the profile", who)
 				}
 			} else if w.Code != 200 {
 				t.Errorf("%s on %s: %d", who, path, w.Code)
 			}
 		}
 	}
+	if body := as(s, "old", http.MethodGet, page).Body.String(); !strings.Contains(body, "again=1&amp;next=https%3A%2F%2Fexample.com%2Fdevices%2F"+itoa(d.ID)+"%3Fsetup%3D1") {
+		t.Error("signing in again should come back to the setup")
+	}
 	for _, path := range []string{"/devices", page + "/rotate"} {
-		if w := as(s, "old", http.MethodPost, path); w.Code != http.StatusSeeOther || !strings.Contains(w.Header().Get("Location"), "again=1") {
-			t.Errorf("an old sign in posting to %s: %d %q", path, w.Code, w.Header().Get("Location"))
+		if w := as(s, "old", http.MethodPost, path); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "again=1") {
+			t.Errorf("an old sign in posting to %s: %d", path, w.Code)
 		}
 	}
 	if now, _ := s.store.Device(d.ID); now.Token != d.Token {

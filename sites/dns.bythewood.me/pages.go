@@ -488,7 +488,7 @@ func (s *site) logRows(w http.ResponseWriter, r *http.Request) {
 func (s *site) devicesPage(w http.ResponseWriter, r *http.Request) {
 	page, _ := s.chrome(r, "devices")
 	s.render(w, 200, "devices.html", map[string]any{"Suite": page, "Devices": s.deviceRows(time.Now()), "Kinds": kinds, "Now": time.Now(), "Toast": r.URL.Query().Get("toast"),
-		"Recent": s.recent(r), "Again": againURL("/devices#add")})
+		"Recent": s.recent(r), "Again": againURL(r, "/devices")})
 }
 
 var kinds = []string{"phone", "computer", "browser", "other"}
@@ -563,7 +563,7 @@ func (s *site) devicePage(w http.ResponseWriter, r *http.Request) {
 		"Primary": primary, "Rest": rest, "Quiet": isQuiet(d, now), "Nets": s.store.Nets(d.ID),
 		"Paused": d.PausedAt(now), "Pauses": pauses,
 		"Setup": d.LastSeen.IsZero() || r.URL.Query().Get("setup") != "",
-		"Again": againURL(fmt.Sprintf("/devices/%d?setup=1", d.ID)),
+		"Again": againURL(r, fmt.Sprintf("/devices/%d?setup=1", d.ID)),
 	}
 	if s.recent(r) {
 		data["DoT"], data["DoH"], data["IPs"] = d.Token+"."+dotZone, baseURL+"/q/"+d.Token, s.dohIPs(r.Context())
