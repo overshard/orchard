@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"html/template"
 	"io"
 	"log/slog"
 	"net/http"
@@ -116,8 +117,8 @@ func (a *Authenticator) RequireAuth(next http.HandlerFunc) http.HandlerFunc {
 }
 
 // RequireSudo gates a change that a stolen cookie shouldn't get to make, so it
-// wants a sign in from the last few minutes. Auth's /login sends a live session
-// straight back, so this answers 403 instead of redirecting into a loop.
+// wants a sign in from the last few minutes. The answer is a page with a link
+// and not a redirect, so it's clear nothing was saved.
 func (a *Authenticator) RequireSudo(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ok, connector, sudo := a.check(r)
@@ -126,13 +127,36 @@ func (a *Authenticator) RequireSudo(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if !sudo {
-			http.Error(w, "This needs a sign in from the last ten minutes, so sign out and in again at "+LogoutURL()+" and come back.",
-				http.StatusForbidden)
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusForbidden)
+			_ = sudoPage.Execute(w, AgainURL(r))
 			return
 		}
 		next(w, r)
 	}
 }
+
+var sudoPage = template.Must(template.New("sudo").Parse(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Sign in again</title>
+<link rel="stylesheet" href="/suite/suite.css">
+</head>
+<body class="o-body">
+<main class="o-wrap o-main">
+<div class="o-ph"><div>
+<h1>Sign in again first.</h1>
+<p>That change needs a sign in from the last ten minutes, so nothing was saved. Signing in brings you back to try it again.</p>
+<p><a class="o-btn o-btn-p" href="{{.}}">Sign in again &rarr;</a></p>
+</div></div>
+</main>
+</body>
+</html>
+`))
 
 // RequireAuthJSON gates the endpoints a dashboard's own JavaScript calls, where
 // a redirect to an HTML login page would be parsed as data.
@@ -166,11 +190,6 @@ func (a *Authenticator) requireJSON(signedIn func(*http.Request) bool, next http
 // since the login is on another host. It never returns to this site's /login,
 // which redirects to auth and would loop, so it uses ?next= or the root instead.
 func LoginURL(r *http.Request) string {
-	scheme := "https"
-	if r.TLS == nil && r.Header.Get("X-Forwarded-Proto") == "http" {
-		scheme = "http"
-	}
-
 	target := r.URL.RequestURI()
 	if r.URL.Path == "/login" {
 		target = "/"
@@ -181,8 +200,27 @@ func LoginURL(r *http.Request) string {
 		}
 	}
 
-	back := scheme + "://" + r.Host + target
-	return authLoginURL + "?next=" + url.QueryEscape(back)
+	return authLoginURL + "?next=" + url.QueryEscape(origin(r)+target)
+}
+
+func origin(r *http.Request) string {
+	if r.TLS == nil && r.Header.Get("X-Forwarded-Proto") == "http" {
+		return "http://" + r.Host
+	}
+	return "https://" + r.Host
+}
+
+// AgainURL is the login for a session that's live but too old for sudo, which
+// auth sends straight back without again=1. A POST can't be replayed after it,
+// so that returns to the page the form was on.
+func AgainURL(r *http.Request) string {
+	target := "/"
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		target = r.URL.RequestURI()
+	} else if u, err := url.Parse(r.Referer()); err == nil && u.Host == r.Host && strings.HasPrefix(u.Path, "/") {
+		target = u.RequestURI()
+	}
+	return authLoginURL + "?again=1&next=" + url.QueryEscape(origin(r)+target)
 }
 
 // LogoutURL ends the session for every site at once, since one cookie covers

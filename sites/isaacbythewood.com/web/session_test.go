@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -96,6 +97,23 @@ func TestRequireSudo(t *testing.T) {
 		h(w, withSession("POST", session))
 		if w.Code != want {
 			t.Errorf("%s got %d, want %d", session, w.Code, want)
+		}
+	}
+}
+
+// A POST can't be replayed after signing in again, so it goes back to the page
+// the form was on, and never to another host the Referer names.
+func TestAgainURL(t *testing.T) {
+	for _, c := range []struct{ method, referer, want string }{
+		{"POST", "https://site.example/account?x=1", "https://site.example/account?x=1"},
+		{"POST", "https://elsewhere.example/account", "https://site.example/"},
+		{"POST", "", "https://site.example/"},
+		{"GET", "", "https://site.example/keys"},
+	} {
+		r := httptest.NewRequest(c.method, "https://site.example/keys", nil)
+		r.Header.Set("Referer", c.referer)
+		if got, want := AgainURL(r), authLoginURL+"?again=1&next="+url.QueryEscape(c.want); got != want {
+			t.Errorf("%s from %q: got %s, want %s", c.method, c.referer, got, want)
 		}
 	}
 }
