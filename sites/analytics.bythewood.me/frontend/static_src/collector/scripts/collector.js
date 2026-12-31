@@ -116,6 +116,9 @@
   });
 
   document.addEventListener("click", function (event) {
+    // Only a link's or button's own words, since anything else on a page can be
+    // a key or a recovery code shown once.
+    var control = event.target.closest && event.target.closest("a, button, summary");
     window.collectorQueue.push({
       collectorId: window.collectorId,
       event: "click",
@@ -126,8 +129,7 @@
         x: event.clientX,
         y: event.clientY,
         target: event.target.tagName,
-        // A click on <body> would otherwise ship the whole page's text.
-        text: (event.target.textContent || "").slice(0, 200),
+        text: control ? control.textContent.trim().slice(0, 200) : "",
       },
     });
     // data-track names a custom event without an inline onclick.
