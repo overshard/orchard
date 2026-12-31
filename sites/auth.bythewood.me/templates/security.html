@@ -21,7 +21,7 @@
         <form method="POST" action="/security/recovery" data-confirm="Every old recovery code stops working. Make a new set?"><button type="submit" class="o-btn o-btn-p o-btn-sm">Make a new set</button></form>
       {{ else }}
         <span class="o-muted small">Needs a sign in from the last few minutes.</span><span class="o-sp"></span>
-        <a href="/login?next=/security" class="o-btn o-btn-sm">Sign in again</a>
+        <a href="/login?again=1&amp;next=/security" class="o-btn o-btn-sm">Sign in again</a>
       {{ end }}
       </div>
     </section>

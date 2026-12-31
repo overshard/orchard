@@ -650,6 +650,17 @@ func TestStaleSudoGetsTheLoginFormNotALoop(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s with a live session: %d to %q, want the form", loc, rec.Code, rec.Header().Get("Location"))
 	}
+
+	// The pages' own links ask for the same thing.
+	for _, page := range []string{"/account", "/security"} {
+		req = httptest.NewRequest(http.MethodGet, page, nil)
+		req.AddCookie(cookie)
+		rec = httptest.NewRecorder()
+		s.handler().ServeHTTP(rec, req)
+		if want := `href="/login?again=1&amp;next=` + page + `"`; !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("%s has no %s", page, want)
+		}
+	}
 }
 
 // A tap in ntfy arrives without the Strict cookie, so the login has to load
