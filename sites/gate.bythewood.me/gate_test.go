@@ -1050,3 +1050,18 @@ func TestVisitorsWithoutAnAddress(t *testing.T) {
 		t.Errorf("bans = %v", s.engine.bans)
 	}
 }
+
+// A script from another host has no business on a page that can turn gate off.
+func TestCollectorStaysSignedOut(t *testing.T) {
+	s := testSite(t)
+	for _, c := range []struct {
+		h    http.Handler
+		want bool
+	}{{s.signedInHandler(), false}, {s.handler(), true}} {
+		w := httptest.NewRecorder()
+		c.h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs", nil))
+		if got := strings.Contains(w.Body.String(), "collector.js"); got != c.want {
+			t.Errorf("collector on the page = %v, want %v", got, c.want)
+		}
+	}
+}
