@@ -184,8 +184,10 @@ func (b *Briefer) compileNews(ctx context.Context, slot briefSlot, at time.Time)
 		}
 	}
 
+	mood := newsMood(ratings)
+
 	// The read goes first so the headlines can leave out what it already says.
-	read, picked, err := b.read(ctx, slot, at, all, rated, heard(stories), now)
+	read, picked, err := b.read(ctx, slot, at, all, rated, mood, heard(stories), now)
 	if err != nil {
 		slog.Warn("brief read failed", slog.String("component", "brief"), slog.Any("err", err))
 	}
@@ -254,7 +256,7 @@ func (b *Briefer) compileNews(ctx context.Context, slot briefSlot, at time.Time)
 	prev := b.store.Snapshot().Briefs.News
 	past := b.archive.since("news", now.AddDate(0, 0, -timelineDays))
 	brief := newBrief(slot, at, events)
-	brief.Mood = newsMood(ratings)
+	brief.Mood = mood
 	for _, p := range onePerEvent(events, written) {
 		events := slices.Clone(events)
 		for _, n := range p.Sources {
@@ -345,14 +347,27 @@ func pulse(top, outlets int) (level, label string) {
 	return "steady", "NORMAL DAY"
 }
 
+// heavyDay is how many heavy bad events rule out a quiet day.
+const heavyDay = 5
+
+// dayLevel is pulse, except a big event told as a dozen separate stories leaves
+// none of them widely carried, so a pile of heavy bad news can't read as quiet.
+func dayLevel(top, outlets int, mood *Mood) (level, label string) {
+	level, label = pulse(top, outlets)
+	if level == "quiet" && mood != nil && mood.Bad >= heavyDay {
+		return "steady", "NORMAL DAY"
+	}
+	return level, label
+}
+
 // read returns the events it covered, which the headlines then leave out. A
 // read that fails is only logged, since the headlines stand without it.
-func (b *Briefer) read(ctx context.Context, slot briefSlot, at time.Time, all []cluster, rated map[string]eventRating, outlets int, now time.Time) (*Read, []cluster, error) {
+func (b *Briefer) read(ctx context.Context, slot briefSlot, at time.Time, all []cluster, rated map[string]eventRating, mood *Mood, outlets int, now time.Time) (*Read, []cluster, error) {
 	if len(all) == 0 {
 		return nil, nil, fmt.Errorf("no events")
 	}
 	top := len(all[0].outlets())
-	level, label := pulse(top, outlets)
+	level, label := dayLevel(top, outlets, mood)
 
 	// Go says how big the day is so the model can't call every day busy, and
 	// the model only sees the events it writes up, or it reaches for whatever

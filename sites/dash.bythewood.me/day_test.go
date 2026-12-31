@@ -110,6 +110,24 @@ func TestNewsPart(t *testing.T) {
 	}
 }
 
+func TestDayLevel(t *testing.T) {
+	for _, c := range []struct {
+		top  int
+		mood *Mood
+		want string
+	}{
+		{3, nil, "quiet"},
+		{3, &Mood{Bad: heavyDay - 1}, "quiet"},
+		{3, &Mood{Bad: heavyDay}, "steady"},
+		{6, &Mood{Bad: heavyDay}, "steady"},
+		{9, &Mood{Bad: heavyDay}, "major"},
+	} {
+		if got, _ := dayLevel(c.top, 11, c.mood); got != c.want {
+			t.Errorf("%d of 11 with %+v: %s, want %s", c.top, c.mood, got, c.want)
+		}
+	}
+}
+
 func TestNewsMood(t *testing.T) {
 	m := newsMood([]eventRating{{N: 1, Impact: 5, Tone: -2}, {N: 2, Impact: 2, Tone: 2}, {N: 3, Impact: 1, Tone: 2}, {}})
 	if m.Events != 2 || m.Bad != 1 || m.Tone != -0.86 {

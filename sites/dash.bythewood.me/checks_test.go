@@ -247,7 +247,7 @@ func TestReadDropsAFieldAboutAnotherEvent(t *testing.T) {
 	m := &scriptedModel{answers: []string{swapped, swapped}}
 	b := &Briefer{model: m}
 	rated := map[string]eventRating{events[0].lead().url: {Impact: 3}, events[1].lead().url: {Impact: 3}}
-	r, covered, err := b.read(context.Background(), briefSlots[2], inNY(t, "2026-10-26 11:00"), events, rated, 3, inNY(t, "2026-10-26 11:00"))
+	r, covered, err := b.read(context.Background(), briefSlots[2], inNY(t, "2026-10-26 11:00"), events, rated, nil, 3, inNY(t, "2026-10-26 11:00"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -164,7 +164,8 @@ type Point struct {
 }
 
 // Read says whether anything big is going on, judged by how many newsrooms are
-// on the same story and not by the model, which would call every day busy.
+// on the same story and how much heavy bad news there is, and not by asking the
+// model, which would call every day busy.
 type Read struct {
 	Level  string `json:"level"`
 	Label  string `json:"label"`
