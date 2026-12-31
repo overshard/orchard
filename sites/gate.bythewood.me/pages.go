@@ -275,7 +275,7 @@ func (s *site) ruleOp(w http.ResponseWriter, r *http.Request) {
 		back = b
 	}
 	// The end date is for a proposal nobody looked at, and this is a look.
-	if rule.Pending {
+	if rule.Pending && r.PathValue("op") != "delete" {
 		rule.Expires = time.Time{}
 	}
 	switch r.PathValue("op") {

@@ -876,7 +876,22 @@ func TestTakingAProposalDropsItsEnd(t *testing.T) {
 			t.Errorf("%s left %+v", op, got)
 		}
 	}
+	// Its form starts on never as well, and dismissing it logs the end it had.
 	s := testSite(t)
+	r := Rule{Name: "prop", When: "asn is 64500", Action: actBlock, Watching: true, Pending: true, Author: "claude", Expires: time.Now().Add(720 * time.Hour)}
+	_ = s.store.AddRule(&r, "claude")
+	w := httptest.NewRecorder()
+	s.signedInHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, fmt.Sprintf("/rules/%d", r.ID), nil))
+	if !strings.Contains(w.Body.String(), `<option value="never" selected>`) {
+		t.Error("a proposal's form would keep its end date")
+	}
+	postForm(s, fmt.Sprintf("/rules/%d/delete", r.ID), "back=/")
+	ch, _, _ := s.store.Changes(1)
+	if old, _ := ruleOfSnap(ch[0].Before); old.Expires.IsZero() {
+		t.Error("dismissing a proposal lost its end from the log")
+	}
+
+	s = testSite(t)
 	mine := Rule{Name: "for-a-day", When: "asn is 64500", Action: actBlock, Watching: true, Author: "you", Expires: time.Now().Add(24 * time.Hour)}
 	_ = s.store.AddRule(&mine, "you")
 	postForm(s, fmt.Sprintf("/rules/%d/on", mine.ID), "back=/")
