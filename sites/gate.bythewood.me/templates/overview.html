@@ -150,7 +150,7 @@
       <td class="r n" data-l="decided">{{comma .Hits}}{{if .Watched}}<span class="sub">{{comma .Watched}} would</span>{{end}}</td>
       <td class="r n o-muted" data-l="matched">{{if .Watching}}&ndash;{{else}}{{comma .Matched}}{{end}}</td>
       <td class="o-cell-spark">{{spark (sparkKind .Action) .ByHour}}</td>
-      <td class="r n o-muted" data-l="last">{{if .Last.IsZero}}&ndash;{{else}}{{ago .Last}}{{end}}</td>
+      <td class="r n o-muted" data-l="last">{{if .Last.IsZero}}&ndash;{{else}}{{agoHour .Last}}{{end}}</td>
       <td class="r n" data-l="solve">{{.SolveRate}}</td>
     </tr>
   {{else}}

@@ -10,7 +10,7 @@ import (
 
 func funcs() template.FuncMap {
 	return template.FuncMap{
-		"ago": ago, "until": until, "comma": comma, "asset": assetURL, "dict": dict, "pct": pct,
+		"ago": ago, "agoHour": agoHour, "until": until, "comma": comma, "asset": assetURL, "dict": dict, "pct": pct,
 		"oneLine": oneLine, "lines": lines, "hoursOf": func(d time.Duration) int { return int(d / time.Hour) },
 		"utc": func(t time.Time) string { return t.UTC().Format("2006-01-02 15:04 UTC") },
 		"short": func(s string, n int) string {
@@ -57,6 +57,14 @@ func ago(t time.Time) string {
 	return fmt.Sprintf("%dd ago", int(d.Hours()/24))
 }
 
+// agoHour is ago for a count kept by the clock hour, which only knows the hour.
+func agoHour(t time.Time) string {
+	if !t.IsZero() && hourOf(t) == hourOf(time.Now()) {
+		return "this hour"
+	}
+	return ago(t)
+}
+
 func until(t time.Time) string {
 	if t.IsZero() {
 		return "never"
@@ -68,9 +76,9 @@ func until(t time.Time) string {
 	case d < time.Hour:
 		return fmt.Sprintf("%dm", int(d.Minutes())+1)
 	case d < 48*time.Hour:
-		return fmt.Sprintf("%dh", int(d.Hours()))
+		return fmt.Sprintf("%.0fh", d.Hours())
 	}
-	return fmt.Sprintf("%dd", int(d.Hours()/24))
+	return fmt.Sprintf("%.0fd", d.Hours()/24)
 }
 
 func comma(n int) string {

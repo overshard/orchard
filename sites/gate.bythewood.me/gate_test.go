@@ -1065,3 +1065,19 @@ func TestCollectorStaysSignedOut(t *testing.T) {
 		}
 	}
 }
+
+func TestTimesRound(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		24*time.Hour - time.Second:     "24h",
+		100 * time.Minute:              "2h",
+		30*24*time.Hour - time.Second:  "30d",
+		45*time.Minute + 5*time.Second: "46m",
+	} {
+		if got := until(time.Now().Add(d)); got != want {
+			t.Errorf("until %s = %s, want %s", d, got, want)
+		}
+	}
+	if got := agoHour(time.Now().Truncate(time.Hour)); got != "this hour" {
+		t.Errorf("the current hour reads %q", got)
+	}
+}
