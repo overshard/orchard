@@ -165,6 +165,7 @@ func TestPages(t *testing.T) {
 		{"/logins?show=failed&range=7d", true, 200, "wrong two step code"},
 		{"/devices", true, 200, "Test Phone"},
 		{"/account", true, 200, "data:image/png;base64,"},
+		{"/account/totp", true, 303, "/account"},
 		{"/healthz", false, 200, "ok"},
 		{"/robots.txt", false, 200, "Disallow"},
 		{"/favicon.svg", false, 200, "<svg"},

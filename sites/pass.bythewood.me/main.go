@@ -133,6 +133,8 @@ func (s *site) handler() http.Handler {
 	mux.HandleFunc("GET /account", s.auth.RequireAuth(s.accountPage))
 	mux.HandleFunc("POST /account/signups", s.auth.RequireSudo(s.setSignups))
 	mux.HandleFunc("POST /account/totp", s.auth.RequireSudo(s.enableTOTP))
+	// A wrong code leaves the browser on these, and signing in again returns here.
+	mux.Handle("GET /account/", http.RedirectHandler("/account", http.StatusSeeOther))
 	mux.HandleFunc("POST /account/totp/off", s.auth.RequireAuth(s.disableTOTP))
 	mux.HandleFunc("POST /account/signout", s.auth.RequireSudo(s.signOutEverywhere))
 	mux.Handle("GET /static/", static())
