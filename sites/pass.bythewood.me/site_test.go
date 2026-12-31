@@ -529,3 +529,35 @@ func TestPushNeedsTheRelay(t *testing.T) {
 		}
 	}
 }
+
+func TestLoginsCounts(t *testing.T) {
+	f := newFixture(t)
+	now := time.Now().UTC()
+	for i := range 20 {
+		f.event(t, fmt.Sprint("w", i), evFailedLogin, fmt.Sprintf("203.0.113.%d", i), now.Add(-time.Hour), nil)
+	}
+	f.event(t, "ok", evLogin, "198.51.100.7", now.Add(-time.Hour), nil)
+	s, _ := testSite(t, f)
+	for path, want := range map[string][]string{
+		"/logins":                 {"1 sign in,", "20 failed", "addresses<b>21</b>", "12 of 21"},
+		"/logins?ip=198.51.100.7": {"1 sign in,", "none failed", "addresses<b>1</b>", "12 of 21"},
+	} {
+		body := get(t, s.handler(), path, true).Body.String()
+		for _, w := range want {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s doesn't say %q", path, w)
+			}
+		}
+	}
+}
+
+func TestDayStripKeepsDaysApart(t *testing.T) {
+	now := time.Date(2026, 12, 31, 3, 0, 0, 0, time.UTC)
+	evs := []Event{{Type: evFailedLogin, At: now.Add(-20 * time.Hour)}}
+	if got := dayStrip(evs, now, 1); got[0].Bad != 0 {
+		t.Errorf("yesterday's failure counted today: %+v", got)
+	}
+	if got := dayStrip(evs, now, 2); got[0].Bad != 1 || got[1].Bad != 0 {
+		t.Errorf("two days: %+v", got)
+	}
+}

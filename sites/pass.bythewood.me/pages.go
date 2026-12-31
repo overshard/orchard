@@ -320,7 +320,17 @@ func (s *site) loginsPage(w http.ResponseWriter, r *http.Request) {
 		show = "all"
 	}
 	ip := strings.TrimSpace(r.URL.Query().Get("ip"))
-	evs, err := s.vault.Events(now.Add(-ranges[rng]), 5000)
+	all, err := s.vault.Events(now.Add(-ranges[rng]), 5000)
+	// The address list stays whole under a filter, since it's how to pick another.
+	evs := all
+	if ip != "" {
+		evs = nil
+		for _, e := range all {
+			if e.IP == ip {
+				evs = append(evs, e)
+			}
+		}
+	}
 	var rows []Event
 	ok, failed, wrongPass, wrongCode, account := 0, 0, 0, 0, 0
 	for _, e := range evs {
@@ -336,7 +346,7 @@ func (s *site) loginsPage(w http.ResponseWriter, r *http.Request) {
 		default:
 			account++
 		}
-		if show == "failed" && !e.Failed() || show == "account" && (e.Type == evLogin || e.Failed()) || ip != "" && e.IP != ip {
+		if show == "failed" && !e.Failed() || show == "account" && (e.Type == evLogin || e.Failed()) {
 			continue
 		}
 		rows = append(rows, e)
@@ -345,10 +355,10 @@ func (s *site) loginsPage(w http.ResponseWriter, r *http.Request) {
 	if len(rows) > 300 {
 		rows = rows[:300]
 	}
-	as := addrs(evs)
+	as := addrs(all)
 	maxAddr, maxFail := maxes(as)
-	onlyFailed := 0
-	for _, a := range as {
+	seen, onlyFailed := addrs(evs), 0
+	for _, a := range seen {
 		if a.OK == 0 {
 			onlyFailed++
 		}
@@ -370,7 +380,8 @@ func (s *site) loginsPage(w http.ResponseWriter, r *http.Request) {
 	days := 0
 	switch rng {
 	case "24h":
-		days = 1
+		// The last 24 hours started yesterday.
+		days = 2
 	case "7d":
 		days = 7
 	case "30d":
@@ -381,7 +392,7 @@ func (s *site) loginsPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, 200, "logins.html", map[string]any{
 		"Suite": page, "Where": where, "Range": rng, "Show": show, "IP": ip, "Ranges": tabs, "Shows": shows, "NoVault": err != nil,
 		"Rows": rows, "Total": total, "OK": ok, "Failed": failed, "Account": account,
-		"Addrs": shownAddrs, "AllAddrs": len(as), "MaxAddr": maxAddr, "MaxFail": maxFail, "OnlyFailed": onlyFailed, "Why": why, "MaxWhy": max(wrongPass, wrongCode, 1),
+		"Addrs": shownAddrs, "AllAddrs": len(as), "Seen": len(seen), "MaxAddr": maxAddr, "MaxFail": maxFail, "OnlyFailed": onlyFailed, "Why": why, "MaxWhy": max(wrongPass, wrongCode, 1),
 		"Days": dayStrip(evs, now, min(days, 30)),
 	})
 }
@@ -402,8 +413,12 @@ func dayStrip(evs []Event, now time.Time, days int) []Tick {
 		out[i].Day = start.AddDate(0, 0, i)
 	}
 	for _, e := range evs {
+		// Dividing rounds toward zero, so the day before would land in the first.
+		if e.At.Before(start) {
+			continue
+		}
 		i := int(e.At.Sub(start) / (24 * time.Hour))
-		if i < 0 || i >= days {
+		if i >= days {
 			continue
 		}
 		if e.Failed() {
