@@ -37,8 +37,8 @@ services:
       EMERGENCY_ACCESS_ALLOWED: "false"
       # A Send link opens in the web vault, which isn't here.
       SENDS_ALLOWED: "false"
-      # Five sign in tries a minute per address. These paths skip gate, so this
-      # is the limit, and every miss is pushed to the phone too.
+      # Five sign in tries at once per address and then one a minute. These
+      # paths skip gate, so this is the limit.
       LOGIN_RATELIMIT_MAX_BURST: "5"
       PASSWORD_HINTS_ALLOWED: "false"
       SHOW_PASSWORD_HINT: "false"

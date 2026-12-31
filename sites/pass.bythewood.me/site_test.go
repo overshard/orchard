@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base32"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -478,4 +479,40 @@ func TestAnalyticsOnlyOnTheLanding(t *testing.T) {
 			t.Errorf("%s loads the collector", p)
 		}
 	}
+}
+
+// A run of wrong passwords is one push every ten minutes at most, and a wrong
+// code still pushes by itself, since it took the right password to get there.
+func TestWrongPasswordsAreGrouped(t *testing.T) {
+	f := newFixture(t)
+	v, _ := OpenVault(f.path)
+	defer v.Close()
+	push := &fakePush{}
+	w := newWatcher(v, push)
+	now := time.Now().UTC().Add(time.Second)
+	wrong := func(from, to int, at time.Time) {
+		for i := from; i < to; i++ {
+			f.event(t, fmt.Sprint("w", i), evFailedLogin, fmt.Sprintf("2001:db8::%x", i), at, nil)
+		}
+	}
+	settle := func(want ...string) {
+		t.Helper()
+		time.Sleep(100 * time.Millisecond)
+		if got := strings.Join(push.titles(), "|"); got != strings.Join(want, "|") {
+			t.Fatalf("pushed %q, want %q", got, want)
+		}
+	}
+	wrong(0, 1, now)
+	w.scan(context.Background(), now)
+	settle("pass: wrong password")
+	wrong(1, 60, now.Add(time.Minute))
+	w.scan(context.Background(), now.Add(time.Minute))
+	settle("pass: wrong password")
+	f.event(t, "code", evFailed2FA, "203.0.113.9", now.Add(2*time.Minute), nil)
+	w.scan(context.Background(), now.Add(2*time.Minute))
+	settle("pass: wrong password", "pass: wrong two step code")
+	w.scan(context.Background(), now.Add(wrongEvery))
+	settle("pass: wrong password", "pass: wrong two step code", "pass: 59 wrong passwords")
+	w.scan(context.Background(), now.Add(2*wrongEvery))
+	settle("pass: wrong password", "pass: wrong two step code", "pass: 59 wrong passwords")
 }

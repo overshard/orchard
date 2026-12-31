@@ -25,6 +25,10 @@ type pusher interface {
 // slow answer during a deploy doesn't push.
 const downAfter = 2
 
+// wrongEvery spaces the pushes for wrong passwords, since anyone who knows the
+// account's email can cause them and Vaultwarden only limits each address.
+const wrongEvery = 10 * time.Minute
+
 // watcher turns Vaultwarden's event log and device list into log records and
 // pushes, says when Vaultwarden stops answering, and checks for a release.
 type watcher struct {
@@ -35,6 +39,9 @@ type watcher struct {
 	// that don't care.
 	signupsOff func(context.Context) (bool, error)
 	net        *netLookup
+	// Wrong passwords waiting for a push, and when the last one went.
+	wrong   []Event
+	wrongAt time.Time
 
 	mu       sync.Mutex
 	since    time.Time
@@ -108,6 +115,10 @@ func (w *watcher) scan(ctx context.Context, now time.Time) {
 			attrs = append(attrs, slog.String("network", where))
 		}
 		slog.Warn("pass "+eventWord(e.Type), attrs...)
+		if e.Type == evFailedLogin {
+			w.wrong = append(w.wrong, e)
+			continue
+		}
 		w.send(ctx, ntfy.Message{
 			Title:    "pass: " + eventWord(e.Type),
 			Body:     fmt.Sprintf("%s from %s at %s UTC", deviceKind(e.Device), from, e.At.Format("15:04")),
@@ -117,6 +128,7 @@ func (w *watcher) scan(ctx context.Context, now time.Time) {
 			Label:    "Logins",
 		})
 	}
+	w.pushWrong(ctx, now)
 	ds, err := w.vault.Devices()
 	if err == nil {
 		for _, d := range ds {
@@ -136,6 +148,32 @@ func (w *watcher) scan(ctx context.Context, now time.Time) {
 		}
 	}
 	w.closeSignups(ctx)
+}
+
+// pushWrong sends the first wrong password straight away and any more in one
+// push every wrongEvery.
+func (w *watcher) pushWrong(ctx context.Context, now time.Time) {
+	if len(w.wrong) == 0 || now.Sub(w.wrongAt) < wrongEvery {
+		return
+	}
+	evs := w.wrong
+	w.wrong, w.wrongAt = nil, now
+	last := evs[len(evs)-1]
+	from := orDash(last.IP)
+	if where := w.net.where(ctx, last.IP).String(); where != "" {
+		from += " (" + where + ")"
+	}
+	title, body := eventWord(evFailedLogin), fmt.Sprintf("%s from %s at %s UTC", deviceKind(last.Device), from, last.At.Format("15:04"))
+	if len(evs) > 1 {
+		ips := map[string]bool{}
+		for _, e := range evs {
+			ips[e.IP] = true
+		}
+		title = fmt.Sprintf("%d wrong passwords", len(evs))
+		body = fmt.Sprintf("From %d %s since %s UTC, the last from %s.", len(ips), plural(len(ips), "address", "addresses"), evs[0].At.Format("15:04"), from)
+	}
+	w.send(ctx, ntfy.Message{Title: "pass: " + title, Body: body, Priority: priorityFor(evFailedLogin),
+		Tags: "lock", Link: baseURL + "/logins?show=failed", Label: "Logins"})
 }
 
 // closeSignups switches signups off the moment the user count goes up, since

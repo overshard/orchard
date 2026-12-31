@@ -56,8 +56,9 @@ rest here.
   switched there are saved in `config.json` in the volume, which wins over
   `SIGNUPS_ALLOWED` in compose.
 - The apps' paths skip gate, since its scanner rule matched `/api/config` and a
-  ban would lock the phone out. Vaultwarden's own limit of five sign ins a
-  minute per address is what's left, and every miss pushes.
+  ban would lock the phone out. Vaultwarden's own limit is what's left, five
+  tries at once per address and then one a minute. Wrong passwords are pushed
+  at most every ten minutes, so a stranger can't flood the phone.
 - The page mounts the whole volume writable, so a bug in it could touch
   `rsa_key.pem` or attachments. It only writes the twofactor row and events.
 - A Vaultwarden upgrade migrates its database one way, so `make deploy`
