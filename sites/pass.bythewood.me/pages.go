@@ -473,7 +473,7 @@ func (s *site) devicesPage(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, 200, "devices.html", map[string]any{
 		"Suite": page, "Devices": ds, "NoVault": err != nil, "New": h.NewDevices,
-		"Active": active, "Quiet": quiet, "ByKind": byKind, "MaxKind": maxKind,
+		"Active": active, "Quiet": quiet, "PushOn": s.pushOn, "ByKind": byKind, "MaxKind": maxKind,
 		"Headline": deviceHeadline(len(ds), len(h.NewDevices), quiet),
 	})
 }

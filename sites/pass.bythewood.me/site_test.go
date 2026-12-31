@@ -516,3 +516,16 @@ func TestWrongPasswordsAreGrouped(t *testing.T) {
 	w.scan(context.Background(), now.Add(2*wrongEvery))
 	settle("pass: wrong password", "pass: wrong two step code", "pass: 59 wrong passwords")
 }
+
+// A phone registers a push token whether or not Vaultwarden's relay is on.
+func TestPushNeedsTheRelay(t *testing.T) {
+	f := newFixture(t)
+	f.seed(t, time.Now().UTC())
+	s, _ := testSite(t, f)
+	for _, on := range []bool{false, true} {
+		s.pushOn = on
+		if got := strings.Contains(get(t, s.handler(), "/devices", true).Body.String(), ">push<"); got != on {
+			t.Errorf("relay %v, page says push %v", on, got)
+		}
+	}
+}

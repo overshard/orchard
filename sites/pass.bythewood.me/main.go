@@ -45,6 +45,8 @@ type site struct {
 	auth  *web.Authenticator
 	admin *admin
 	net   *netLookup
+	// pushOn is Vaultwarden's push relay. A phone registers for it either way.
+	pushOn bool
 }
 
 func env(k, def string) string {
@@ -97,6 +99,7 @@ func main() {
 	}
 	s.admin = newAdmin(vaultURL, os.Getenv("PASS_ADMIN_TOKEN"), vaultPath)
 	s.watch.signupsOff = s.admin.CloseSignups
+	s.pushOn = os.Getenv("PASS_PUSH_ENABLED") == "true"
 	if !s.admin.Configured() {
 		slog.Warn("PASS_ADMIN_TOKEN is unset, so signups can't be switched from the account page")
 	}

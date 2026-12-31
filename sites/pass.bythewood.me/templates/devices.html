@@ -21,7 +21,7 @@
         <tr class="{{if lt (since .Created).Hours 24.0}}fresh{{else if gt (since .LastSeen).Hours 720.0}}gone{{end}}">
           <td class="lead">{{.Name}}</td>
           <td class="nw small" data-l="kind">{{kind .Type}}</td>
-          <td class="nw small" data-l="live">{{if .Push}}push{{else}}when open{{end}}</td>
+          <td class="nw small" data-l="live">{{if and .Push $.PushOn}}push{{else}}when open{{end}}</td>
           <td class="nw small o-muted" data-l="first" data-tip="{{utc .Created}}">{{day .Created}}</td>
           <td class="r nw" data-l="last" data-tip="{{utc .LastSeen}}">{{ago .LastSeen}}</td>
         </tr>

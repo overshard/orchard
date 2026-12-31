@@ -90,6 +90,7 @@ services:
       NTFY_TOKEN: ${NTFY_TOKEN:-}
       PASS_VAULT: /vw/db.sqlite3
       PASS_ADMIN_TOKEN: ${PASS_ADMIN_TOKEN:-}
+      PASS_PUSH_ENABLED: ${PASS_PUSH_ENABLED:-false}
     # Writable for the authenticator row, and for the -shm file SQLite needs
     # to read a WAL database. Reads go through a read only handle.
     volumes:
