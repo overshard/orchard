@@ -65,6 +65,14 @@
             </dl>
           </div>
           <div class="pick">
+            {{if .Mine.ID}}
+            <span class="o-lab plain o-muted">my rule</span>
+            <p class="small">I {{.Mine.Action}} <code>{{.Mine.Domain}}</code>{{if .Mine.Device}} on {{.DeviceName}}{{end}}{{if .Mine.Note}}, {{.Mine.Note}}{{end}}.</p>
+            <form method="post" action="/rules/{{.Mine.ID}}/delete" data-undo="Removing my {{.Mine.Action}} on {{.Mine.Domain}}">
+              <input type="hidden" name="back" value="{{$.Back}}">
+              <div class="o-formbar"><button class="o-btn o-btn-sm o-btn-p" type="submit">Remove my {{.Mine.Action}}</button></div>
+            </form>
+            {{else}}
             <span class="o-lab plain o-muted">{{if .Blocked}}allow{{else}}block{{end}}, how wide</span>
             <form method="post" action="/rules" data-undo="{{if .Blocked}}Allowing{{else}}Blocking{{end}} {{or .Via .Name}}">
               <input type="hidden" name="action" value="{{if .Blocked}}allow{{else}}block{{end}}">
@@ -74,6 +82,7 @@
               <select class="o-in" name="for" aria-label="How long it lasts">{{template "spans"}}</select>
               <div class="o-formbar"><button class="o-btn o-btn-sm {{if .Blocked}}o-btn-p{{else}}o-btn-bad{{end}}" type="submit">{{if .Blocked}}Allow{{else}}Block{{end}}</button></div>
             </form>
+            {{end}}
           </div>
           <div>
             <span class="o-lab plain o-muted">look closer</span>

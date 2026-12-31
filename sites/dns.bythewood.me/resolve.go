@@ -62,6 +62,28 @@ func (r *rules) match(name string, m map[string][]Rule, d int64) (Rule, bool) {
 	}
 }
 
+// mine is my rule that holds for a logged lookup now, so its row can offer to
+// remove that rule instead of writing another over it.
+func (r *rules) mine(l Lookup) Rule {
+	var m map[string][]Rule
+	switch l.Status {
+	case "deny":
+		m = r.block
+	case "allow":
+		m = r.allow
+	default:
+		return Rule{}
+	}
+	for _, name := range []string{l.Name, l.Via} {
+		for _, d := range []int64{l.Device, 0} {
+			if x, ok := r.match(name, m, d); ok && name != "" {
+				return x
+			}
+		}
+	}
+	return Rule{}
+}
+
 // safeSearch points the big search engines and YouTube at the names they
 // keep for filtered results, for a device with Safe on.
 var safeSearch = map[string]string{

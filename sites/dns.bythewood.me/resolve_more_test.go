@@ -232,3 +232,24 @@ func TestAllowCoversWhatANamePointsAt(t *testing.T) {
 		t.Errorf("my own block on the target still holds: %+v", l)
 	}
 }
+
+func TestMineFindsTheRuleBehindARow(t *testing.T) {
+	s, d := testSite(t)
+	_ = s.store.PutRuleFor("fine.example", "block", "keep me", 0, "")
+	_ = s.store.PutRuleFor("tracker.example", "allow", "", d.ID, "")
+	_ = s.reload()
+	rs := s.res.rules.Load()
+	for _, c := range []struct {
+		l    Lookup
+		want string
+	}{
+		{Lookup{Name: "a.fine.example", Status: "deny", Device: d.ID}, "fine.example"},
+		{Lookup{Name: "shop.example", Via: "t.tracker.example", Status: "allow", Device: d.ID}, "tracker.example"},
+		{Lookup{Name: "t.tracker.example", Status: "allow", Device: d.ID + 1}, ""},
+		{Lookup{Name: "ads.example.net", Status: "block", Device: d.ID}, ""},
+	} {
+		if got := rs.mine(c.l); got.Domain != c.want {
+			t.Errorf("%s %s: got %q, want %q", c.l.Name, c.l.Status, got.Domain, c.want)
+		}
+	}
+}

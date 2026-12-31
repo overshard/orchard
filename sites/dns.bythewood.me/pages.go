@@ -244,21 +244,24 @@ func (s *site) deviceNames() map[int64]string {
 	return m
 }
 
-// Row is a lookup with its device's name, for the log tables.
+// Row is a lookup with its device's name, for the log tables. Mine is the rule
+// of mine it came down to, and has no ID when there isn't one.
 type Row struct {
 	Lookup
 	DeviceName string
+	Mine       Rule
 }
 
 func (s *site) rows(ls []Lookup) []Row {
 	names := s.deviceNames()
+	rs := s.res.rules.Load()
 	out := make([]Row, len(ls))
 	for i, l := range ls {
 		n := names[l.Device]
 		if n == "" {
 			n = "removed device"
 		}
-		out[i] = Row{Lookup: l, DeviceName: n}
+		out[i] = Row{Lookup: l, DeviceName: n, Mine: rs.mine(l)}
 	}
 	return out
 }
@@ -433,7 +436,7 @@ func (s *site) logPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, 200, "log.html", map[string]any{
 		"Suite": page, "Rows": s.rows(ls), "Total": total, "BlockedN": blocked, "Q": q, "Search": f.Search,
 		"DeviceSel": devSel, "ReasonSel": reasonSel,
-		"Statuses": opts("status", "everything", "", "blocked", "blocked", "allowed by me", "allow", "failed", "fail"),
+		"Statuses": opts("status", "everything", "", "blocked", "blocked", "my blocks", "deny", "my allows", "allow", "failed", "fail"),
 		"Ranges":   opts("range", "15m", "15m", "1h", "1h", "24h", "", "7d", "7d"),
 		"Older":    older, "Newest": newest, "Live": f.Before == 0, "RowsQuery": rowsQuery(q),
 		"Hidden": hiddenFields(q), "Back": link(q, "", ""),
