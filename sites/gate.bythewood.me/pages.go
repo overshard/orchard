@@ -175,7 +175,11 @@ func (s *site) rulePage(w http.ResponseWriter, r *http.Request) {
 		on.Watching = false
 		lock = s.lockoutFor(&on)
 	}
-	s.render(w, 200, "rule.html", map[string]any{"Suite": page, "Rule": rule, "Use": use, "Ends": "", "ConfirmOn": lock,
+	ends := ""
+	if rule.Pending {
+		ends = "never"
+	}
+	s.render(w, 200, "rule.html", map[string]any{"Suite": page, "Rule": rule, "Use": use, "Ends": ends, "ConfirmOn": lock,
 		"Saved": r.URL.Query().Get("saved") != "",
 		"F":     f, "Events": s.store.Events(f, "", 40, now), "Paths": s.store.TopPaths(f, 8, now), "IPs": s.store.TopIPs(f, 8, now)})
 }
