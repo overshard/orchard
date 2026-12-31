@@ -60,9 +60,9 @@
       <div class="o-ph2"><h2>Signups</h2><span class="o-pm"><span>now<b class="{{if .Signups}}warn{{else}}ok{{end}}">{{if .Signups}}on{{else}}off{{end}}</b></span></span></div>
       <p class="o-muted small">Only on long enough to make an account from a Bitwarden app, and they switch off by themselves once one is made. Switching them on pushes to the phone.</p>
       {{if .AdminOK}}
-      <form method="post" action="/account/signups" class="o-formbar">
+      <form method="post" action="/account/signups" class="o-formbar"{{if not .Signups}} data-confirm="Switch signups on? Anyone can make an account here until they're off again."{{end}}>
         <input type="hidden" name="on" value="{{if .Signups}}false{{else}}true{{end}}">
-        <button class="o-btn o-btn-sm{{if not .Signups}} o-btn-p{{end}}" type="submit">{{if .Signups}}Switch signups off{{else}}Switch signups on{{end}}</button>
+        <button class="o-btn o-btn-sm{{if .Signups}} o-btn-p{{end}}" type="submit">{{if .Signups}}Switch signups off{{else}}Switch signups on{{end}}</button>
       </form>
       {{else}}<p class="o-empty"><b>Can't switch it from here.</b>PASS_ADMIN_TOKEN isn't set for this page.</p>{{end}}
     </section>
