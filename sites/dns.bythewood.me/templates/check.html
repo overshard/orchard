@@ -1,4 +1,5 @@
 {{define "check.html"}}{{template "head" (dict "Title" "Check" "Suite" .Suite)}}
+{{if .Toast}}<span data-toast hidden>{{.Toast}}</span>{{end}}
 <div class="o-ph">
   <div>
     <span class="o-lab"><a href="/lists">lists</a> &middot; check</span>

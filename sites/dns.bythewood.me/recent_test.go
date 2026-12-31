@@ -56,3 +56,12 @@ func TestTokenNeedsARecentSignIn(t *testing.T) {
 		t.Error("an old sign in added a device")
 	}
 }
+
+func TestEveryPageShowsItsToast(t *testing.T) {
+	s, d := testSite(t)
+	for _, path := range []string{"/", "/log", "/lists", "/devices", "/devices/" + itoa(d.ID), "/check"} {
+		if body := as(s, "good", http.MethodGet, path+"?toast=Allowed+x").Body.String(); !strings.Contains(body, "<span data-toast hidden>Allowed x</span>") {
+			t.Errorf("%s drops its toast", path)
+		}
+	}
+}

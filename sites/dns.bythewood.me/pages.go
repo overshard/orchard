@@ -322,7 +322,7 @@ func (s *site) home(w http.ResponseWriter, r *http.Request) {
 		headline = template.HTML(fmt.Sprintf("%s lookups today, <em class=\"bad\">%s failing</em>.", comma(total), comma(h.Failing)))
 	}
 	s.render(w, 200, "overview.html", map[string]any{
-		"Suite": page, "Headline": headline, "Health": h,
+		"Suite": page, "Toast": r.URL.Query().Get("toast"), "Headline": headline, "Health": h,
 		"Total": total, "Blocked": blocked, "Failed": failed, "Allowed": allowed, "P50": p50, "P95": p95,
 		"BlockedDomains": blockedDomains, "Active": active, "ActiveTicks": activeTicks,
 		"HourT": hourT, "HourB": hourB, "Labels": hourLabels(24, now),
@@ -435,7 +435,7 @@ func (s *site) logPage(w http.ResponseWriter, r *http.Request) {
 		newest = ls[0].ID
 	}
 	s.render(w, 200, "log.html", map[string]any{
-		"Suite": page, "Rows": s.rows(ls), "Total": total, "BlockedN": blocked, "Q": q, "Search": f.Search,
+		"Suite": page, "Toast": q.Get("toast"), "Rows": s.rows(ls), "Total": total, "BlockedN": blocked, "Q": q, "Search": f.Search,
 		"DeviceSel": devSel, "ReasonSel": reasonSel,
 		"Statuses": opts("status", "everything", "", "blocked", "blocked", "my blocks", "deny", "my allows", "allow", "failed", "fail"),
 		"Ranges":   opts("range", "15m", "15m", "1h", "1h", "24h", "", "7d", "7d"),
@@ -898,7 +898,7 @@ func (s *site) deleteRules(w http.ResponseWriter, r *http.Request) {
 func (s *site) checkPage(w http.ResponseWriter, r *http.Request) {
 	page, _ := s.chrome(r, "lists")
 	name := cleanName(r.URL.Query().Get("domain"))
-	data := map[string]any{"Suite": page, "Name": name}
+	data := map[string]any{"Suite": page, "Name": name, "Toast": r.URL.Query().Get("toast")}
 	if looksLikeDomain(name) {
 		v, in := s.res.Explain(name)
 		data["V"], data["In"] = v, in
