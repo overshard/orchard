@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gate.bythewood.me/web"
 )
 
 // A rule that would refuse signing in has to be caught however it's written,
@@ -317,5 +319,21 @@ func TestSafeBack(t *testing.T) {
 		if got := safeBack(in); got != want {
 			t.Errorf("safeBack(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// A Restore checks the browsers seen signed in as well, like turning one on.
+func TestRestoreChecksSeenBrowsers(t *testing.T) {
+	s := testSite(t)
+	r := Rule{Name: "mine", When: "ua contains odd-browser", Action: actBlock}
+	_ = s.store.AddRule(&r, "you")
+	r.Watching = true
+	_ = s.store.UpdateRule(&r, "you")
+	_ = s.reload()
+	ask(s, "GET", "blog.bythewood.me", "/", stranger, "User-Agent", "Odd-Browser/1", "Cookie", web.SessionCookie+"="+goodSession)
+	changes, _, _ := s.store.Changes(1)
+	postForm(s, "/changes/"+strconv.FormatInt(changes[0].ID, 10)+"/restore", "")
+	if got, _ := s.store.RuleNamed("mine"); !got.Watching {
+		t.Error("a rule that catches a signed in browser came back live")
 	}
 }

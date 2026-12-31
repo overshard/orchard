@@ -125,7 +125,7 @@ func (s *site) restore(w http.ResponseWriter, r *http.Request) {
 		old.Expires = time.Time{}
 	}
 	note := ""
-	if !old.Watching && old.validate() == nil && len(lockout(&old)) > 0 {
+	if !old.Watching && old.validate() == nil && len(s.lockoutFor(&old)) > 0 {
 		old.Watching = true
 		note = ", watching since it would catch signing in"
 	}
