@@ -1,7 +1,7 @@
 # The build context is edge/, for health/. server.yml is baked in instead of
 # bind mounted, for the reason in caddy/Dockerfile. The binary is static and
 # comes out of the pinned upstream image.
-FROM binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559 AS ntfy
+FROM binwiederhier/ntfy:v2.41.0@sha256:08ef0c00ff7d0d6b2bbd706944fdd3e0da30f317905426ffbc76c3d73d33cb90 AS ntfy
 
 FROM golang:1.27-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
 COPY health/main.go /src/health/main.go
