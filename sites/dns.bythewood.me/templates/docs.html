@@ -11,7 +11,7 @@
   <section class="o-panel">
     <div class="o-ph2"><h2>A lookup</h2><span class="o-lab">in this order</span></div>
     <ul class="steps">
-      <li>The device asks over DNS over TLS on port 853 or DNS over HTTPS through the tunnel, with its token as the name or the path. No token, no answer.</li>
+      <li>The device asks over DNS over TLS on port 853 or DNS over HTTPS through the tunnel, with its token as the name or the path. No token, no answer. The tunnel is Cloudflare's and it decrypts what goes through, so Cloudflare could read a lookup made over HTTPS. One over TLS comes straight here.</li>
       <li>A rewrite of mine answers first, with my own address or another name, and SafeSearch does the same for the search engines on a device that has it on.</li>
       <li>My own domains are always answered, so nothing can lock me out of this page.</li>
       <li>The device's own rules come next, then my rules for every device, an allow before a block. Then each list the device hasn't turned off.</li>
@@ -42,7 +42,7 @@
   <section class="o-panel">
     <div class="o-ph2"><h2>Tokens</h2></div>
     <p class="small">A token is sixteen lowercase letters and digits. For DNS over TLS it's sent as the server name before the connection is encrypted, so whoever runs the network can read it, the same as NextDNS's ID. Someone with it can only look things up through here and add lines to that device's log. Give each device its own and make a new one on the device's page if one leaks.</p>
-    <p class="small">Port 853 refuses a wrong name at the handshake. Ten wrong names or stalled handshakes from one address in an hour bans it for a day, and every connection is checked with gate first, so gate's bans hold here too. An address that finished a handshake lately keeps a little room past the connection limit, so a flood of strangers can't lock a phone out.</p>
+    <p class="small">Port 853 refuses a wrong name at the handshake. Ten wrong names or stalled handshakes from one address in an hour bans it for a day, and gate hears about the wrong names so its own counts see them. A device with a good token is let in whatever gate thinks of its address, since a phone shares its carrier's with strangers. An address that finished a handshake lately keeps a little room past the connection limit, so a flood of strangers can't lock a phone out.</p>
     <h3 class="sub">If it's down</h3>
     <p class="small">Android's Private DNS doesn't fall back, so if the whole box is down switch it to Automatic until it's back. unbound being down alone is covered by Quad9. Browsers set to DoH with a fallback use the network's DNS.</p>
   </section>
