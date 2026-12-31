@@ -9,11 +9,17 @@
       {{if .F.Host}}<a class="o-chip brass" href="{{.F.With "host" ""}}">{{.F.Host}} &times;</a>{{end}}
       {{if .F.IP}}<a class="o-chip brass" href="{{.F.With "ip" ""}}">{{.F.IP}} &times;</a>{{end}}
       {{if .F.Rule}}<a class="o-chip brass" href="{{.F.With "rule" ""}}">rule {{.F.Rule}} &times;</a>{{end}}
+      {{if .F.Path}}<a class="o-chip brass" href="{{.F.With "path" ""}}">{{short .F.Path 60}} &times;</a>{{end}}
       {{if .F.Verdict}}<a class="o-chip brass" href="{{.F.With "verdict" ""}}">{{.F.Verdict}} &times;</a>{{end}}
     </p>{{if eq .Day.From "rule"}}<p class="small o-muted">Totals are the rule's own counts on every host, {{comma .Day.Watched}} of them watched.</p>{{else if eq .Day.From "events"}}<p class="small o-muted">Totals are the sampled requests, refused or watched, so a flood undercounts.</p>{{end}}{{else}}<p>Every request by network, country and host. Pick one to narrow the rest.</p>{{end}}
   </div>
   <div class="o-acts">
-    <nav class="o-seg links">{{range .Ranges}}<a href="{{$.F.With "range" .}}" {{if eq . $.Range}}class="on"{{end}}>{{.}}</a>{{end}}</nav>
+    <form class="find" method="get" action="/traffic" role="search">
+      {{if ne .Range "24h"}}<input type="hidden" name="range" value="{{.Range}}">{{end}}
+      <input class="o-in mono" type="search" name="find" required aria-label="Look up an address, AS number, country, host, rule or path" placeholder="address, AS, host, rule or /path" spellcheck="false" autocapitalize="off" autocomplete="off">
+      <button type="submit" class="o-btn o-btn-sm">Look up</button>
+    </form>
+    <nav class="o-seg links" aria-label="Range">{{range .Ranges}}<a href="{{$.F.With "range" .}}" {{if eq . $.Range}}class="on" aria-current="true"{{end}}>{{.}}</a>{{end}}</nav>
     {{if .F.Draft}}<a class="o-btn o-btn-p o-btn-sm" href="/rules/new?when={{.F.Draft}}">Rule from this</a>{{end}}
   </div>
 </div>
@@ -25,35 +31,35 @@
   <div class="o-tile"><small>networks</small><b>{{len .Networks}}</b><span class="o-delta">busiest {{len .Networks}} shown</span><span class="o-ticks" aria-hidden="true">{{range .Networks}}<i style="height: {{printf "%.0f" .Share}}%" class="{{if .Refused}}bad{{end}}" data-tip="{{.Label}} &middot; {{.Total}}"></i>{{end}}</span></div>
 </div>
 
-<div class="o-cols even">
+<div class="packed">
   <section class="o-panel">
-    <div class="o-ph2"><h2>Busiest networks</h2><span class="o-lab">ASN &middot; all requests</span></div>
-    {{range .Networks}}<div class="o-hbar"><span class="k o-mono"><a href="{{$.F.With "asn" .Key}}">{{.Label}}</a></span><span class="bar"><i style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v {{if .Refused}}o-bad{{end}}" title="{{.Refused}} refused">{{comma .Total}}</span></div>
+    <div class="o-ph2"><h2>Busiest networks</h2><span class="o-lab">{{if .F.Sampled}}refused or watched &middot; sampled{{else}}ASN &middot; all requests{{end}}</span></div>
+    {{range .Networks}}{{template "busy" (dict "G" . "Href" ($.F.With "asn" .Key))}}
     {{else}}<p class="o-empty"><b>Nothing checked.</b>Traffic shows here once Caddy starts asking.</p>{{end}}
   </section>
   <section class="o-panel">
-    <div class="o-ph2"><h2>Refused most</h2><span class="o-lab">ASN</span></div>
-    {{range .Refusing}}<div class="o-hbar"><span class="k o-mono"><a href="{{$.F.With "asn" .Key}}">{{.Label}}</a></span><span class="bar"><i style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v">{{comma .Refused}}</span></div>
+    <div class="o-ph2"><h2>Refused most</h2><span class="o-lab">ASN{{if .F.Sampled}} &middot; sampled{{end}}</span></div>
+    {{range .Refusing}}{{template "grow" (dict "G" . "Href" ($.F.With "asn" .Key))}}
     {{else}}<p class="o-empty"><b>Nothing refused.</b></p>{{end}}
   </section>
   <section class="o-panel">
-    <div class="o-ph2"><h2>Hosts</h2><span class="o-lab">all requests</span></div>
-    {{range .Hosts}}<div class="o-hbar"><span class="k o-mono"><a href="{{$.F.With "host" .Key}}">{{.Label}}</a></span><span class="bar"><i style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v {{if .Refused}}o-bad{{end}}" title="{{.Refused}} refused">{{comma .Total}}</span></div>
+    <div class="o-ph2"><h2>Hosts</h2><span class="o-lab">{{if .F.Sampled}}refused or watched &middot; sampled{{else}}all requests{{end}}</span></div>
+    {{range .Hosts}}{{template "busy" (dict "G" . "Href" ($.F.With "host" .Key))}}
     {{else}}<p class="o-empty"><b>Nothing checked.</b></p>{{end}}
   </section>
   <section class="o-panel">
-    <div class="o-ph2"><h2>Countries</h2><span class="o-lab">all requests</span></div>
-    {{range .Countries}}<div class="o-hbar"><span class="k o-mono"><a href="{{$.F.With "country" .Key}}">{{.Label}}</a></span><span class="bar"><i style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v {{if .Refused}}o-bad{{end}}" title="{{.Refused}} refused">{{comma .Total}}</span></div>
+    <div class="o-ph2"><h2>Countries</h2><span class="o-lab">{{if .F.Sampled}}refused or watched &middot; sampled{{else}}all requests{{end}}</span></div>
+    {{range .Countries}}{{template "busy" (dict "G" . "Href" ($.F.With "country" .Key))}}
     {{else}}<p class="o-empty"><b>Nothing checked.</b></p>{{end}}
   </section>
   <section class="o-panel">
     <div class="o-ph2"><h2>Paths</h2><span class="o-lab">refused or watched &middot; sampled</span></div>
-    {{range .Paths}}<div class="o-hbar"><span class="k o-mono" title="{{.Label}}">{{.Label}}</span><span class="bar"><i style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v">{{comma .Total}}</span></div>
+    {{range .Paths}}{{template "prow" (dict "G" . "Href" ($.F.WithPath .))}}
     {{else}}<p class="o-empty"><b>Nothing refused.</b></p>{{end}}
   </section>
   <section class="o-panel">
     <div class="o-ph2"><h2>Addresses</h2><span class="o-lab">refused or watched &middot; sampled</span></div>
-    {{range .IPs}}<div class="o-hbar"><span class="k o-mono"><a href="{{$.F.With "ip" .Key}}">{{.Label}}</a></span><span class="bar"><i style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v">{{comma .Total}}</span></div>
+    {{range .IPs}}{{template "iprow" (dict "G" . "Href" ($.F.With "ip" .Key))}}
     {{else}}<p class="o-empty"><b>Nobody refused.</b></p>{{end}}
   </section>
 </div>

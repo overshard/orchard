@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"gate.bythewood.me/suite"
 	"gate.bythewood.me/web"
@@ -95,7 +96,7 @@ func (s *site) home(w http.ResponseWriter, r *http.Request) {
 	nets, netTotal := s.store.NetworksByHour(24*time.Hour, now)
 	sv := s.store.Solves(24*time.Hour, now)
 	held, _ := s.store.HeldChanges()
-	s.render(w, 200, "overview.html", map[string]any{"Suite": page, "Day": day, "Headline": headline(day, len(waiting)+len(held), s.engine.Mode()),
+	s.render(w, 200, "overview.html", map[string]any{"Suite": page, "F": f, "Day": day, "Headline": headline(day, len(waiting)+len(held), s.engine.Mode()),
 		"Held": held, "Msg": r.URL.Query().Get("msg"),
 		"Rules": uses, "Waiting": waiting, "Labels": hourLabels(24, now), "Solves": sv, "Watched": watched, "Would": would,
 		"RuleHits": hits, "Shadowed": shadowed, "NetSeries": nets, "NetTotal": netTotal,
@@ -175,8 +176,8 @@ func (s *site) rulePage(w http.ResponseWriter, r *http.Request) {
 		lock = s.lockoutFor(&on)
 	}
 	s.render(w, 200, "rule.html", map[string]any{"Suite": page, "Rule": rule, "Use": use, "Ends": "", "ConfirmOn": lock,
-		"Saved":  r.URL.Query().Get("saved") != "",
-		"Events": s.store.Events(f, "", 40, now), "Paths": s.store.TopPaths(f, 8, now), "IPs": s.store.TopIPs(f, 8, now)})
+		"Saved": r.URL.Query().Get("saved") != "",
+		"F":     f, "Events": s.store.Events(f, "", 40, now), "Paths": s.store.TopPaths(f, 8, now), "IPs": s.store.TopIPs(f, 8, now)})
 }
 
 // ruleFromForm reads the rule form. Ends is a choice of how long from now,
@@ -341,7 +342,7 @@ func spanName(d time.Duration, now time.Time) string {
 
 func filterOf(q url.Values) TrafficFilter {
 	f := TrafficFilter{Window: windowOf(q.Get("range"), 24*time.Hour), Country: strings.ToUpper(q.Get("country")),
-		Host: strings.ToLower(q.Get("host")), IP: q.Get("ip"), Rule: q.Get("rule"), Verdict: q.Get("verdict")}
+		Host: strings.ToLower(q.Get("host")), IP: q.Get("ip"), Rule: q.Get("rule"), Path: q.Get("path"), Verdict: q.Get("verdict")}
 	f.ASN, _ = strconv.Atoi(strings.TrimPrefix(strings.ToUpper(q.Get("asn")), "AS"))
 	return f
 }
@@ -361,6 +362,7 @@ func (f TrafficFilter) With(key, val string) string {
 	set("host", f.Host)
 	set("ip", f.IP)
 	set("rule", f.Rule)
+	set("path", f.Path)
 	set("verdict", f.Verdict)
 	if r := rangeName(f.Window); r != "24h" {
 		set("range", r)
@@ -376,8 +378,43 @@ func (f TrafficFilter) With(key, val string) string {
 	return "/traffic?" + v.Encode()
 }
 
+// WithPath is the filter narrowed to one path on one host.
+func (f TrafficFilter) WithPath(g Group) string {
+	f.Host = g.Host
+	return f.With("path", g.Key)
+}
+
 func (f TrafficFilter) Any() bool {
-	return f.ASN != 0 || f.Country != "" || f.Host != "" || f.IP != "" || f.Rule != "" || f.Verdict != ""
+	return f.ASN != 0 || f.Country != "" || f.Host != "" || f.Verdict != "" || f.Sampled()
+}
+
+// find reads what was typed into the lookup box as the filter it looks like.
+func (s *site) find(v string, window time.Duration) TrafficFilter {
+	f := TrafficFilter{Window: window}
+	v = strings.TrimSpace(v)
+	if ip, err := netip.ParseAddr(v); err == nil {
+		f.IP = ip.Unmap().String()
+		return f
+	}
+	if n, err := strconv.Atoi(strings.TrimPrefix(strings.ToUpper(v), "AS")); err == nil {
+		f.ASN = n
+		return f
+	}
+	if _, err := s.store.RuleNamed(v); err == nil {
+		f.Rule = v
+		return f
+	}
+	if len(v) == 2 && !strings.Contains(v, "/") {
+		f.Country = strings.ToUpper(v)
+		return f
+	}
+	v = strings.TrimPrefix(strings.TrimPrefix(v, "https://"), "http://")
+	host, path, ok := strings.Cut(v, "/")
+	f.Host = strings.ToLower(host)
+	if ok && (path != "" || host == "") {
+		f.Path = "/" + path
+	}
+	return f
 }
 
 // Draft is a rule written from the filter, for the button that starts one.
@@ -395,6 +432,10 @@ func (f TrafficFilter) Draft() string {
 	if f.IP != "" {
 		l = append(l, "ip is "+f.IP)
 	}
+	// A line splits on spaces, so a path holding one can't be written as is.
+	if f.Path != "" && !strings.ContainsFunc(f.Path, unicode.IsSpace) {
+		l = append(l, "path is "+f.Path)
+	}
 	return strings.Join(l, "\n")
 }
 
@@ -402,6 +443,10 @@ func (s *site) trafficPage(w http.ResponseWriter, r *http.Request) {
 	page, _ := s.chrome(r, "traffic")
 	now := time.Now()
 	f := filterOf(r.URL.Query())
+	if v := r.URL.Query().Get("find"); v != "" {
+		http.Redirect(w, r, s.find(v, f.Window).With("", ""), http.StatusSeeOther)
+		return
+	}
 	day := s.store.Day(f.Window, now)
 	if f.Any() {
 		day = s.filteredDay(f, now)
@@ -414,17 +459,17 @@ func (s *site) trafficPage(w http.ResponseWriter, r *http.Request) {
 }
 
 // filteredDay is Day narrowed to one filter, summed from the traffic table.
-// That table has no rule or address, so a rule's totals come from its own hits
-// and an address's from the sampled events.
+// That table has no rule, address or path, so a rule's totals come from its own
+// hits and the other two's from the sampled events.
 func (s *site) filteredDay(f TrafficFilter, now time.Time) Day {
+	if f.IP != "" || f.Path != "" {
+		return s.store.eventDay(f, now)
+	}
 	if f.Rule != "" {
 		if r, err := s.store.RuleNamed(f.Rule); err == nil {
 			return s.store.ruleDay(r, f.Window, now)
 		}
 		return s.store.eventDay(TrafficFilter{Rule: f.Rule, Window: f.Window}, now)
-	}
-	if f.IP != "" {
-		return s.store.eventDay(f, now)
 	}
 	n := hours(f.Window)
 	d := Day{ByHour: make(Series, n), BlockedByHour: make(Series, n), ChallengedByHour: make(Series, n)}

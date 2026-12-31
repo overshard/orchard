@@ -117,12 +117,12 @@
 {{if not .New}}
   <section class="o-panel">
     <div class="o-ph2"><h2>Paths</h2><span class="o-lab">sampled &middot; 7d</span></div>
-    {{range .Paths}}<div class="o-hbar"><span class="k o-mono" title="{{.Label}}">{{.Label}}</span><span class="bar"><i style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v">{{comma .Total}}</span></div>
+    {{range .Paths}}{{template "prow" (dict "G" . "Href" ($.F.WithPath .))}}
     {{else}}<p class="o-empty"><b>Nothing caught yet.</b>Paths this rule acts on show here.</p>{{end}}
   </section>
   <section class="o-panel">
     <div class="o-ph2"><h2>Addresses</h2><span class="o-lab">sampled &middot; 7d</span></div>
-    {{range .IPs}}<div class="o-hbar"><span class="k o-mono"><a href="/traffic?ip={{.Key}}">{{.Label}}</a></span><span class="bar"><i style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v">{{comma .Total}}</span></div>
+    {{range .IPs}}{{template "iprow" (dict "G" . "Href" ($.F.With "ip" .Key))}}
     {{else}}<p class="o-empty"><b>Nobody yet.</b>The addresses it catches most show here.</p>{{end}}
   </section>
   <section class="o-panel flush">

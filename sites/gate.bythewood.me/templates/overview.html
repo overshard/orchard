@@ -98,7 +98,7 @@
   </section>
   <section class="o-panel">
     <div class="o-ph2"><h2>Paths</h2><span class="o-pm"><span>refused</span><span>sampled</span></span></div>
-    {{range .Paths}}<div class="o-hbar" data-tip="{{.Label}}"><span class="k o-mono">{{.Label}}</span><span class="bar"><i class="bad" style="width: {{printf "%.0f" .Share}}%"></i></span><span class="v">{{comma .Total}}</span></div>
+    {{range .Paths}}{{template "prow" (dict "G" . "Href" ($.F.WithPath .) "Kind" "bad")}}
     {{else}}<p class="o-empty"><b>Nothing refused yet.</b>The paths refused most land here, from the sampled requests. <a href="/docs">How rules match</a></p>{{end}}
   </section>
 </div>
@@ -111,6 +111,12 @@
 {{template "foot" .}}{{end}}
 
 {{define "grow"}}<div class="o-hbar" data-tip="{{.G.Label}}: {{comma .G.Refused}} refused of {{comma .G.Total}}"><span class="k o-mono"><a href="{{.Href}}">{{.G.Label}}</a></span><span class="bar"><i class="bad" style="width: {{printf "%.0f" .G.Share}}%"></i></span><span class="v">{{comma .G.Refused}}</span><span class="d">{{.G.RefusedPct}}</span></div>{{end}}
+
+{{define "busy"}}<div class="o-hbar" data-tip="{{.G.Label}}: {{comma .G.Refused}} refused of {{comma .G.Total}}"><span class="k o-mono"><a href="{{.Href}}">{{.G.Label}}</a></span><span class="bar"><i style="width: {{printf "%.0f" .G.Share}}%"></i></span><span class="v {{if .G.Refused}}o-bad{{end}}">{{comma .G.Total}}</span></div>{{end}}
+
+{{define "prow"}}<div class="o-hbar" data-tip="{{.G.Label}}"><span class="k o-mono"><a href="{{.Href}}">{{.G.Key}} <span class="o-muted">{{.G.Host}}</span></a></span><span class="bar"><i class="{{.Kind}}" style="width: {{printf "%.0f" .G.Share}}%"></i></span><span class="v">{{comma .G.Total}}</span></div>{{end}}
+
+{{define "iprow"}}<div class="o-hbar" data-tip="{{.G.Label}}"><span class="k o-mono"><a href="{{.Href}}">{{.G.Label}}</a></span><span class="bar"><i style="width: {{printf "%.0f" .G.Share}}%"></i></span><span class="v">{{comma .G.Total}}</span></div>{{end}}
 
 {{define "held"}}<div class="prop">
   <div class="ph"><span class="o-dot warn"></span><a class="o-mono" href="/rules/{{.RuleID}}">{{.Name}}</a><span class="o-chip brass">claude</span><span class="o-sp"></span><span class="o-mono o-muted small">{{ago .At}}</span></div>
@@ -213,5 +219,5 @@
   </tbody>
 </table>
 </div>
-<p class="o-hint"><span><kbd>j</kbd><kbd>k</kbd>move</span><span><kbd>enter</kbd>or the time opens why</span><span><kbd>?</kbd>every key</span></p>
+<p class="o-hint"><span class="touch">tap a time for why</span><span><kbd>j</kbd><kbd>k</kbd>move</span><span><kbd>enter</kbd>or the time opens why</span><span><kbd>?</kbd>every key</span></p>
 {{end}}

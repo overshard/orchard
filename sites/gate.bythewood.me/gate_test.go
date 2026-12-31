@@ -398,7 +398,7 @@ func TestPagesRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	pages := []string{"/", "/rules", "/rules?range=7d", "/rules/new", "/rules/1", "/rules/" + strconv.FormatInt(r.ID, 10), "/traffic",
-		"/traffic?asn=14061&host=blog.bythewood.me", "/traffic?ip=" + stranger, "/bans", "/settings", "/docs", "/nope"}
+		"/traffic?asn=14061&host=blog.bythewood.me", "/traffic?ip=" + stranger, "/traffic?path=/.env&range=1h", "/bans", "/settings", "/docs", "/nope"}
 	for _, p := range pages {
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, p, nil)
@@ -1051,18 +1051,65 @@ func TestVisitorsWithoutAnAddress(t *testing.T) {
 	}
 }
 
-// A script from another host has no business on a page that can turn gate off.
-func TestCollectorStaysSignedOut(t *testing.T) {
+func TestLookup(t *testing.T) {
 	s := testSite(t)
-	for _, c := range []struct {
-		h    http.Handler
-		want bool
-	}{{s.signedInHandler(), false}, {s.handler(), true}} {
+	for in, want := range map[string]string{
+		"203.0.113.9":                "/traffic?ip=203.0.113.9",
+		" 2001:DB8::1 ":              "/traffic?ip=2001%3Adb8%3A%3A1",
+		"AS14061":                    "/traffic?asn=14061",
+		"14061":                      "/traffic?asn=14061",
+		"us":                         "/traffic?country=US",
+		"scanners":                   "/traffic?rule=scanners",
+		"Blog.bythewood.me":          "/traffic?host=blog.bythewood.me",
+		"https://blog.bythewood.me/": "/traffic?host=blog.bythewood.me",
+		"blog.bythewood.me/.env":     "/traffic?host=blog.bythewood.me&path=%2F.env",
+		"/.env":                      "/traffic?path=%2F.env",
+	} {
 		w := httptest.NewRecorder()
-		c.h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs", nil))
-		if got := strings.Contains(w.Body.String(), "collector.js"); got != c.want {
-			t.Errorf("collector on the page = %v, want %v", got, c.want)
+		s.signedInHandler().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/traffic?find="+url.QueryEscape(in), nil))
+		if got := w.Header().Get("Location"); w.Code != http.StatusSeeOther || got != want {
+			t.Errorf("%q = %d %s, want %s", in, w.Code, got, want)
 		}
+	}
+}
+
+// The hourly counts don't know an address, rule or path, so a filter on one
+// ranks the sampled requests and doesn't show everyone's.
+func TestSampledFilterNarrowsEveryPanel(t *testing.T) {
+	s := testSite(t)
+	w := Rule{Name: "only-watching", When: "path is /", Action: actBlock, Watching: true}
+	_ = s.store.AddRule(&w, "you")
+	_ = s.reload()
+	for range 3 {
+		ask(s, "GET", "blog.bythewood.me", "/.env", stranger)
+	}
+	ask(s, "GET", "blog.bythewood.me", "/", stranger)
+	for range 9 {
+		ask(s, "GET", "repos.bythewood.me", "/.git/config", "203.0.113.50")
+	}
+	if err := s.store.Flush(s.engine.stats.take()); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for _, c := range []struct {
+		f              TrafficFilter
+		host           string
+		total, refused int
+	}{
+		{TrafficFilter{IP: stranger, Window: 24 * time.Hour}, "blog.bythewood.me", 4, 3},
+		{TrafficFilter{Path: "/.env", Window: 24 * time.Hour}, "blog.bythewood.me", 3, 3},
+		{TrafficFilter{Rule: "only-watching", Window: 24 * time.Hour}, "blog.bythewood.me", 1, 0},
+	} {
+		g := s.store.Groups("host", c.f, "", 5, now)
+		if len(g) != 1 || g[0].Key != c.host || g[0].Total != c.total || g[0].Refused != c.refused {
+			t.Errorf("%+v hosts = %+v", c.f, g)
+		}
+	}
+	if d := s.filteredDay(TrafficFilter{Path: "/.env", Window: 24 * time.Hour}, now); d.From != "events" || d.Blocked != 3 {
+		t.Errorf("path day = %+v", d)
+	}
+	if g := s.store.TopPaths(TrafficFilter{Window: 24 * time.Hour}, 1, now); len(g) != 1 || g[0].Host != "repos.bythewood.me" || g[0].Key != "/.git/config" {
+		t.Errorf("top path = %+v", g)
 	}
 }
 
@@ -1079,5 +1126,20 @@ func TestTimesRound(t *testing.T) {
 	}
 	if got := agoHour(time.Now().Truncate(time.Hour)); got != "this hour" {
 		t.Errorf("the current hour reads %q", got)
+	}
+}
+
+// A script from another host has no business on a page that can turn gate off.
+func TestCollectorStaysSignedOut(t *testing.T) {
+	s := testSite(t)
+	for _, c := range []struct {
+		h    http.Handler
+		want bool
+	}{{s.signedInHandler(), false}, {s.handler(), true}} {
+		w := httptest.NewRecorder()
+		c.h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/docs", nil))
+		if got := strings.Contains(w.Body.String(), "collector.js"); got != c.want {
+			t.Errorf("collector on the page = %v, want %v", got, c.want)
+		}
 	}
 }

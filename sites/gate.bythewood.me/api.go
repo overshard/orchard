@@ -88,14 +88,14 @@ func (s *site) apiReport(w http.ResponseWriter, r *http.Request) {
 	markdown(w, b.String())
 }
 
-// apiTraffic narrows to a network, country, host, address, rule or verdict.
+// apiTraffic narrows to a network, country, host, address, rule, path or verdict.
 func (s *site) apiTraffic(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	f := filterOf(r.URL.Query())
 	day := s.filteredDay(f, now)
 	var b strings.Builder
 	fmt.Fprintf(&b, "# gate traffic, %s", spanName(f.Window, now))
-	for _, kv := range [][2]string{{"asn", fmt.Sprint(f.ASN)}, {"country", f.Country}, {"host", f.Host}, {"ip", f.IP}, {"rule", f.Rule}, {"verdict", f.Verdict}} {
+	for _, kv := range [][2]string{{"asn", fmt.Sprint(f.ASN)}, {"country", f.Country}, {"host", f.Host}, {"ip", f.IP}, {"rule", f.Rule}, {"path", f.Path}, {"verdict", f.Verdict}} {
 		if kv[1] != "" && kv[1] != "0" {
 			fmt.Fprintf(&b, ", %s %s", kv[0], kv[1])
 		}
@@ -110,7 +110,7 @@ func (s *site) apiTraffic(w http.ResponseWriter, r *http.Request) {
 	default:
 		fmt.Fprintf(&b, "\n\nChecked %s, passed %s, refused %s, challenged %s.\n", comma(day.Checked), comma(day.Passed), comma(day.Refused()), comma(day.Challenged))
 	}
-	if f.IP == "" && f.Rule == "" {
+	if !f.Sampled() {
 		b.WriteString("\nRequests an hour, oldest first: ")
 		for i, v := range day.ByHour {
 			if i > 0 {

@@ -267,9 +267,10 @@ func (s *Store) RuleUses(rules []Rule, window time.Duration, now time.Time) []Ru
 	return out
 }
 
-// Group is one network, country or host and what gate did with its requests.
+// Group is one network, country, host or path and what gate did with its
+// requests. Host is only set for a path.
 type Group struct {
-	Key, Label             string
+	Key, Label, Host       string
 	Total, Refused, Passed int
 	Challenged             int
 	Share                  float64
@@ -283,9 +284,14 @@ type TrafficFilter struct {
 	Host    string
 	IP      string
 	Rule    string
+	Path    string
 	Verdict string
 	Window  time.Duration
 }
+
+// Sampled is a filter on something only the sampled requests hold, since the
+// hourly counts are by network, country, host and verdict.
+func (f TrafficFilter) Sampled() bool { return f.IP != "" || f.Rule != "" || f.Path != "" }
 
 // refusedIn is every verdict that refuses, which "refused" as a filter covers.
 const refusedIn = "verdict IN ('block','limit','banned')"
@@ -311,7 +317,7 @@ func (f TrafficFilter) where(now time.Time) (string, []any) {
 }
 
 // Groups ranks one column of the traffic table, the most refused first when
-// by is "refused", else the busiest.
+// by is "refused", else the busiest. A sampled filter ranks the events instead.
 func (s *Store) Groups(col string, f TrafficFilter, by string, limit int, now time.Time) []Group {
 	switch col {
 	case "asn", "country", "host":
@@ -323,15 +329,21 @@ func (s *Store) Groups(col string, f TrafficFilter, by string, limit int, now ti
 		orgs = s.Orgs()
 	}
 	where, args := f.where(now)
+	n, did, table := "n", "1", "traffic"
+	if f.Sampled() {
+		var w []string
+		w, args = f.eventWhere(now)
+		where, n, did, table = strings.Join(w, " AND "), "1", "watch = 0", "events"
+	}
 	order := "total"
 	if by == "refused" {
 		order = "refused"
 	}
-	q := `SELECT ` + col + `, SUM(n) AS total,
-		SUM(CASE WHEN verdict IN ('block','banned','limit') THEN n ELSE 0 END) AS refused,
-		SUM(CASE WHEN verdict IN ('pass','solved') THEN n ELSE 0 END),
-		SUM(CASE WHEN verdict = 'challenge' THEN n ELSE 0 END)
-		FROM traffic WHERE ` + where + ` GROUP BY ` + col + ` HAVING ` + order + ` > 0 ORDER BY ` + order + ` DESC LIMIT ?`
+	q := `SELECT ` + col + `, SUM(` + n + `) AS total,
+		SUM(CASE WHEN ` + did + ` AND ` + refusedIn + ` THEN ` + n + ` ELSE 0 END) AS refused,
+		SUM(CASE WHEN verdict IN ('pass','solved') THEN ` + n + ` ELSE 0 END),
+		SUM(CASE WHEN ` + did + ` AND verdict = 'challenge' THEN ` + n + ` ELSE 0 END)
+		FROM ` + table + ` WHERE ` + where + ` GROUP BY ` + col + ` HAVING ` + order + ` > 0 ORDER BY ` + order + ` DESC LIMIT ?`
 	rows, err := s.db.Query(q, append(args, limit)...)
 	if err != nil {
 		return nil
@@ -428,6 +440,9 @@ func (f TrafficFilter) eventWhere(now time.Time) ([]string, []any) {
 	if f.Rule != "" {
 		w, args = append(w, "rule = ?"), append(args, f.Rule)
 	}
+	if f.Path != "" {
+		w, args = append(w, "path = ?"), append(args, f.Path)
+	}
 	if f.Verdict == "refused" {
 		w = append(w, refusedIn, "watch = 0")
 	} else if f.Verdict != "" {
@@ -470,7 +485,7 @@ func (s *Store) Events(f TrafficFilter, watch string, limit int, now time.Time) 
 // from the sampled events.
 func (s *Store) TopPaths(f TrafficFilter, limit int, now time.Time) []Group {
 	w, args := f.eventWhere(now)
-	rows, err := s.db.Query(`SELECT host || path, COUNT(*) AS c FROM events WHERE `+strings.Join(w, " AND ")+
+	rows, err := s.db.Query(`SELECT host, path, COUNT(*) AS c FROM events WHERE `+strings.Join(w, " AND ")+
 		` GROUP BY host, path ORDER BY c DESC LIMIT ?`, append(args, limit)...)
 	if err != nil {
 		return nil
@@ -480,8 +495,8 @@ func (s *Store) TopPaths(f TrafficFilter, limit int, now time.Time) []Group {
 	top := 0
 	for rows.Next() {
 		var g Group
-		if rows.Scan(&g.Key, &g.Total) == nil {
-			g.Label = g.Key
+		if rows.Scan(&g.Host, &g.Key, &g.Total) == nil {
+			g.Label = g.Host + g.Key
 			top = max(top, g.Total)
 			out = append(out, g)
 		}
