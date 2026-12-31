@@ -7,7 +7,7 @@
     <p>They run in the order shown, allow first, then block, limit and challenge. A watching rule only counts what it would have done.</p>
   </div>
   <div class="o-acts">
-    <nav class="o-seg links">{{range $r := (list "1h" "24h" "7d" "30d")}}<a href="/rules?range={{$r}}" {{if eq $r $.Range}}class="on"{{end}}>{{$r}}</a>{{end}}</nav>
+    <nav class="o-seg links" aria-label="Range">{{range $r := (list "1h" "24h" "7d" "30d")}}<a href="/rules?range={{$r}}" {{if eq $r $.Range}}class="on" aria-current="true"{{end}}>{{$r}}</a>{{end}}</nav>
     <a class="o-btn o-btn-p o-btn-sm" href="/rules/new" data-act="new rule">New rule</a>
   </div>
 </div>

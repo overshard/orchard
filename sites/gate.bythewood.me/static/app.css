@@ -11,7 +11,7 @@
 
 .rules td.clip { max-width: 30rem; }
 .o-tbl td.mono, .o-field textarea.mono { font-family: var(--o-mono); font-size: 0.74rem; }
-.o-tbl tr.wait td { background: rgba(217, 180, 90, 0.05); }
+.o-tbl tr.wait { background: rgba(217, 180, 90, 0.05); }
 .o-tbl td.clip.small { max-width: 18rem; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -33,12 +33,25 @@
 .crop-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .crop-btns form { display: inline; }
 .o-form.one { grid-template-columns: minmax(0, 1fr); }
+.o-hbar .k { width: 58%; }
 .o-hbar .k a { color: inherit; }
+.packed { columns: 26rem; column-gap: 10px; }
+.packed > .o-panel { break-inside: avoid; }
+.packed > .o-panel + .o-panel { margin-top: 10px; }
+.o-acts .find { display: flex; gap: 6px; min-width: 0; max-width: 100%; }
+.find .o-in { width: min(19rem, calc(100vw - 8.5rem)); min-width: 0; padding-block: 4px; }
+.find .o-btn { flex: none; }
 
 form:has([name="action"][value="allow"]:checked) [data-for]:not([data-for~="allow"]),
 form:has([name="action"][value="block"]:checked) [data-for]:not([data-for~="block"]),
 form:has([name="action"][value="limit"]:checked) [data-for]:not([data-for~="limit"]),
 form:has([name="action"][value="challenge"]:checked) [data-for]:not([data-for~="challenge"]) { display: none; }
+
+.touch { display: none; }
+@media (hover: none) {
+  .touch { display: inline; }
+  .o-hint span:has(kbd) { display: none; }
+}
 
 .crop-t { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.03em; margin: 6px 0 10px; }
 .pow { height: 5px; background: var(--o-panel2); margin: 6px 0 8px; }
@@ -47,7 +60,13 @@ form:has([name="action"][value="challenge"]:checked) [data-for]:not([data-for~="
 h3.sub { font-size: 0.86rem; margin: 14px 0 6px; }
 .steps { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; font-size: 0.84rem; }
 
-.o-tbl td .sub.clip { display: block; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o-tbl td .sub.clip { display: block; max-width: min(22rem, calc(100vw - 64px)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 1421px) { .o-band .rules td .sub.clip { max-width: 14rem; } }
+/* Under this the rules table and what's waiting don't fit side by side. */
+@media (max-width: 1420px) {
+  .o-band.b2:has(> .side .waitp) { grid-template-columns: minmax(0, 1fr); }
+  .o-band.b2:has(> .side .waitp) > .side { order: -1; }
+}
 .evs td.clip { max-width: 22rem; }
 .drawer .o-kv { margin-top: 10px; }
 .drawer .o-acts { margin-top: 8px; }

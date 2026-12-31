@@ -16,7 +16,7 @@
   <div class="o-acts">
     <form class="find" method="get" action="/traffic" role="search">
       {{if ne .Range "24h"}}<input type="hidden" name="range" value="{{.Range}}">{{end}}
-      <input class="o-in mono" type="search" name="find" required aria-label="Look up an address, AS number, country, host, rule or path" placeholder="address, AS, host, rule or /path" spellcheck="false" autocapitalize="off" autocomplete="off">
+      <input class="o-in mono" type="search" name="find" required aria-label="Look up an address, AS number, country, host, rule or path" placeholder="address, AS, host or /path" spellcheck="false" autocapitalize="off" autocomplete="off">
       <button type="submit" class="o-btn o-btn-sm">Look up</button>
     </form>
     <nav class="o-seg links" aria-label="Range">{{range .Ranges}}<a href="{{$.F.With "range" .}}" {{if eq . $.Range}}class="on" aria-current="true"{{end}}>{{.}}</a>{{end}}</nav>
