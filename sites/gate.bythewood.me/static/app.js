@@ -84,6 +84,10 @@ if (form && panel) {
 
   form.addEventListener("input", soon);
   form.addEventListener("change", (e) => { if (e.target === watching) showLock(); else soon(); });
+  // A bad number in a field the action hides would block saving with nothing to see.
+  form.addEventListener("change", () => {
+    for (const el of $$("[data-for] input", form)) if (!el.offsetParent && !el.checkValidity()) el.value = el.defaultValue;
+  });
   showLock();
   run();
 }

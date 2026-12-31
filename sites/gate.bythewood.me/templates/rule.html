@@ -66,23 +66,23 @@
         {{range $a := (list "allow" "block" "limit" "challenge")}}<label><input type="radio" name="action" value="{{$a}}" {{if eq $a $.Rule.Action}}checked{{end}}><span>{{$a}}</span></label>{{end}}
       </div>
     </fieldset>
-    <label class="o-field">
+    <label class="o-field" data-for="block">
       <span>Block answers <span class="hint">404 for noise, 403 when it should know</span></span>
       <select name="status"><option value="403" {{if eq .Rule.Status 403}}selected{{end}}>403</option><option value="404" {{if eq .Rule.Status 404}}selected{{end}}>404</option></select>
     </label>
-    <label class="o-field">
+    <label class="o-field full" data-for="limit">
       <span>Limit <span class="hint">requests a minute per address</span></span>
       <input type="number" name="rate" min="0" max="10000" value="{{.Rule.Rate}}">
     </label>
-    <label class="o-field full">
+    <label class="o-field" data-for="block">
       <span>Message <span class="hint">what a block says, optional</span></span>
       <input type="text" name="message" value="{{.Rule.Message}}" maxlength="300">
     </label>
-    <label class="o-field">
+    <label class="o-field" data-for="block limit challenge">
       <span>Ban after <span class="hint">hits from one address in 10 minutes on any rule that bans, 0 for never</span></span>
       <input type="number" name="ban_after" min="0" max="1000" value="{{.Rule.BanAfter}}">
     </label>
-    <label class="o-field">
+    <label class="o-field" data-for="block limit challenge">
       <span>Ban for <span class="hint">hours</span></span>
       <input type="number" name="ban_hours" min="0" max="8760" value="{{hoursOf .Rule.BanFor}}">
     </label>
@@ -99,7 +99,7 @@
     </div>
     <div class="o-formbar full">
       <label class="o-check"><input type="checkbox" name="watching" {{if or .Rule.Watching .New}}checked{{end}}> Only watch</label>
-      <label class="o-check"><input type="checkbox" name="quiet" {{if .Rule.Quiet}}checked{{end}}> Keep out of the access log</label>
+      <label class="o-check" data-for="block limit"><input type="checkbox" name="quiet" {{if .Rule.Quiet}}checked{{end}}> Keep out of the access log</label>
       <span class="o-sp"></span>
       <a class="o-btn" href="/rules">Cancel</a>
       <button type="submit" class="o-btn o-btn-p">{{if .New}}Add rule{{else}}Save changes{{end}}</button>

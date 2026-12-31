@@ -35,6 +35,11 @@
 .o-form.one { grid-template-columns: minmax(0, 1fr); }
 .o-hbar .k a { color: inherit; }
 
+form:has([name="action"][value="allow"]:checked) [data-for]:not([data-for~="allow"]),
+form:has([name="action"][value="block"]:checked) [data-for]:not([data-for~="block"]),
+form:has([name="action"][value="limit"]:checked) [data-for]:not([data-for~="limit"]),
+form:has([name="action"][value="challenge"]:checked) [data-for]:not([data-for~="challenge"]) { display: none; }
+
 .crop-t { font-size: 1.15rem; font-weight: 600; letter-spacing: -0.03em; margin: 6px 0 10px; }
 .pow { height: 5px; background: var(--o-panel2); margin: 6px 0 8px; }
 .pow i { display: block; height: 100%; width: 64%; background: var(--o-brass); }
