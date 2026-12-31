@@ -525,13 +525,15 @@ func (p *connPool) exchange(cl *dns.Client, m *dns.Msg) (*dns.Msg, error) {
 
 // rebindNets is the same ranges as private-address in unbound.conf.
 var rebindNets = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
 	netip.MustParsePrefix("10.0.0.0/8"),
 	netip.MustParsePrefix("172.16.0.0/12"),
 	netip.MustParsePrefix("192.168.0.0/16"),
 	netip.MustParsePrefix("169.254.0.0/16"),
 	netip.MustParsePrefix("127.0.0.0/8"),
 	netip.MustParsePrefix("100.64.0.0/10"),
-	netip.MustParsePrefix("fd00::/8"),
+	netip.MustParsePrefix("::/127"),
+	netip.MustParsePrefix("fc00::/7"),
 	netip.MustParsePrefix("fe80::/10"),
 	netip.MustParsePrefix("::ffff:0:0/96"),
 }

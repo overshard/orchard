@@ -1,6 +1,10 @@
 package main
 
 import (
+	"net/netip"
+	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -121,7 +125,11 @@ func TestDropPrivate(t *testing.T) {
 		"evil.example. 60 IN A 192.168.1.1",
 		"evil.example. 60 IN A 93.184.216.34",
 		"evil.example. 60 IN A 100.64.0.9",
+		"evil.example. 60 IN A 0.0.0.0",
 		"evil.example. 60 IN AAAA fd00::1",
+		"evil.example. 60 IN AAAA fc00::1",
+		"evil.example. 60 IN AAAA ::1",
+		"evil.example. 60 IN AAAA ::",
 		"evil.example. 60 IN AAAA ::ffff:10.0.0.1",
 		"evil.example. 60 IN AAAA 2606:4700::1",
 	} {
@@ -173,5 +181,23 @@ func TestRuleExpires(t *testing.T) {
 	_ = s.store.db.QueryRow(`SELECT COUNT(*) FROM rules`).Scan(&n)
 	if n != 0 {
 		t.Errorf("sweep left %d expired rules", n)
+	}
+}
+
+// The two copies of the ranges have to agree, or a fallback lookup would let
+// through what unbound drops.
+func TestRebindNetsMatchUnbound(t *testing.T) {
+	conf, err := os.ReadFile("unbound/unbound.conf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []netip.Prefix
+	for _, line := range strings.Split(string(conf), "\n") {
+		if n, ok := strings.CutPrefix(strings.TrimSpace(line), "private-address: "); ok {
+			want = append(want, netip.MustParsePrefix(n))
+		}
+	}
+	if !slices.Equal(rebindNets, want) {
+		t.Fatalf("resolve.go has %v, unbound.conf has %v", rebindNets, want)
 	}
 }
