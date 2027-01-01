@@ -107,6 +107,7 @@ type resolver struct {
 	lists    *lister
 	rules    atomic.Pointer[rules]
 	devices  atomic.Pointer[map[string]*Device]
+	wgs      atomic.Pointer[map[string]*Device]
 	upstream string
 	udp      *dns.Client
 	tcp      *dns.Client
@@ -130,6 +131,7 @@ func newResolver(l *lister, upstream string, log *logger) *resolver {
 	r.rules.Store(&rules{})
 	empty := map[string]*Device{}
 	r.devices.Store(&empty)
+	r.wgs.Store(&empty)
 	return r
 }
 
@@ -150,10 +152,20 @@ func (r *resolver) setRules(rs []Rule) {
 
 func (r *resolver) setDevices(ds []*Device) {
 	m := make(map[string]*Device, len(ds))
+	wgs := map[string]*Device{}
 	for _, d := range ds {
 		m[d.Token] = d
+		if d.WgIP != "" {
+			wgs[d.WgIP] = d
+		}
 	}
 	r.devices.Store(&m)
+	r.wgs.Store(&wgs)
+}
+
+// onWg is the device with an address on wg0.
+func (r *resolver) onWg(ip string) *Device {
+	return (*r.wgs.Load())[ip]
 }
 
 func (r *resolver) device(token string) *Device {
@@ -314,6 +326,10 @@ func (r *resolver) answer(d *Device, req *dns.Msg, name string, l *Lookup) *dns.
 	}
 	if name == ddrName {
 		l.Status, l.Reason = "local", "ddr"
+		if l.Proto == "wg" {
+			// wg0 is already encrypted, so there's nothing to move up to.
+			return designate(req, &Device{})
+		}
 		return designate(req, d)
 	}
 	if nonce, ok := strings.CutSuffix(name, "."+probeZone); ok {

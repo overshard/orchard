@@ -610,8 +610,11 @@ shared-check:
 	echo "$(SHARED) copies match"
 
 # Docker's published ports skip ufw, so anything published is open to the
-# internet. DNS over TLS is the one port allowed, and host networking skips it too.
-PORTS_ALLOWED = sites/dns.bythewood.me/docker-compose.yml:"0.0.0.0:853:8853/tcp"
+# internet, and host networking skips it too. DNS over TLS is the one port allowed
+# there, and plain DNS is on the wg0 address, which the internet can't reach.
+PORTS_DNS = sites/dns.bythewood.me/docker-compose.yml
+PORTS_ALLOWED = -e '$(PORTS_DNS):"0.0.0.0:853:8853/tcp"' \
+	-e '$(PORTS_DNS):"10.77.0.1:53:8053/udp"' -e '$(PORTS_DNS):"10.77.0.1:53:8053/tcp"'
 
 ports-check:
 	@found=$$(awk ' \
@@ -619,13 +622,13 @@ ports-check:
 		/^[ \t]*ports:/ { p = 1; n = match($$0, /[^ ]/); next } \
 		p && match($$0, /[^ ]/) <= n { p = 0 } \
 		p && /^[ \t]*-/ { sub(/^[ \t]*-[ \t]*/, ""); print FILENAME ":" $$0 } \
-	' edge/docker-compose.yml sites/*/docker-compose.yml | grep -vxF '$(PORTS_ALLOWED)'); \
+	' edge/docker-compose.yml sites/*/docker-compose.yml | grep -vxF $(PORTS_ALLOWED)); \
 	if [ -n "$$found" ]; then \
 		echo "published ports that ufw cannot stop:" >&2; \
 		echo "$$found" | sed 's/^/  /' >&2; \
 		exit 1; \
 	fi; \
-	echo "no published ports but DNS over TLS"
+	echo "no published ports but DNS over TLS and DNS on wg0"
 
 # The other sites draw frogs with a copy of pond's sprite code, so a change to
 # how a frog looks has to land in every copy. `make frog` copies pond's over

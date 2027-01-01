@@ -51,7 +51,7 @@ func (s *site) doh(w http.ResponseWriter, r *http.Request) {
 	s.serveWire(w, d, raw, c)
 }
 
-// bridgeKey is shared by the app and the DoT front, so another container on
+// bridgeKey is shared by the app and its two fronts, so another container on
 // the bridge can't ask through /internal/ as a device or test tokens there.
 var bridgeKey = os.Getenv("DNS_BRIDGE_PASSWORD")
 
@@ -61,16 +61,20 @@ func fromFront(r *http.Request) bool {
 	return bridgeKey != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Dns-Key")), []byte(bridgeKey)) == 1
 }
 
-// internalQuery is the DoT front's way in, over the bridge. Caddy answers
-// /internal/ with a 404 on the public name.
+// internalQuery is how the DoT and wg0 fronts get in, over the bridge. Caddy
+// answers /internal/ with a 404 on the public name.
 func (s *site) internalQuery(w http.ResponseWriter, r *http.Request) {
 	if !fromFront(r) {
 		plainNoStore(w, http.StatusForbidden, "not from the front")
 		return
 	}
+	c := Client{Proto: "dot", IP: r.Header.Get("X-Dns-Ip"), ASN: r.Header.Get("X-Dns-Asn"), Org: r.Header.Get("X-Dns-Org"), Country: r.Header.Get("X-Dns-Country")}
 	d := s.res.device(r.Header.Get("X-Dns-Token"))
+	if ip := r.Header.Get("X-Dns-Wg"); ip != "" {
+		d, c = s.res.onWg(ip), Client{Proto: "wg", IP: ip}
+	}
 	if d == nil {
-		plainNoStore(w, http.StatusForbidden, "unknown token")
+		plainNoStore(w, http.StatusForbidden, "unknown device")
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, maxMsg+1))
@@ -78,7 +82,7 @@ func (s *site) internalQuery(w http.ResponseWriter, r *http.Request) {
 		plainNoStore(w, http.StatusBadRequest, "no DNS message")
 		return
 	}
-	s.serveWire(w, d, raw, Client{Proto: "dot", IP: r.Header.Get("X-Dns-Ip"), ASN: r.Header.Get("X-Dns-Asn"), Org: r.Header.Get("X-Dns-Org"), Country: r.Header.Get("X-Dns-Country")})
+	s.serveWire(w, d, raw, c)
 }
 
 func (s *site) internalToken(w http.ResponseWriter, r *http.Request) {

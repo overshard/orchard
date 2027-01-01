@@ -147,6 +147,14 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
+	if !has("devices", "wg_ip") {
+		if _, err := db.Exec(`ALTER TABLE devices ADD COLUMN wg_ip TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
+	if _, err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS devices_wg_ip ON devices (wg_ip) WHERE wg_ip != ''`); err != nil {
+		return err
+	}
 	if !has("rules", "device") {
 		if err := rebuildRules(db); err != nil {
 			return err
@@ -191,6 +199,8 @@ type Device struct {
 	LastSeen  time.Time
 	LastProto string
 	LastIP    string
+	// WgIP is its address on wg0, which is how the wg0 front knows it.
+	WgIP string
 	// Safe turns on SafeSearch and YouTube's restricted mode for this device.
 	Safe bool
 	// Paused is when blocking comes back on for this device, while lookups
@@ -239,13 +249,13 @@ func validToken(t string) bool {
 	return true
 }
 
-const deviceCols = `id, name, kind, token, off_lists, created, last_seen, last_proto, last_ip, safe, paused_until`
+const deviceCols = `id, name, kind, token, off_lists, created, last_seen, last_proto, last_ip, safe, paused_until, wg_ip`
 
 func scanDevice(sc interface{ Scan(...any) error }) (*Device, error) {
 	var d Device
 	var off string
 	var created, seen, paused int64
-	if err := sc.Scan(&d.ID, &d.Name, &d.Kind, &d.Token, &off, &created, &seen, &d.LastProto, &d.LastIP, &d.Safe, &paused); err != nil {
+	if err := sc.Scan(&d.ID, &d.Name, &d.Kind, &d.Token, &off, &created, &seen, &d.LastProto, &d.LastIP, &d.Safe, &paused, &d.WgIP); err != nil {
 		return nil, err
 	}
 	if off != "" {
@@ -293,6 +303,12 @@ func (s *Store) AddDevice(name, kind string) (*Device, error) {
 
 func (s *Store) UpdateDevice(id int64, name, kind string, off []string, safe bool) error {
 	_, err := s.db.Exec(`UPDATE devices SET name = ?, kind = ?, off_lists = ?, safe = ? WHERE id = ?`, name, kind, strings.Join(off, ","), safe, id)
+	return err
+}
+
+// SetWgIP gives a device its wg0 address. Two can't share one.
+func (s *Store) SetWgIP(id int64, ip string) error {
+	_, err := s.db.Exec(`UPDATE devices SET wg_ip = ? WHERE id = ?`, ip, id)
 	return err
 }
 

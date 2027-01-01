@@ -1,4 +1,4 @@
-# One image for the site and the DoT front, which runs it with -dot. Templates
+# One image for the site and its fronts, which run it with -dot and -wg. Templates
 # are compiled in, so it needs nothing beside it but the CA bundle for fetching
 # the lists and talking to Let's Encrypt and Cloudflare.
 FROM golang:1.27-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS build
@@ -16,7 +16,7 @@ RUN mkdir -p /seed-data /seed-tls /seed-acme
 FROM scratch
 COPY --from=build /app /app
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-EXPOSE 8000 8853
+EXPOSE 8000 8053/udp 8053 8853
 
 # A fresh volume copies these directories' owner, so both are writable by
 # 65532 without a chown.

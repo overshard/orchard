@@ -693,6 +693,17 @@ func (s *site) editDevice(w http.ResponseWriter, r *http.Request) {
 			off = append(off, li.Key)
 		}
 	}
+	wg, ok := wgAddr(strings.TrimSpace(r.FormValue("wg")))
+	if !ok {
+		http.Redirect(w, r, fmt.Sprintf("/devices/%d?toast=That+isn%%27t+a+wg0+address", d.ID), http.StatusSeeOther)
+		return
+	}
+	if r.Form.Has("wg") && wg != d.WgIP {
+		if err := s.store.SetWgIP(d.ID, wg); err != nil {
+			http.Redirect(w, r, fmt.Sprintf("/devices/%d?toast=Another+device+has+that+wg0+address", d.ID), http.StatusSeeOther)
+			return
+		}
+	}
 	if err := s.store.UpdateDevice(d.ID, name, kind, off, r.FormValue("safe") == "on"); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return

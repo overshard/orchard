@@ -1,8 +1,9 @@
 name: orchard-dns
 
 # The site and DoH are reached through Caddy like every other site. The DoT
-# front is the one container here with a published port, 853 on IPv4, and it
-# holds only the certificate, read only. acme alone holds the Cloudflare token
+# front publishes 853 on IPv4 and holds only the certificate, read only. The wg
+# front publishes plain DNS on the VPS's wg0 address alone, so it's only there
+# for my own devices, and the tunnel has to be up before it starts. acme alone holds the Cloudflare token
 # and listens on nothing, and unbound sits on its own network with the app.
 
 services:
@@ -71,6 +72,50 @@ services:
       - "0.0.0.0:853:8853/tcp"
     volumes:
       - tls:/tls:ro
+    depends_on:
+      app:
+        condition: service_healthy
+    # Equal to the memory limit, so a container at its cap is killed and not swapped.
+    memswap_limit: 96M
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 96M
+          pids: 128
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges=true
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ["/tmp:size=16m,mode=1777,noexec,nosuid,nodev"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks: [edge]
+
+  wg:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: orchard-dns-wg
+    command: ["-wg"]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    environment:
+      GOMEMLIMIT: 76MiB
+      LOGGING_TOKEN: ${LOGGING_TOKEN:?run make logging-token}
+      DNS_BRIDGE_PASSWORD: ${DNS_BRIDGE_PASSWORD:?run make env}
+    ports:
+      - "10.77.0.1:53:8053/udp"
+      - "10.77.0.1:53:8053/tcp"
     depends_on:
       app:
         condition: service_healthy

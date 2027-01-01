@@ -2,7 +2,9 @@
 
 A private DNS resolver for my own devices. Each device gets a token, which is
 its name for DNS over TLS and the path of its DNS over HTTPS URL, and anything
-without one gets nothing back. Ads, trackers and malware are blocked from
+without one gets nothing back. On the private WireGuard network, `wg0`, a
+device asks `10.77.0.1` with plain DNS and its address there stands in for the
+token, set on its page under `wg0 address`. Ads, trackers and malware are blocked from
 hagezi's lists, every lookup is logged by the device that asked, and the rest
 is resolved by unbound recursing from the root itself.
 
@@ -12,7 +14,7 @@ Go and Docker. For DNS over TLS on port 853 it needs `CLOUDFLARE_TOKEN` in
 `.env`, a Cloudflare API token with Zone DNS Edit and Zone Read on
 bythewood.me. It writes the `*.dns.bythewood.me` A record and the TXT record
 that proves the Let's Encrypt wildcard. DNS over HTTPS works without it.
-`make env` fills in `DNS_BRIDGE_PASSWORD`, which the site and the front share.
+`make env` fills in `DNS_BRIDGE_PASSWORD`, which the site and its fronts share.
 
 ## Running it
 
@@ -22,9 +24,9 @@ make build    release binary into ../../bin/dns.bythewood.me
 ```
 
 From the repo root `make deploy SITE=dns.bythewood.me` builds and replaces
-four containers. `orchard-dns` is the site, DoH and the log, `orchard-dns-dot`
-is the same binary run with `-dot` and is the only container with a published
-port, `orchard-dns-acme` runs it with `-acme`, holds the Cloudflare token and
+five containers. `orchard-dns` is the site, DoH and the log, `orchard-dns-dot`
+is the same binary run with `-dot` and publishes 853, `orchard-dns-wg` runs it
+with `-wg` and publishes 53 on the VPS's `wg0` address only, `orchard-dns-acme` runs it with `-acme`, holds the Cloudflare token and
 listens on nothing, and `orchard-dns-unbound` is unbound from Debian on its own
 network with the site.
 

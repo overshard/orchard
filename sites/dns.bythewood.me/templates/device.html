@@ -73,6 +73,7 @@
       <div class="o-ph2"><h2>Settings</h2></div>
       <form method="post" action="/devices/{{.D.ID}}" class="o-form one">
         <label class="o-field"><span>Name</span><input type="text" name="name" value="{{.D.Name}}" maxlength="60" required></label>
+        <label class="o-field"><span>wg0 address <span class="hint">DNS at 10.77.0.1, no token needed</span></span><input type="text" name="wg" value="{{.D.WgIP}}" placeholder="10.77.0.x" maxlength="15" autocomplete="off"></label>
         <fieldset class="o-field"><legend>Kind</legend>
           <span class="o-seg">{{range .Kinds}}<label><input type="radio" name="kind" value="{{.}}" {{if eq . $.D.Kind}}checked{{end}}><span>{{.}}</span></label>{{end}}</span>
         </fieldset>

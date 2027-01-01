@@ -67,6 +67,7 @@ func main() {
 
 	healthcheck := flag.Bool("healthcheck", false, "probe a running server on this host and exit")
 	dot := flag.Bool("dot", false, "run the DNS over TLS front instead of the site")
+	wg := flag.Bool("wg", false, "run the plain DNS front for wg0 instead of the site")
 	acmeMode := flag.Bool("acme", false, "keep the DoT certificate instead of running the site")
 	flag.Parse()
 	if *healthcheck {
@@ -81,7 +82,7 @@ func main() {
 	defer shipper.Close()
 
 	if bridgeKey == "" && !*acmeMode {
-		slog.Error("DNS_BRIDGE_PASSWORD is unset, so the DoT front and /internal/ are refused until it's set in .env")
+		slog.Error("DNS_BRIDGE_PASSWORD is unset, so the fronts and /internal/ are refused until it's set in .env")
 	}
 	tlsDir := env("DNS_TLS", "data/tls")
 	if *acmeMode {
@@ -91,6 +92,14 @@ func main() {
 	if *dot {
 		if err := runFront(tlsDir); err != nil {
 			slog.Error("dot front stopped", slog.Any("err", err))
+			os.Exit(1)
+		}
+		return
+	}
+
+	if *wg {
+		if err := runWg(); err != nil {
+			slog.Error("wg0 front stopped", slog.Any("err", err))
 			os.Exit(1)
 		}
 		return

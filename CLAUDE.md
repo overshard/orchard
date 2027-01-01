@@ -126,12 +126,15 @@ container name on the `orchard-edge` network. The one other port in the repo is
 `orchard-logging:9001`, a plain TCP socket Caddy writes its access log to,
 reachable on the bridge and nowhere else.
 
-**One host port is published, 853 for DNS over TLS.** `orchard-dns-dot` holds
+**One host port is published to the internet, 853 for DNS over TLS.** `orchard-dns-dot` holds
 the certificate and nothing else, refuses any name without a device token at
 the handshake and hands each query to `orchard-dns` over the bridge, since the
 tunnel only carries HTTP. It's IPv4 only so Docker keeps the client's address.
 Docker's published ports skip ufw, so a port published anywhere else here is
-open to the internet whatever ufw says, and `make check` fails on one.
+open to the internet whatever ufw says, and `make check` fails on one. The
+exception is `orchard-dns-wg`, plain DNS for my devices on `10.77.0.1:53`, the
+VPS's `wg0` address. WireGuard ties an address to a device's key, so the source
+address says which device is asking, and one no device has is refused.
 
 **Everything is named `orchard-<first label>`.** `orchard-caddy` and
 `orchard-cloudflared` for the edge, then `orchard-blog`, `orchard-analytics`,
